@@ -200,16 +200,25 @@ function subject(c) {
 	return n.type === T.TOPIC ? view.textOf(n.subject, 'subject') : view.el('span.dim', `↩ to a post not received, ${c.root.parent.slice(0, 8)}`);
 }
 
-// one conversation in a list
-function conversationRow(c, open) {
+// one conversation in a list; in the inbox with its last post in one line
+function conversationRow(c, open, last = false) {
 	const shown = c.posts.length - c.hidden.size;
 	const why = c.inbox && (typeof INBOX_WHY[c.inbox] === 'function' ? INBOX_WHY[c.inbox](c) : INBOX_WHY[c.inbox]);
 	const row = view.el('button.row-card', view.face(c.root.key), view.el('span.row-text',
 		view.el('strong', subject(c)),
 		view.el('span.dim', author(c.root), ` · ${shown} post${shown === 1 ? '' : 's'}${c.hidden.size ? ` (+${c.hidden.size} from others)` : ''} · ${view.when(c.last)}`),
-		why ? view.el(c.inbox === 'name' || c.inbox === 'call' ? 'span.warn' : 'span.ok', why) : ''));
+		why ? view.el(c.inbox === 'name' || c.inbox === 'call' ? 'span.warn' : 'span.ok', why) : '',
+		last ? lastLine(c) : ''));
 	row.onclick = open;
 	return row;
+}
+
+// the last post of a conversation as written, who and what in one line
+function lastLine(c) {
+	const p = chat(c, strangersShown.has(c.root.id)).at(-1);
+	const e = view.el('span.last', `${ownKeys.has(p.key) ? 'You' : view.whoOf(p.key)}: ${view.gist(p)}`);
+	e.dir = 'auto';
+	return e;
 }
 
 // a conversation as a tree: replies under their parents, by arrival,
@@ -278,7 +287,7 @@ function showReading() {
 				reading.inbox.conversation = c.root.id;
 				showReading();
 				window.scrollTo(0, 0);
-			}))) : view.el('p.dim', 'Nothing for you yet: Topics to your fingerprints, call signs or names, and conversations you are in, land here.'));
+			}, true))) : view.el('p.dim', 'Nothing for you yet: Topics to your fingerprints, call signs or names, and conversations you are in, land here.'));
 	}
 	// the boards
 	const all = boards(list);
