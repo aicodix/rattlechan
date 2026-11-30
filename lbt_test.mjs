@@ -124,6 +124,10 @@ const seconds = (s) => Math.round(s * RATE / STEP) * STEP;
 	ch.hear(9000, null, true);
 	check('the decoder inside a frame: busy', ch.free(9000 + HOLD - 1), false);
 	check('then free after the hold', ch.free(9000 + HOLD), true);
+	check('quiet since the last sign', ch.quietFor(9000 + HOLD), HOLD);
+	check('quiet for longer later', ch.quietFor(70000), 61000);
+	check('not quiet while busy', ch.quietFor(9000), 0);
+	check('not quiet while warming up', channel().quietFor(0), 0);
 	check('warm-up holds', WARMUP > 0, true);
 }
 

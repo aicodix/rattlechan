@@ -122,7 +122,9 @@ export function analyzer(rate) {
 // The channel as the receiver hears it. hear(now, { level, ratio }, busy)
 // with each report (busy: the decoder is inside a frame), frame(now,
 // seconds) when a frame's preamble tells its length, free(now) whether a
-// station may start now, and why(now) what keeps it from it, or null.
+// station may start now, why(now) what keeps it from it, or null, and
+// quietFor(now) how long (ms) no sign of a signal came, 0 while busy or
+// warming up.
 export function channel() {
 	let start = null, lastBusy = -Infinity, frameEnd = -Infinity;
 	const seen = [];
@@ -158,6 +160,11 @@ export function channel() {
 		},
 		free(now) {
 			return this.why(now) === null;
+		},
+		quietFor(now) {
+			if (this.why(now) !== null)
+				return 0;
+			return now - Math.max(lastBusy, frameEnd, start);
 		},
 	};
 }

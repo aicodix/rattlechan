@@ -1232,6 +1232,75 @@ async function showTopics() {
 
 $('topic-fill').onchange = () => station.setTopicFill($('topic-fill').checked);
 
+// Repeating board Topics by themselves, per device and off unless turned
+// on: only while listening (a transmission then plays through the
+// receiver's context, no tap needed), with the page shown, a call sign
+// set, nothing else going out and the channel quiet (lbt.js) for
+// AUTO_QUIET, at most every so many minutes; one frame at the station's
+// settings, the Topics sent longest ago first that didn't go out within
+// that time.
+const AUTO_QUIET = 60000;
+const autoOn = () => recall('topicAuto') === '1';
+const autoMinutes = () => [10, 30, 60, 120].includes(Number(recall('topicAutoMinutes'))) ? Number(recall('topicAutoMinutes')) : 30;
+let autoBusy = false;
+
+async function autoRepeat() {
+	const say = (t) => {
+		$('topic-auto-status').textContent = t;
+	};
+	$('topic-auto-every').hidden = !autoOn();
+	if (!autoOn() || !station) {
+		if ($('topic-stop').hidden)
+			say('');
+		return;
+	}
+	if (autoBusy || sending || stepping || waitingToSend)
+		return;
+	const now = Date.now();
+	const every = autoMinutes() * 60000;
+	const last = Number(recall('topicAutoLast')) || 0;
+	const o = await own();
+	if (!o.callSign)
+		return say('Waits for the station\'s call sign, under Your station.');
+	if (!receiver)
+		return say('Waits for Listen.');
+	if (document.hidden)
+		return say('Waits for the app to be shown.');
+	if (now - last < every)
+		return say(`Next at ${new Date(last + every).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} at the earliest.`);
+	if (chan.quietFor(now) < AUTO_QUIET)
+		return say('Waits for a quiet channel.');
+	autoBusy = true;
+	try {
+		const list = (await repeatTopics()).filter((t) => t.sent < now - every);
+		if (!list.length)
+			return say('Nothing to repeat now.');
+		const ctx = audioOut();
+		if (!ctx)
+			return;
+		const E = await encoderFor(ctx.sampleRate);
+		const frames = pack(E, list.map((t) => t.bytes), o).frames.slice(0, 1);
+		if (!frames.length)
+			return say('Nothing that fits one frame.');
+		remember('topicAutoLast', now);
+		const done = await transmit(ctx, { frames, o }, 'longer', say, $('topic-stop'));
+		say(done ? `Sent at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'Stopped.');
+	} catch (err) {
+		say(`Can't send: ${err.message}`);
+	} finally {
+		autoBusy = false;
+	}
+}
+
+$('topic-auto').onchange = () => {
+	remember('topicAuto', $('topic-auto').checked ? '1' : '0');
+	autoRepeat();
+};
+$('topic-auto-minutes').onchange = () => {
+	remember('topicAutoMinutes', $('topic-auto-minutes').value);
+	autoRepeat();
+};
+
 // A board's Topics into the Outbox at once, for a station that just tuned
 // in, each as it came, beside what else waits there, so Send all packs
 // them. Resolves to what to say.
@@ -3267,6 +3336,10 @@ await trustOwn();
 await fillKeys();
 await showRelay();
 showTopics();
+$('topic-auto').checked = autoOn();
+$('topic-auto-minutes').value = String(autoMinutes());
+autoRepeat();
+setInterval(autoRepeat, 5000);
 $('one-at-a-time').checked = oneAtATime();
 $('outbox-one-at-a-time').checked = oneAtATime();
 $('parked-one-at-a-time').checked = oneAtATime();

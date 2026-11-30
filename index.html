@@ -188,6 +188,17 @@
 		<p class="dim">A station that tunes in later misses the Topics that started the threads on a board, and replies to them land under Elsewhere. Repeating the Topics, as they came, rebuilds the boards there. Only Topics signed by fingerprints you trust, of threads active in the last week, that came in one frame.</p>
 		<label class="check"><input type="checkbox" id="topic-fill"> <span>Fill the spare room of every transmission with them, after the revocations, the one sent longest ago first: no frame gets longer</span></label>
 		<p id="topic-info" class="dim"></p>
+		<label class="check"><input type="checkbox" id="topic-auto"> <span>Also send them by themselves from this device, at most one frame at a time, once the channel has been quiet for a minute: only while listening, with the app open and a call sign set. You answer for these transmissions as for any other.</span></label>
+		<label class="field" id="topic-auto-every">At most every
+			<select id="topic-auto-minutes">
+				<option value="10">10 minutes</option>
+				<option value="30">30 minutes</option>
+				<option value="60">hour</option>
+				<option value="120">2 hours</option>
+			</select>
+		</label>
+		<div class="row"><button id="topic-stop" hidden>Stop</button></div>
+		<p id="topic-auto-status" class="dim"></p>
 
 		<h2>Storage</h2>
 		<p id="persist"></p>
