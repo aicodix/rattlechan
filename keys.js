@@ -5,7 +5,8 @@
 // lost). Private keys never leave secrets/: exports put them only in the
 // secrets archive.
 
-import { avatarProblem } from './records.js';
+import { avatarProblem, shortText, SHORT_TEXT_MAX } from './records.js';
+import { smallestText } from './encodings.js';
 
 const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
 const fromHex = (h) => Uint8Array.from(h.match(/../g), (b) => parseInt(b, 16));
@@ -22,6 +23,8 @@ function checkFields({ label, callSign, name, avatar }) {
 		throw new RangeError('a call sign is up to 9 of A-Z, 0-9, - and /');
 	if (name !== undefined && name !== null && typeof name !== 'string')
 		throw new RangeError('a name is text');
+	if (name && !shortText(smallestText(name)))
+		throw new RangeError(`a name is at most ${SHORT_TEXT_MAX} bytes, in its smallest encoding`);
 }
 
 // The key ring of a store, with crypto from loadCrypto(). Keys are plain

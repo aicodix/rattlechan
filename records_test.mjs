@@ -184,6 +184,26 @@ check('Request-Root is 19 or 35 bytes', R.requestRoot(1, fill(16, 0)).length + '
 	malformed('Text-Table handle without index', R.payload([R.fromName(R.record(T.TEXT_TABLE)), t]));
 	malformed('truncated call prefix', bytes(T.FROM_CALL, 1, 2));
 	malformed('truncated key prefix', bytes(T.TO_KEY, fill(31, 1)));
+
+	// subjects and names: at most 254 bytes, the length always the single
+	// byte; longer ones built by hand, as the builders refuse them
+	const longest = R.textUTF8('a'.repeat(R.SHORT_TEXT_MAX));
+	const tooLong = R.textUTF8('a'.repeat(R.SHORT_TEXT_MAX + 1));
+	check('254 bytes: single length byte', longest[1], 254);
+	check('255 bytes: long length form', tooLong[1], 255);
+	parses('subject of 254 bytes', R.payload([R.topic(1, longest, R.textUTF8('x'))]));
+	malformed('subject of 255 bytes', R.payload([R.record(T.TOPIC, [1, 0, 0, 0], tooLong, R.textUTF8('x'))]));
+	malformed('Text-Table subject of 255 bytes, index byte included', R.payload([R.record(T.TOPIC, [1, 0, 0, 0], R.textTable(19, fill(254, 0x41)), R.textUTF8('x'))]));
+	parses('long text part', R.payload([R.topic(1, 's', R.textUTF8('a'.repeat(1000)))]));
+	throws('topic() refuses a subject of 255 bytes', () => R.topic(1, tooLong));
+	throws('topic() refuses a long string subject', () => R.topic(1, 'é'.repeat(128)));
+	for (const [name, make, type] of [['From-Name', R.fromName, T.FROM_NAME], ['To-Name', R.toName, T.TO_NAME], ['To-Group-Name', R.toGroupName, T.TO_GROUP_NAME]]) {
+		parses(`${name} of 254 bytes`, R.payload([make(longest), t]));
+		malformed(`${name} of 255 bytes`, R.payload([R.concat([type], tooLong), t]));
+		throws(`${name} builder refuses 255 bytes`, () => make(tooLong));
+	}
+	check('shortText: 254', R.shortText(longest), true);
+	check('shortText: 255', R.shortText(tooLong), false);
 }
 
 // ------------------------------------------------------ type classes

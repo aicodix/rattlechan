@@ -54,6 +54,15 @@ for (const reason of ['retired', 'compromised']) {
 	check(`${reason}: the store takes it`, typeof await store.addRevocation(bytes), 'string');
 }
 
+// a From-Name has to fit a name handle: 254 bytes in its smallest encoding
+{
+	const K2 = await openKeys(await openStore(memoryBackend()), C);
+	await rejects('a name of 255 bytes', () => K2.create({ label: 'Long', name: 'a'.repeat(255) }));
+	check('a name of 254 bytes', (await K2.create({ label: 'Long', name: 'a'.repeat(254) })).name.length, 254);
+}
+await rejects('editing in a name of 255 bytes', () => K.update(anna.key, { name: 'a'.repeat(255) }));
+check('the name stays', (await K.list()).find((k) => k.key === anna.key).name, 'Anna');
+
 // a club key, imported as hex, without a name
 const clubPriv = '5a'.repeat(32);
 const club = await K.import(` ${clubPriv.toUpperCase().slice(0, 30)} ${clubPriv.slice(30)}\n`, { label: 'Club', callSign: 'DL0XYZ' });

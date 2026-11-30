@@ -54,6 +54,11 @@ const NAMES = Object.fromEntries(Object.entries(T).map(([k, v]) => [v, k]));
 // Text-SCSU holds at most 2^20 bytes (SPEC.md)
 export const SCSU_MAX = 1 << 20;
 
+// A Topic's subject and the text of From-Name, To-Name and To-Group-Name
+// hold at most 254 bytes, so their length is always the single byte
+// (SPEC.md)
+export const SHORT_TEXT_MAX = 254;
+
 // HYDRA blocks are at most 8192 bytes
 export const FRAGMENT_MAX = 8192;
 
@@ -343,6 +348,8 @@ function parsePrefix(buf, pos, end, opts) {
 		if (pos + 1 >= end || !isText(buf[pos + 1]))
 			throw new MalformedError('name handle is not a text record', pos);
 		const text = readRecord(buf, pos + 1, end);
+		if (text.body.length > SHORT_TEXT_MAX)
+			throw new MalformedError(`${NAMES[type]} longer than ${SHORT_TEXT_MAX} bytes`, pos);
 		checkTextRecord(text, opts);
 		node.handle = text;
 		next = text.end;
@@ -492,6 +499,8 @@ function parsePost(buf, node, ctx) {
 		if (pos >= end || !isText(buf[pos]))
 			throw new MalformedError('Topic without subject', node.offset);
 		node.subject = readRecord(buf, pos, end);
+		if (node.subject.body.length > SHORT_TEXT_MAX)
+			throw new MalformedError(`subject longer than ${SHORT_TEXT_MAX} bytes`, node.offset);
 		checkTextRecord(node.subject, ctx.opts);
 		pos = node.subject.end;
 	} else {
@@ -823,10 +832,16 @@ export function textTable(index, bytes) {
 	return record(T.TEXT_TABLE, intBytes(index, 1, 0, 255, 'table index'), bytesOf(bytes, undefined, 'text'));
 }
 
+// whether a text record is short enough for a subject or name: its
+// length, below 255, is the single byte
+export const shortText = (rec) => rec.length >= 2 && rec[1] <= SHORT_TEXT_MAX;
+
 function textHandle(type, text) {
 	const rec = typeof text === 'string' ? textUTF8(text) : bytesOf(text, undefined, 'name');
 	if (!isText(rec[0]))
 		throw new RangeError('a name handle must be a text record');
+	if (!shortText(rec))
+		throw new RangeError(`a name is at most ${SHORT_TEXT_MAX} bytes`);
 	return concat([type], rec);
 }
 
@@ -861,6 +876,8 @@ export function topic(timestamp, subject, ...parts) {
 	const s = typeof subject === 'string' ? textUTF8(subject) : bytesOf(subject, undefined, 'subject');
 	if (!isText(s[0]))
 		throw new RangeError('a Topic subject must be a text record');
+	if (!shortText(s))
+		throw new RangeError(`a subject is at most ${SHORT_TEXT_MAX} bytes`);
 	return record(T.TOPIC, le32(timestamp, 'timestamp'), s, ...parts);
 }
 

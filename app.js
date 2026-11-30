@@ -10,7 +10,7 @@ import { openStation } from './station.js';
 import { listen, inputs, decodeRecording } from './receiver.js';
 import { sizes, chainParts, chainModes, compose, composeAvatar, bundled, attachment, fileName, FILES_MAX, FILES_MAX_BYTES, fill, pack, split, pick, secondsFor, airtime, needs, SECONDS_DEFAULT, SNR_DEFAULT, REDUNDANCY_DEFAULT } from './sender.js';
 import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN } from './transmitter.js';
-import { encodeCall, decodeText, fromCall, fromName, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, T } from './records.js';
+import { encodeCall, decodeText, fromCall, fromName, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, SHORT_TEXT_MAX, T } from './records.js';
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
 import { conversations, boards } from './tree.js';
@@ -1126,7 +1126,7 @@ $('relay-send').onclick = async () => {
 
 // an Avatar post of an own key, signed, with its From-Call and From-Name
 async function avatarDraft(k) {
-	const payload = composeAvatar({ avatar: k.avatar, callSign: k.callSign, name: k.name, sign: await keys.signer(k.key) });
+	const payload = composeAvatar({ avatar: k.avatar, callSign: k.callSign, name: sendableName(k), sign: await keys.signer(k.key) });
 	return { payload, o: await own() };
 }
 
@@ -1291,8 +1291,20 @@ function address() {
 		const h = v.toLowerCase().replace(/\s+/g, '');
 		return /^[0-9a-f]{64}$/.test(h) ? { to: { key: fromHex(h) } } : { why: 'A fingerprint is 64 hex characters.' };
 	}
+	if (!shortText(smallestText(v)))
+		return { why: `${TO[to][0]} of ${textBytes(v)} bytes: stations drop it beyond ${SHORT_TEXT_MAX}.` };
 	return { to: to === 'name' ? { name: v } : { group: v } };
 }
+
+// the bytes a subject or name takes in its smallest encoding
+function textBytes(s) {
+	const r = smallestText(s);
+	return r.length - (r[1] < 255 ? 2 : 5);
+}
+
+// a key's From-Name, unless it is too long to send (one kept from before
+// the limit, or from a secrets archive)
+const sendableName = (k) => k.name && shortText(smallestText(k.name)) ? k.name : null;
 
 // A signature's place without signing, for estimates: the same size
 const unsigned = (...records) => signedRecord(new Uint8Array(32), new Uint8Array(64), ...records);
@@ -1325,7 +1337,7 @@ async function draft(dry = false) {
 		return !!value && $(`include-${what}`).checked;
 	};
 	const withCall = offer('call', k.callSign, (c) => fromCall(c).length);
-	const withName = offer('name', k.name, (n) => fromName(smallestText(n)).length);
+	const withName = offer('name', sendableName(k), (n) => fromName(smallestText(n)).length);
 	// and to include its avatar, for keys that have one
 	$('include-avatar-field').hidden = !k.avatar;
 	if (k.avatar)
@@ -1339,6 +1351,8 @@ async function draft(dry = false) {
 		return { why: `At most ${FILES_MAX} files and ${view.bytes(FILES_MAX_BYTES)} in all per post.` };
 	if (kind === 'topic' && !$('subject').value.trim())
 		return { why: 'A topic needs a subject.' };
+	if (kind === 'topic' && !shortText(smallestText($('subject').value.trim())))
+		return { why: `A subject of ${textBytes($('subject').value.trim())} bytes: stations drop it beyond ${SHORT_TEXT_MAX}.` };
 	if (kind === 'reply' && !replyTo)
 		return { why: 'Pick a post to reply to.' };
 	const where = kind === 'topic' ? address() : { to: null };
@@ -1350,7 +1364,7 @@ async function draft(dry = false) {
 		...post,
 		// the key's call sign and name only when asked for: they cost bytes,
 		// and stations remember them from earlier posts
-		callSign: withCall ? k.callSign : null, name: withName ? k.name : null,
+		callSign: withCall ? k.callSign : null, name: withName ? sendableName(k) : null,
 		sign: dry ? unsigned : await keys.signer(k.key),
 		avatar: withAvatar ? k.avatar : null,
 	});
@@ -2491,7 +2505,7 @@ async function showOutbox() {
 		else {
 			if (k.callSign)
 				out.push(include('call', view.el('span.call', k.callSign), fromCall(k.callSign).length));
-			if (k.name)
+			if (sendableName(k))
 				out.push(include('name', typedText('span', k.name), fromName(smallestText(k.name)).length));
 			if (k.avatar)
 				out.push(include('avatar', '', k.avatar.length));
@@ -2575,7 +2589,7 @@ async function outboxDraft(dry = false) {
 				to: p.to?.key ? { key: fromHex(p.to.key) } : p.to,
 			})),
 			callSign: w.call ? k.callSign : null,
-			name: w.name ? k.name : null,
+			name: w.name ? sendableName(k) : null,
 			avatar: w.avatar ? k.avatar : null,
 			sign: dry ? unsigned : await keys.signer(key),
 		}));
