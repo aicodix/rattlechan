@@ -1,7 +1,7 @@
 // Tests for render.js. Run with: node render_test.mjs
 // The DOM parts run in the browser; here only what needs no document.
 
-import { hex, short, bytes, identiconCells, fileOf } from './render.js';
+import { hex, short, bytes, identiconCells, fileOf, configure, whoOf, gist, said } from './render.js';
 import * as R from './records.js';
 import { blake2s } from './blake2s.js';
 
@@ -59,6 +59,34 @@ check('MiB', bytes(3 * 1048576), '3.0 MiB');
 	check('Picture, a PNG', fileOf(part(R.picture(png))).name, `${hex(blake2s(png))}.png`);
 	check('Avatar, not a picture', fileOf(part(R.avatar(pic))).name, `${hex(blake2s(pic))}.bin`);
 	check('not a file', fileOf(part(R.textUTF8('x'))), null);
+}
+
+// naming a post: who wrote it and what it says (postRef's text)
+{
+	const post = (n, key = 'ab'.repeat(32)) => ({ key, node: R.parse(n)[0] });
+	const topic = post(R.topic(1, 'Net  tonight', R.textUTF8('Usual time\non 2 m.')));
+	const reply = post(R.reply(1, new Uint8Array(32), R.textUTF8('  I will\n be there ')));
+	const bare = post(R.reply(1, new Uint8Array(32), R.temperature(2000)));
+	const blank = post(R.topic(1, 'Photo', R.textUTF8('   ')));
+	check('gist: a Topic is its subject', gist(topic), 'Net tonight');
+	check('gist: a Reply its text, in one line', gist(reply), 'I will be there');
+	check('gist: no text', gist(bare), 'a post without text');
+	check('said: subject over text, line breaks kept', said(topic), 'Net  tonight\nUsual time\non 2 m.');
+	check('said: a Reply its text', said(reply), '  I will\n be there ');
+	check('said: no text falls back to the gist', said(bare), 'a post without text');
+	check('said: blank text left out', said(blank), 'Photo');
+	const key = 'cd'.repeat(32);
+	const info = {};
+	configure({ keyInfo: () => info });
+	check('whoOf: untrusted is its fingerprint', whoOf(key), 'fingerprint cdcdcdcd');
+	Object.assign(info, { trusted: false, callSign: 'DL1ABC', name: 'Anna' });
+	check('whoOf: names of an untrusted key not believed', whoOf(key), 'fingerprint cdcdcdcd');
+	info.trusted = true;
+	check('whoOf: trusted, call sign and name', whoOf(key), 'DL1ABC Anna');
+	Object.assign(info, { trusted: false, own: true, callSign: null });
+	check('whoOf: own key, its name', whoOf(key), 'Anna');
+	Object.assign(info, { name: R.parse(R.payload([R.fromName('Jan'), R.topic(1, 's', R.textUTF8('x'))]))[0].chain[0].handle });
+	check('whoOf: a name as a text record', whoOf(key), 'Jan');
 }
 
 console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);

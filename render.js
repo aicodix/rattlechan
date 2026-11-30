@@ -203,7 +203,7 @@ export function gist(p) {
 
 // all it says, for hovering: a Topic's subject over its text, line
 // breaks kept
-function said(p) {
+export function said(p) {
 	const n = p.node;
 	const t = n.parts.find((x) => isText(x.type));
 	const text = t ? decodeText(t) : null;
