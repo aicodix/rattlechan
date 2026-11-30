@@ -283,7 +283,7 @@ function chatPost(c, p) {
 	if (parent) {
 		const what = `${author(parent).textContent}: ${gist(parent)}`;
 		head = view.el('button.replied', '↩ ', what);
-		head.title = `${author(parent).textContent}:\n${said(parent)}`;
+		head.title = `${author(parent).textContent}: ${said(parent)}`;
 		head.onclick = () => {
 			const to = document.getElementById(`post-${parent.id}`);
 			if (to) {
