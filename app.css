@@ -207,7 +207,7 @@ fieldset.choice label.sub[hidden] { display: none; }
 details#new-key { margin: 8px 0; }
 details#new-key summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
 
-label.check { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; min-height: 32px; }
+label.check { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; min-height: 32px; overflow-wrap: anywhere; }
 label.check[hidden] { display: none; }
 label.check input { min-height: 0; accent-color: var(--accent); }
 
@@ -375,8 +375,7 @@ a { color: var(--accent); }
 #attach-info:empty { display: none; }
 #outbox-groups { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
 #outbox-groups .key-card { margin: 0; }
-.outbox-post { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
-.outbox-post strong { overflow-wrap: anywhere; }
+.outbox-post { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; overflow-wrap: anywhere; }
 .outbox-post .dim { font-size: 14px; }
 .outbox-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 #drafts { display: flex; flex-direction: column; gap: 8px; }
