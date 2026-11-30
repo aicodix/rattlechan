@@ -265,6 +265,16 @@ function gist(p) {
 	return s === null ? 'a post without text' : s.replace(/\s+/g, ' ').trim();
 }
 
+// all a post says, for hovering: a Topic's subject over its text, line
+// breaks kept
+function said(p) {
+	const n = p.node;
+	const t = n.parts.find((x) => isText(x.type));
+	const text = t ? decodeText(t) : null;
+	const lines = [n.type === T.TOPIC ? decodeText(n.subject) : null, text].filter((x) => x !== null && x.trim());
+	return lines.length ? lines.join('\n') : gist(p);
+}
+
 // one post of a chat: a Reply says who and what it answers, a tap there
 // jumps to it, and hovering shows it whole
 function chatPost(c, p) {
@@ -273,7 +283,7 @@ function chatPost(c, p) {
 	if (parent) {
 		const what = `${author(parent).textContent}: ${gist(parent)}`;
 		head = view.el('button.replied', '↩ ', what);
-		head.title = what;
+		head.title = `${author(parent).textContent}:\n${said(parent)}`;
 		head.onclick = () => {
 			const to = document.getElementById(`post-${parent.id}`);
 			if (to) {
