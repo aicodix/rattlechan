@@ -3,7 +3,7 @@
 // gathers them into conversations on boards, direct ones and the inbox.
 
 import { readFile } from 'node:fs/promises';
-import { posts, conversations, boards } from './tree.js';
+import { posts, conversations, boards, chat, replyKey } from './tree.js';
 import { openStation } from './station.js';
 import { memoryBackend, openStore } from './storage.js';
 import { loadCrypto } from './crypto.js';
@@ -134,6 +134,26 @@ check('boards: direct ones not on a board', b.some((x) => x.conversations.includ
 	check('bundle: the call sign learned', S3.keyInfo(keyOf(anna)).callSign, 'OK1XYZ');
 	const alone = R.parse(compose({ ...posts[0], sign: sign(anna) }), { verify: C.verify })[0].children[0];
 	check('bundle: the same ID as alone', by('Board').root.id, hex(alone.id));
+}
+
+// as a chat: by timestamp, the hidden ones left out unless shown
+{
+	const late = await send(jan, { kind: 'topic', subject: 'Clock', text: 'first' });
+	// a reply written earlier than the one before it, arriving after it
+	const r1 = await send(anna, null, compose({ kind: 'reply', parent: pid(late), text: 'second', timestamp: ts + 10, sign: sign(anna) }));
+	const r2 = await send(jan, null, compose({ kind: 'reply', parent: pid(late), text: 'early', timestamp: ts + 5, sign: sign(jan) }));
+	const c = conversations(S.entries(), mine).find((x) => x.root.id === idOf(late));
+	check('chat: by timestamp', chat(c).map((p) => p.id).join(), [idOf(late), idOf(r2), idOf(r1)].join());
+	check('chat: arrival order unchanged', c.posts.map((p) => p.id).join(), [idOf(late), idOf(r1), idOf(r2)].join());
+	check('replyKey: none of mine in it', replyKey(c, new Set([keyOf(me)])), null);
+	check('replyKey: the last of mine that wrote', replyKey(c, new Set([keyOf(anna), keyOf(jan)])), keyOf(anna));
+}
+{
+	const d = conversations(S.entries(), mine).find((x) => x.root.id === idOf(toMe));
+	check('chat: hidden left out', chat(d).length, 2);
+	check('chat: hidden shown', chat(d, true).length, 4);
+	check('replyKey: the key it was written to', replyKey(d, new Set([keyOf(anna), keyOf(me)])), keyOf(me));
+	check('replyKey: a revoked one left out of keys', replyKey(d, new Set([keyOf(anna)])), keyOf(anna));
 }
 
 console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);

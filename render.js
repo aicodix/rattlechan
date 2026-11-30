@@ -183,6 +183,8 @@ const revokedAs = (info) => info.revoked?.compromised != null ? 'compromised' : 
 let drawing = null;
 // whether a post is drawn in a thread, where pictures show right away
 let inThread = false;
+// what a Reply's head line shows instead, in a chat
+let replyHead = null;
 
 // who signed: face, then call sign and name once trusted, the short
 // fingerprint otherwise, and the button to trust or stop trusting. A
@@ -598,6 +600,8 @@ function post(n, key) {
 	const head = el('div.post-head');
 	if (n.type === T.TOPIC)
 		head.append(el('strong', text(n.subject, 'subject')));
+	else if (replyHead)
+		head.append(replyHead);
 	else
 		head.append('↩ reply to ', el('span.key', short(n.parent)));
 	const e = el('div.post', head,
@@ -664,10 +668,12 @@ export function node(n, key = null) {
 export const nodes = (list, key = null) => el('div.nodes', ...list.map((n) => node(n, key)));
 
 // A post of the BBS tree (tree.js): its signer, as in the log, then the
-// post with its prefixes; a retired key is marked from the post's arrival
-export function postBox(p) {
+// post with its prefixes; a retired key is marked from the post's arrival.
+// head: what a Reply's head line shows instead of its parent's short ID
+export function postBox(p, head = null) {
 	drawing = p.arrival;
 	inThread = true;
+	replyHead = head;
 	try {
 		const box = el('div.box.tree-post', el('div.box-head.signer', el('span.ok', '✓'), ...signer(p.signed)), node(p.node, hex(p.signed.key)));
 		touchToPlay(box);
@@ -675,6 +681,7 @@ export function postBox(p) {
 	} finally {
 		drawing = null;
 		inThread = false;
+		replyHead = null;
 	}
 }
 

@@ -152,3 +152,21 @@ export function boards(list) {
 	groups.sort((a, b) => b.last - a.last);
 	return [everyone, ...groups, ...(elsewhere.conversations.length ? [elsewhere] : [])];
 }
+
+// A conversation as a chat, as the inbox shows it: its posts in the order
+// they were written, by their timestamps (arrival only between equal
+// ones), without the hidden ones unless shown
+export function chat(c, showHidden = false) {
+	return c.posts.filter((p) => showHidden || !c.hidden.has(p))
+		.sort((a, b) => a.node.timestamp - b.node.timestamp || a.arrival - b.arrival);
+}
+
+// Which of the station's keys (a Set of hex, those that may sign) answers
+// in a conversation: the one it was written to, else the one that wrote
+// in it last, else null
+export function replyKey(c, keys) {
+	const to = c.root.node.type === T.TOPIC ? c.root.to : null;
+	if (to?.type === T.TO_KEY && keys.has(hex(to.handle)))
+		return hex(to.handle);
+	return chat(c, true).findLast((p) => keys.has(p.key))?.key ?? null;
+}

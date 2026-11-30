@@ -10,10 +10,10 @@ import { openStation } from './station.js';
 import { listen, inputs, decodeRecording } from './receiver.js';
 import { sizes, chainParts, chainModes, compose, composeAvatar, bundled, attachment, fileName, FILES_MAX, FILES_MAX_BYTES, fill, pack, split, pick, secondsFor, airtime, needs, SECONDS_DEFAULT, SNR_DEFAULT, REDUNDANCY_DEFAULT } from './sender.js';
 import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN } from './transmitter.js';
-import { encodeCall, decodeText, fromCall, fromName, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, SHORT_TEXT_MAX, T } from './records.js';
+import { encodeCall, decodeText, fromCall, fromName, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
-import { conversations, boards } from './tree.js';
+import { conversations, boards, chat, replyKey } from './tree.js';
 import { pictureInfo, huge, trimmed, FORMATS } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
@@ -138,6 +138,9 @@ function redraw() {
 const reading = { inbox: { conversation: null }, boards: { board: null, conversation: null } };
 // direct conversations whose posts by others the user opened
 const strangersShown = new Set();
+// the inbox conversation open, and the post the box below it answers
+// (null: the newest)
+const inboxReply = { c: null, target: null };
 
 // who this station is, for the inbox: its keys, call signs and names,
 // a name both in its smallest encoding and in UTF-8
@@ -216,8 +219,10 @@ function conversationRow(c, open) {
 
 // a conversation as a tree: replies under their parents, by arrival,
 // indented a few levels at most; in a direct one, posts by others behind
-// a button
-function thread(c, back, backLabel) {
+// a button. As a chat (the inbox), its posts one below the other in the
+// order they were written, the station's own on the right, each Reply
+// saying what it answers.
+function thread(c, back, backLabel, asChat = false) {
 	const showAll = strangersShown.has(c.root.id);
 	const branch = (p, depth) => {
 		if (c.hidden.has(p) && !showAll)
@@ -237,7 +242,7 @@ function thread(c, back, backLabel) {
 		out.push(view.el('p.dim', 'A direct conversation: only the posts of its two fingerprints show. Everyone in range receives it all the same.'));
 	if (c.place.kind === 'elsewhere')
 		out.push(view.el('p.dim', 'The post this answers hasn\'t arrived. It joins its conversation once it does.'));
-	out.push(branch(c.root, 0));
+	out.push(asChat ? view.el('div.chat', ...chat(c, showAll).map((p) => chatPost(c, p))) : branch(c.root, 0));
 	if (c.hidden.size) {
 		const b = view.el('button.small', showAll ? `Hide the ${c.hidden.size} from others` : `${c.hidden.size} more from others`);
 		b.onclick = () => {
@@ -252,6 +257,37 @@ function thread(c, back, backLabel) {
 	return out;
 }
 
+// what a post says, in one line: its subject or its text
+function gist(p) {
+	const n = p.node;
+	const t = n.type === T.TOPIC ? n.subject : n.parts.find((x) => isText(x.type));
+	const s = t ? decodeText(t) : null;
+	return s === null ? 'a post without text' : s.replace(/\s+/g, ' ').trim();
+}
+
+// one post of a chat: a Reply says who and what it answers, a tap there
+// jumps to it, and hovering shows it whole
+function chatPost(c, p) {
+	const parent = p.parent && c.posts.find((x) => x.id === p.parent);
+	let head = null;
+	if (parent) {
+		const what = `${author(parent).textContent}: ${gist(parent)}`;
+		head = view.el('button.replied', '↩ ', what);
+		head.title = what;
+		head.onclick = () => {
+			const to = document.getElementById(`post-${parent.id}`);
+			if (to) {
+				to.scrollIntoView({ block: 'center' });
+				to.focus({ preventScroll: true });
+			}
+		};
+	}
+	const e = view.el(`div.chat-post${ownKeys.has(p.key) ? '.mine' : ''}`, view.postBox(p, head));
+	e.id = `post-${p.id}`;
+	e.tabIndex = -1;
+	return e;
+}
+
 const boardName = (b) => b.board === 'everyone' ? 'Everyone' : b.board === 'elsewhere' ? 'Elsewhere' : view.textOf(b.name, 'board-name');
 
 function showReading() {
@@ -262,14 +298,15 @@ function showReading() {
 	// the inbox
 	const inbox = list.filter((c) => c.inbox);
 	const ic = reading.inbox.conversation && byId(reading.inbox.conversation);
+	showInboxReply(ic);
 	if (ic) {
-		$('inbox').replaceChildren(...thread(ic, () => {
+		$('inbox-view').replaceChildren(...thread(ic, () => {
 			reading.inbox.conversation = null;
 			showReading();
-		}, 'Inbox'));
+		}, 'Inbox', true));
 	} else {
 		reading.inbox.conversation = null;
-		$('inbox').replaceChildren(view.el('h2', 'Inbox'),
+		$('inbox-view').replaceChildren(view.el('h2', 'Inbox'),
 			inbox.length ? view.el('div.rows', ...inbox.map((c) => conversationRow(c, () => {
 				reading.inbox.conversation = c.root.id;
 				showReading();
@@ -343,6 +380,14 @@ view.configure({
 		refreshStorage();
 	},
 	reply: (id) => {
+		// in an inbox conversation, the box below it answers
+		const c = inboxReply.c;
+		if (!$('inbox').hidden && c?.posts.some((p) => p.id === view.hex(id))) {
+			inboxReply.target = view.hex(id);
+			showInboxReply(c);
+			$('inbox-text').focus();
+			return;
+		}
 		replyTo = id;
 		setKind('reply');
 		showTab('send');
@@ -2393,6 +2438,7 @@ const setCollected = async (posts) => {
 	// sent or removed
 	if ($('send-status').textContent.startsWith('Collected.'))
 		$('send-status').textContent = waiting(posts.length);
+	inboxWaiting();
 };
 // whether each key's call sign, name and avatar go along, off again after
 // each sent bundle
@@ -2422,6 +2468,113 @@ async function collect(keepTo = false) {
 		return false;
 	}
 }
+
+// Replying below an inbox conversation, for convenience: text only, into
+// the Outbox, never sent from here. It answers the newest post, or the
+// one whose Reply was tapped, signed by the station's key that the
+// conversation was written to, else the one that wrote in it last, else
+// the key Compose signs as. More in Compose takes it there.
+// the key that answers and the post it answers, or why not
+function inboxAnswer(c) {
+	const usable = new Set([...$('signer').options].map((o) => o.value));
+	const key = replyKey(c, usable) ?? ($('signer').value || null);
+	const shown = chat(c, strangersShown.has(c.root.id));
+	const target = shown.find((p) => p.id === inboxReply.target) ?? shown.at(-1);
+	return { key, target, label: key && [...$('signer').options].find((o) => o.value === key)?.textContent };
+}
+
+function showInboxReply(c) {
+	$('inbox-reply').hidden = !c;
+	if (c?.root.id !== inboxReply.c?.root.id) {
+		inboxReply.target = null;
+		$('inbox-text').value = '';
+		$('inbox-status').textContent = '';
+	}
+	inboxReply.c = c;
+	if (!c)
+		return;
+	const { key, target, label } = inboxAnswer(c);
+	const said = [...gist(target)];
+	const to = ['Replying to ', view.el('strong', author(target).textContent), `: ${said.length > 80 ? `${said.slice(0, 79).join('')}…` : said.join('')}`];
+	if (inboxReply.target && target.id === inboxReply.target) {
+		const latest = view.el('button.small', 'the newest instead');
+		latest.onclick = () => {
+			inboxReply.target = null;
+			showInboxReply(c);
+		};
+		to.push(' ', latest);
+	}
+	$('inbox-reply-to').replaceChildren(...to);
+	$('inbox-collect').disabled = !key;
+	if (!key)
+		$('inbox-status').textContent = 'No key to sign with: add one in Station.';
+	else if (!$('inbox-status').textContent.startsWith('Collected'))
+		$('inbox-status').textContent = `Signed as ${label}.`;
+	inboxWaiting();
+}
+
+// how many replies to the open conversation wait in the Outbox
+async function inboxWaiting() {
+	const c = inboxReply.c;
+	if (!c || !store)
+		return;
+	const ids = new Set(c.posts.map((p) => p.id));
+	const n = (await collected()).filter((p) => !p.again && p.parent && ids.has(p.parent)).length;
+	if (c !== inboxReply.c)
+		return;
+	$('inbox-waiting').hidden = !n;
+	const go = view.el('button.small', 'Outbox');
+	go.onclick = () => showTab('outbox');
+	$('inbox-waiting').replaceChildren(`${n === 1 ? 'One reply waits' : `${n} replies wait`} in the `, go, '.');
+}
+
+$('inbox-collect').onclick = async () => {
+	const c = inboxReply.c;
+	const text = $('inbox-text').value;
+	if (!c)
+		return;
+	if (!text.trim()) {
+		$('inbox-status').textContent = 'Write something first.';
+		return;
+	}
+	const { key, target } = inboxAnswer(c);
+	if (!key)
+		return;
+	$('inbox-collect').disabled = true;
+	try {
+		await setCollected([...await collected(), { key, kind: 'reply', subject: '', text, parts: [], parent: target.id, to: null, timestamp: Math.floor(Date.now() / 1000), collected: Date.now() }]);
+		$('inbox-text').value = '';
+		inboxReply.target = null;
+		$('inbox-status').textContent = 'Collected: it goes out with Send all in the Outbox.';
+		showInboxReply(c);
+	} catch (err) {
+		$('inbox-status').textContent = `Can't collect: ${err.message}`;
+	}
+	$('inbox-collect').disabled = false;
+};
+
+$('inbox-text').oninput = () => {
+	if ($('inbox-status').textContent.startsWith('Collected')) {
+		$('inbox-status').textContent = '';
+		showInboxReply(inboxReply.c);
+	}
+};
+
+$('inbox-more').onclick = () => {
+	const c = inboxReply.c;
+	if (!c)
+		return;
+	const { key, target } = inboxAnswer(c);
+	replyTo = fromHex(target.id);
+	if (key && [...$('signer').options].some((o) => o.value === key))
+		$('signer').value = key;
+	$('text').value = $('inbox-text').value;
+	$('inbox-text').value = '';
+	setKind('reply');
+	showTab('send');
+	estimate();
+	$('text').focus();
+};
 
 // Photo: the camera, then straight into the Outbox, one photo one post,
 // signed as and sent to what the form says. The subject is what was

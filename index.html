@@ -27,7 +27,19 @@
 </header>
 
 <main>
-	<section id="inbox" class="tab" hidden></section>
+	<section id="inbox" class="tab" hidden>
+		<div id="inbox-view"></div>
+		<div id="inbox-reply" hidden>
+			<p id="inbox-reply-to" class="dim"></p>
+			<label class="field">Reply <textarea id="inbox-text" rows="3" dir="auto"></textarea></label>
+			<div class="row">
+				<button id="inbox-collect" class="primary">Collect</button>
+				<button id="inbox-more">More in Compose</button>
+			</div>
+			<p id="inbox-status" class="dim"></p>
+			<p id="inbox-waiting" class="dim" hidden></p>
+		</div>
+	</section>
 
 	<section id="boards" class="tab" hidden></section>
 
