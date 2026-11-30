@@ -29,6 +29,7 @@ const FILES = [
 	'encodings.js',
 	'hydra.js',
 	'keys.js',
+	'lbt.js',
 	'pictures.js',
 	'receiver.js',
 	'records.js',

@@ -37,9 +37,9 @@ async function audioContext() {
 }
 
 // Start listening on an input device (its deviceId, or the default).
-// onReport({ events, peak, busy }) is called as the decoder reports, and
-// onEnded() when the microphone ends by itself (iOS ends it when the app
-// goes to the background). Call from a user gesture, so the AudioContext
+// onReport({ events, peak, busy, channel }) is called as the decoder
+// reports (decoder_worker.js), and onEnded() when the microphone ends by
+// itself (iOS ends it when the app goes to the background). Call from a user gesture, so the AudioContext
 // may start. Returns { rate, context, deviceId, label, health(), stop() },
 // the context for transmissions to play through while listening; health()
 // gives the context's state and the microphone's for when nothing comes.

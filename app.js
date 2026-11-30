@@ -13,6 +13,7 @@ import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN } fr
 import { encodeCall, decodeText, fromCall, fromName, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
+import { channel as lbtChannel, backoff } from './lbt.js';
 import { posts as treePosts, conversations, boards, chat, replyKey, repeatable, REPEAT_DAYS } from './tree.js';
 import { pictureInfo, huge, trimmed, FORMATS } from './pictures.js';
 import * as view from './render.js';
@@ -410,6 +411,9 @@ else if ($('status').textContent === 'starting …')
 // ------------------------------------------------------------- receiving
 
 let receiving = false;
+// the channel as this listening hears it, for Listen Before Talk (lbt.js),
+// new with each Listen
+let chan = lbtChannel();
 
 async function handle(events) {
 	const arrival = Date.now();
@@ -419,6 +423,14 @@ async function handle(events) {
 			status('receiving …', 'ok');
 		} else if (ev.type === 'meta') {
 			status(`receiving from ${ev.callSign || '—'}, mode ${ev.mode} …`, 'ok');
+			// the channel is busy until the frame's end, its length
+			// known from its mode
+			if (receiver)
+				encoderFor(receiver.rate).then((E) => {
+					const info = E.modeInfo(ev.mode);
+					if (info)
+						chan.frame(arrival, info.seconds);
+				}).catch(() => {});
 		} else if (ev.type === 'frame') {
 			receiving = false;
 			try {
@@ -544,6 +556,7 @@ let silentUntil = 0;
 function startListening() {
 	stopListening();
 	const attempt = listening;
+	chan = lbtChannel();
 	$('receiver').textContent = 'Starting …';
 	status('starting the microphone');
 	listen({
@@ -567,6 +580,9 @@ function startListening() {
 				level(r.peak);
 				if (Date.now() < deafUntil)
 					return;
+			// the channel, but not while this station sends: its own
+			// audio would count
+			chan.hear(Date.now(), r.channel, r.busy);
 			if (r.events.length) {
 				enqueue(r.events);
 			} else if (!r.busy && receiving) {
@@ -601,6 +617,7 @@ function startListening() {
 function stopListening() {
 	listening += 1;
 	sending?.stop();
+	wakeWait?.();
 	quiet();
 	const r = receiver;
 	receiver = null;
@@ -1312,7 +1329,67 @@ let stepping = false;
 // the AudioContext for a transmission, first thing in a click handler (see
 // wake()); null while one goes out, whose audio stays untouched
 function audioOut() {
-	return sending ? null : wake(receiver?.context);
+	return sending || waitingToSend ? null : wake(receiver?.context);
+}
+
+// Listen Before Talk (lbt.js): before each transmission, wait until the
+// channel is free, a random while longer each time it isn't; Send now
+// sends at once, Stop gives up. Resolves to true to send, 'unchecked'
+// when not listening (nothing to check, so it sends at once), false if
+// stopped or listening ended meanwhile.
+let waitingToSend = false;
+// wakes the wait early (stopListening)
+let wakeWait = null;
+async function clearToSend(say, stop) {
+	if (!receiver)
+		return 'unchecked';
+	if (chan.free(Date.now()))
+		return true;
+	const now = view.el('button', 'Send now');
+	let answer = null, resume = null;
+	const before = stop.onclick;
+	stop.onclick = () => {
+		answer = false;
+		resume?.();
+	};
+	now.onclick = () => {
+		answer = true;
+		resume?.();
+	};
+	stop.after(now);
+	stop.hidden = false;
+	waitingToSend = true;
+	// nothing else goes out meanwhile; they come back as after sending
+	$('send-button').disabled = true;
+	$('outbox-send').disabled = true;
+	for (const b of document.querySelectorAll('#parked-spots button.primary'))
+		b.disabled = true;
+	try {
+		for (let attempt = 0; ; ++attempt) {
+			const why = chan.why(Date.now());
+			if (why === null)
+				return true;
+			const ms = backoff(attempt);
+			say(`Channel busy (${why}): trying again in ${Math.ceil(ms / 1000)} s …`);
+			await new Promise((r) => {
+				resume = r;
+				wakeWait = r;
+				setTimeout(r, ms);
+			});
+			if (answer !== null)
+				return answer;
+			if (!receiver) {
+				say('Stopped: listening ended.');
+				return false;
+			}
+		}
+	} finally {
+		waitingToSend = false;
+		wakeWait = null;
+		now.remove();
+		stop.hidden = true;
+		stop.onclick = before;
+	}
 }
 
 function setKind(k) {
@@ -2063,7 +2140,7 @@ $('hex').oninput = typed;
 // stopped. ctx is the AudioContext from audioOut(), taken first thing in
 // the click handler; each next of step takes a new one.
 async function transmit(ctx, d, how, say, stop, step = null) {
-	if (!ctx || sending || stepping)
+	if (!ctx || sending || stepping || waitingToSend)
 		throw new Error('already sending');
 	const E = await encoderFor(ctx.sampleRate);
 	const callSign = d.o.callSign || 'ANONYMOUS';
@@ -2095,6 +2172,9 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 		// the context of a later fragment may run at another rate
 		const E = await encoderFor(ctx.sampleRate);
 		const c = { modes: chainModes(E, frames, opts), seconds: airtime(E, frames.map((f) => f.length), opts) };
+		const clear = await clearToSend(say, stop);
+		if (!clear)
+			return false;
 		const arrival = Date.now();
 		deafUntil = Infinity;
 		sending = playParts(ctx, chainParts(E, frames, opts), outputLevel());
@@ -2104,7 +2184,7 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 			b.disabled = true;
 		stop.onclick = () => sending?.stop();
 		stop.hidden = false;
-		say(`Sending ${what}, ${c.seconds.toFixed(1)} s …`);
+		say(`Sending ${what}, ${c.seconds.toFixed(1)} s …${clear === 'unchecked' ? ' The channel went unchecked: not listening.' : ''}`);
 		status('sending', 'ok');
 		try {
 			const complete = await sending.done;
@@ -2448,7 +2528,7 @@ $('lead').oninput = () => {
 showLead();
 
 $('test-output').onclick = async () => {
-	if (sending || stepping)
+	if (sending || stepping || waitingToSend)
 		return;
 	const ctx = audioOut();
 	$('test-output').disabled = true;
