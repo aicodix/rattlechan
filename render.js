@@ -1,7 +1,7 @@
 // Turning parsed records (records.js nodes) and station entries into DOM.
 // Received content only ever goes in as text, never as markup.
 
-import { T, decodeText, TEXT_TABLE, audioInfo } from './records.js';
+import { T, decodeText, isText, TEXT_TABLE, audioInfo } from './records.js';
 import { blake2s } from './blake2s.js';
 import { pictureInfo, small, huge, decodedBytes, formatOf, WARN_MAX } from './pictures.js';
 
@@ -53,7 +53,8 @@ const fixed = (v, scale, digits) => (v / scale).toFixed(digits);
 //   resend(set) when the user wants to send new blocks of that set
 //   postAgain(id) whether a post that came in one frame can go out again
 //   resendPost(id) when the user wants to send that post again
-let station = { keyInfo: (key) => ({ key, trusted: false }), trust: () => {}, reply: () => {}, setOf: () => null, resend: () => {}, postAgain: () => false, resendPost: () => {} };
+//   post(hex) -> the signed post of that ID as tree.js has it, or null
+let station = { keyInfo: (key) => ({ key, trusted: false }), trust: () => {}, reply: () => {}, setOf: () => null, resend: () => {}, postAgain: () => false, resendPost: () => {}, post: () => null };
 export const configure = (s) => {
 	station = s;
 };
@@ -183,8 +184,54 @@ const revokedAs = (info) => info.revoked?.compromised != null ? 'compromised' : 
 let drawing = null;
 // whether a post is drawn in a thread, where pictures show right away
 let inThread = false;
-// what a Reply's head line shows instead, in a chat
-let replyHead = null;
+
+// who wrote with a key, in one line: call sign and name once trusted or
+// own, otherwise the short fingerprint
+export function whoOf(key) {
+	const info = station.keyInfo(key);
+	const name = info.name && (typeof info.name === 'string' ? info.name : decodeText(info.name));
+	return (info.trusted || info.own) && (info.callSign || name) ? [info.callSign, name].filter(Boolean).join(' ') : `fingerprint ${key.slice(0, 8)}`;
+}
+
+// what a post (as tree.js has it) says, in one line: its subject or text
+export function gist(p) {
+	const n = p.node;
+	const t = n.type === T.TOPIC ? n.subject : n.parts.find((x) => isText(x.type));
+	const s = t ? decodeText(t) : null;
+	return s === null ? 'a post without text' : s.replace(/\s+/g, ' ').trim();
+}
+
+// all it says, for hovering: a Topic's subject over its text, line
+// breaks kept
+function said(p) {
+	const n = p.node;
+	const t = n.parts.find((x) => isText(x.type));
+	const text = t ? decodeText(t) : null;
+	const lines = [n.type === T.TOPIC ? decodeText(n.subject) : null, text].filter((x) => x !== null && x.trim());
+	return lines.length ? lines.join('\n') : gist(p);
+}
+
+// A post named by its ID (bytes or hex), after lead: who wrote it and
+// what it says in one line, the whole on hover; a tap goes to it where
+// it is drawn in the tab that shows. A post the station doesn't have
+// stays its short ID.
+export function postRef(id, lead = '') {
+	const h = typeof id === 'string' ? id : hex(id);
+	const p = station.post(h);
+	if (!p)
+		return el('span', lead, el('span.key', h.slice(0, 8)));
+	const b = el('button.replied', lead, `${whoOf(p.key)}: ${gist(p)}`);
+	b.dir = 'auto';
+	b.title = `${whoOf(p.key)}: ${said(p)}`;
+	b.onclick = () => {
+		const to = [...document.querySelectorAll(`[data-post="${h}"]`)].find((e) => e.offsetParent !== null);
+		if (to) {
+			to.scrollIntoView({ block: 'center' });
+			to.focus({ preventScroll: true });
+		}
+	};
+	return b;
+}
 
 // who signed: face, then call sign and name once trusted, the short
 // fingerprint otherwise, and the button to trust or stop trusting. A
@@ -571,7 +618,7 @@ function leaf(n, key = null) {
 	case T.VOLTAGE:
 		return el('div.part', `🔋 ${fixed(n.value, 1000, 3)} V`);
 	case T.MENTION:
-		return el('div.part', '↗ ', el('span.key', short(n.id)));
+		return el('div.part', postRef(n.id, '↗ '));
 	case T.PICTURE:
 		return picture(n, n.body, 'picture', key) ?? el('div.part.dim', 'a picture that can\'t be read, ', bytes(n.body.length), ' ', saveButton(n, key));
 	case T.AVATAR:
@@ -586,7 +633,7 @@ function leaf(n, key = null) {
 	case T.FRAGMENT:
 		return el('div.part.dim', `Fragment ${n.index} of ${n.N}, ${n.K} needed, root ${short(n.root)}`, n.verified ? '' : ' (unchecked)');
 	case T.REQUEST_POST:
-		return el('div.part.dim', `asks for post ${short(n.id)}`);
+		return el('div.part.dim', postRef(n.id, 'asks for post '));
 	case T.REQUEST_ROOT:
 		return el('div.part.dim', `asks for ${n.needed} more blocks of root ${short(n.root)}`);
 	case T.REVOKE_RETIRED:
@@ -600,13 +647,16 @@ function post(n, key) {
 	const head = el('div.post-head');
 	if (n.type === T.TOPIC)
 		head.append(el('strong', text(n.subject, 'subject')));
-	else if (replyHead)
-		head.append(replyHead);
 	else
-		head.append('↩ reply to ', el('span.key', short(n.parent)));
+		head.append(postRef(n.parent, '↩ '));
 	const e = el('div.post', head,
 		el('div.dim', when(n.timestamp * 1000), n.id ? ` · ${short(n.id)}` : ''),
 		...n.parts.map((p) => leaf(p, key)));
+	// where postRef() finds it
+	if (n.id) {
+		e.dataset.post = hex(n.id);
+		e.tabIndex = -1;
+	}
 	if (n.id && !n.dropped) {
 		const b = el('button.small.reply', 'Reply');
 		b.onclick = () => station.reply(n.id);
@@ -668,12 +718,10 @@ export function node(n, key = null) {
 export const nodes = (list, key = null) => el('div.nodes', ...list.map((n) => node(n, key)));
 
 // A post of the BBS tree (tree.js): its signer, as in the log, then the
-// post with its prefixes; a retired key is marked from the post's arrival.
-// head: what a Reply's head line shows instead of its parent's short ID
-export function postBox(p, head = null) {
+// post with its prefixes; a retired key is marked from the post's arrival
+export function postBox(p) {
 	drawing = p.arrival;
 	inThread = true;
-	replyHead = head;
 	try {
 		const box = el('div.box.tree-post', el('div.box-head.signer', el('span.ok', '✓'), ...signer(p.signed)), node(p.node, hex(p.signed.key)));
 		touchToPlay(box);
@@ -681,7 +729,6 @@ export function postBox(p, head = null) {
 	} finally {
 		drawing = null;
 		inThread = false;
-		replyHead = null;
 	}
 }
 

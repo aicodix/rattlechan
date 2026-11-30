@@ -13,7 +13,7 @@ import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN } fr
 import { encodeCall, decodeText, fromCall, fromName, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
-import { conversations, boards, chat, replyKey } from './tree.js';
+import { posts as treePosts, conversations, boards, chat, replyKey } from './tree.js';
 import { pictureInfo, huge, trimmed, FORMATS } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
@@ -177,12 +177,7 @@ const INBOX_WHY = {
 
 // a post's author in one line: call sign and name once trusted or own,
 // otherwise the short fingerprint
-function author(p) {
-	const info = keyInfo(p.key);
-	const name = info.name && (typeof info.name === 'string' ? info.name : decodeText(info.name));
-	const who = (info.trusted || info.own) && (info.callSign || name) ? [info.callSign, name].filter(Boolean).join(' ') : `fingerprint ${p.key.slice(0, 8)}`;
-	return view.el('span.who', who);
-}
+const author = (p) => view.el('span.who', view.whoOf(p.key));
 
 // the latest distinct authors of a board, newest first, those with a
 // trusted avatar ahead of the others
@@ -257,46 +252,8 @@ function thread(c, back, backLabel, asChat = false) {
 	return out;
 }
 
-// what a post says, in one line: its subject or its text
-function gist(p) {
-	const n = p.node;
-	const t = n.type === T.TOPIC ? n.subject : n.parts.find((x) => isText(x.type));
-	const s = t ? decodeText(t) : null;
-	return s === null ? 'a post without text' : s.replace(/\s+/g, ' ').trim();
-}
-
-// all a post says, for hovering: a Topic's subject over its text, line
-// breaks kept
-function said(p) {
-	const n = p.node;
-	const t = n.parts.find((x) => isText(x.type));
-	const text = t ? decodeText(t) : null;
-	const lines = [n.type === T.TOPIC ? decodeText(n.subject) : null, text].filter((x) => x !== null && x.trim());
-	return lines.length ? lines.join('\n') : gist(p);
-}
-
-// one post of a chat: a Reply says who and what it answers, a tap there
-// jumps to it, and hovering shows it whole
-function chatPost(c, p) {
-	const parent = p.parent && c.posts.find((x) => x.id === p.parent);
-	let head = null;
-	if (parent) {
-		const what = `${author(parent).textContent}: ${gist(parent)}`;
-		head = view.el('button.replied', '↩ ', what);
-		head.title = `${author(parent).textContent}: ${said(parent)}`;
-		head.onclick = () => {
-			const to = document.getElementById(`post-${parent.id}`);
-			if (to) {
-				to.scrollIntoView({ block: 'center' });
-				to.focus({ preventScroll: true });
-			}
-		};
-	}
-	const e = view.el(`div.chat-post${ownKeys.has(p.key) ? '.mine' : ''}`, view.postBox(p, head));
-	e.id = `post-${p.id}`;
-	e.tabIndex = -1;
-	return e;
-}
+// one post of a chat, the station's own on the right
+const chatPost = (c, p) => view.el(`div.chat-post${ownKeys.has(p.key) ? '.mine' : ''}`, view.postBox(p));
 
 const boardName = (b) => b.board === 'everyone' ? 'Everyone' : b.board === 'elsewhere' ? 'Elsewhere' : view.textOf(b.name, 'board-name');
 
@@ -377,6 +334,17 @@ async function restart() {
 // posts that came in one frame, by post ID, for Send again (signedOfPost),
 // declared here since drawing the log at startup asks already
 let signedOf = { all: null, n: -1, map: new Map() };
+// the signed posts by ID, as tree.js has them, for naming a post by who
+// wrote it and what it says (view.postRef), made again as frames arrive
+let postsOf = { all: null, n: -1, map: new Map() };
+function postOf(h) {
+	if (!station)
+		return null;
+	const all = station.entries();
+	if (postsOf.all !== all || postsOf.n !== all.length)
+		postsOf = { all, n: all.length, map: treePosts(all) };
+	return postsOf.map.get(h) ?? null;
+}
 view.configure({
 	// an own key says who it is from the key list, before any post has
 	keyInfo: (key) => keyInfo(key),
@@ -407,6 +375,7 @@ view.configure({
 	resend: (set) => sendAgain(set),
 	postAgain: (id) => signedOfPost(view.hex(id)) !== null,
 	resendPost: (id) => sendPostAgain(view.hex(id)),
+	post: (h) => postOf(h),
 });
 
 await restart();
@@ -1278,7 +1247,7 @@ function setKind(k) {
 	$('reply-to').hidden = k !== 'reply' || !replyTo;
 	$('reply-hint').hidden = k !== 'reply' || !!replyTo;
 	if (replyTo)
-		$('reply-to').replaceChildren('Reply to ', view.el('span.key', view.short(replyTo)));
+		$('reply-to').replaceChildren(view.postRef(replyTo, 'Reply to '));
 	estimate();
 }
 
@@ -2504,7 +2473,7 @@ function showInboxReply(c) {
 	if (!c)
 		return;
 	const { key, target, label } = inboxAnswer(c);
-	const said = [...gist(target)];
+	const said = [...view.gist(target)];
 	const to = ['Replying to ', view.el('strong', author(target).textContent), `: ${said.length > 80 ? `${said.slice(0, 79).join('')}…` : said.join('')}`];
 	if (inboxReply.target && target.id === inboxReply.target) {
 		const latest = view.el('button.small', 'the newest instead');
@@ -2681,12 +2650,12 @@ async function showOutbox() {
 				showOutbox();
 			};
 			const [to, handle] = p.to ? Object.entries(p.to)[0] : [];
-			const where = p.kind === 'reply' ? ['↩ to ', view.el('span.key', p.parent.slice(0, 8))]
-				: to ? [`${TO_SHOWN[to]} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle)]
-				: ['to everyone'];
+			const where = p.kind === 'reply' ? []
+				: to ? [`${TO_SHOWN[to]} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle), ' · ']
+				: ['to everyone · '];
 			out.push(view.el('div.outbox-post',
-				p.kind === 'topic' ? typedText('strong', p.subject) : view.el('strong', 'Reply'),
-				view.el('span.dim', ...where, ` · collected ${view.when(p.collected)}`),
+				p.kind === 'topic' ? typedText('strong', p.subject) : view.postRef(p.parent, '↩ to '),
+				view.el('span.dim', ...where, `collected ${view.when(p.collected)}`),
 				p.text ? typedText('p.outbox-text', p.text.length > 300 ? `${p.text.slice(0, 300)} …` : p.text) : '',
 				p.parts?.length ? view.el('span.dim', `${p.parts.length === 1 ? 'one file' : `${p.parts.length} files`}, ${view.bytes(p.parts.reduce((n, x) => n + fromBase64(x).length, 0))}`) : '',
 				view.el('div.row', remove)));
@@ -2864,11 +2833,11 @@ function postLine(p) {
 		return view.el('div.outbox-post', post?.type === T.TOPIC ? view.el('strong', view.textOf(post.subject, 'subject')) : view.el('strong', 'Reply'), view.el('span.dim', 'sent again, as it came'));
 	}
 	const [to, handle] = p.to ? Object.entries(p.to)[0] : [];
-	const where = p.kind === 'reply' ? ['↩ to ', view.el('span.key', p.parent.slice(0, 8))]
-		: to ? [`${TO_SHOWN[to]} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle)]
-		: ['to everyone'];
-	return view.el('div.outbox-post', p.kind === 'topic' ? typedText('strong', p.subject) : view.el('strong', 'Reply'),
-		view.el('span.dim', 'signed by ', view.el('span.key', p.key.slice(0, 8)), ' · ', ...where));
+	const where = p.kind === 'reply' ? []
+		: to ? [' · ', `${TO_SHOWN[to]} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle)]
+		: [' · to everyone'];
+	return view.el('div.outbox-post', p.kind === 'topic' ? typedText('strong', p.subject) : view.postRef(p.parent, '↩ to '),
+		view.el('span.dim', 'signed by ', view.el('span.key', p.key.slice(0, 8)), ...where));
 }
 
 // one parked spot: its posts, frames and sendings, Send all again, Delete

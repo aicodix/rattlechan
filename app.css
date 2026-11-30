@@ -418,10 +418,12 @@ a { color: var(--accent); }
 
 /* an inbox conversation as a chat: own posts on the right */
 .chat { display: flex; flex-direction: column; }
-.chat-post { align-self: flex-start; max-width: 92%; min-width: 0; outline: none; }
+.chat-post { align-self: flex-start; max-width: 92%; min-width: 0; }
 .chat-post.mine { align-self: flex-end; }
 .chat-post.mine .tree-post { background: var(--chip); }
-.chat-post:focus .tree-post { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+/* a post named by who wrote it and what it says (postRef in render.js),
+   and the post it goes to when tapped */
 button.replied {
 	display: block;
 	max-width: 100%;
@@ -439,6 +441,8 @@ button.replied {
 	cursor: pointer;
 }
 button.replied:hover { color: var(--fg); }
+.post[data-post] { outline: none; border-radius: 6px; }
+.post[data-post]:focus { outline: 2px solid var(--accent); outline-offset: 4px; }
 #inbox-reply { border-top: 1px solid var(--line); margin-top: 12px; }
 #inbox-reply-to { overflow-wrap: anywhere; }
 #inbox-reply p:empty { display: none; }
