@@ -27,10 +27,13 @@ Rattlechan is for the day nothing else works. Get it ready while everything stil
 * Photos are shrunk to about 30 KiB and lose their metadata and GPS position on the way.
 * Compose shows the size and airtime of a post before you send it.
 * Listen, in Station, receives. Posts show in Inbox and Boards. The screen stays on while the app is open, as most phones stop the microphone once it goes dark; under the receiver, Station says whether the phone lets it, and why not.
+* While listening, the app waits for a free channel before it sends: if someone is on the air, it says so and tries again a few seconds later. Send now sends anyway; Stop gives up.
+* The Inbox shows each conversation like a chat, your posts on the right. Type a reply below it and Collect puts it in the Outbox.
 * If the receiver says there is no audio, or the phone was in the background, tap Listen again: it always starts over. Stop stops listening and anything going out.
 * Pictures go as they are: PNG, JPEG, GIF or WebP. So do Codec2 (.c2) and Opus (.opus) recordings: Opus plays in the app when you tap Play, Codec2 is saved and played with Codec2's own tools or FFmpeg for now.
 * A station that missed part of a long post can still get it: Send again, on the post, sends new pieces of it, and any of them help. This works for anyone's post, so a station in range of both can pass it on.
 * Trust the keys of your team in the log, so their posts are kept and their pictures shown.
+* A station that tunes in later misses the posts that started the threads on a board. Your station repeats them in the spare room of what you send anyway; for someone who just joined, Send its Topics again, on the board, collects them for the Outbox at once. Posting a Topic with the same subject starts a new thread, so reply to the one there instead.
 * Export data now and then.
 
 Everything you send can be read by anyone in range, so leave out what shouldn't be public, such as a patient's name.
@@ -87,18 +90,20 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [examples/audio/](examples/audio/): two seconds of a tone as Codec2 700C (.c2) and as Opus in Ogg (.opus), made with FFmpeg, for the tests
 * [station.js](station.js): what the station does with a received frame: parse, check signatures, reassemble Fragments, learn about keys, store in the tier trust puts it in, and replay the stored frames at startup; and new blocks of a decoded post, to send it again
 * [station_test.mjs](station_test.mjs): frames through the station into a store in memory, run with `node station_test.mjs`
-* [tree.js](tree.js): the BBS tree: signed posts gathered into conversations, on boards, direct or elsewhere, and the ones for the station in its inbox
-* [tree_test.mjs](tree_test.mjs): conversations, boards and the inbox from posts through a station, run with `node tree_test.mjs`
+* [tree.js](tree.js): the BBS tree: signed posts gathered into conversations, on boards, direct or elsewhere, and the ones for the station in its inbox; a conversation in the order it was written, the key that answers in it, and the board Topics to repeat for stations that missed them
+* [tree_test.mjs](tree_test.mjs): conversations, boards, the inbox and the Topics to repeat from posts through a station, run with `node tree_test.mjs`
+* [lbt.js](lbt.js): listen before talk: the channel's level in the modem's band against a band beside it, Rattlechan frames until their end, and a random wait before trying again
+* [lbt_test.mjs](lbt_test.mjs): silence, noise, a voice and a Rattlechan frame, run with `node lbt_test.mjs`
 * [index.html](index.html), [app.js](app.js), [app.css](app.css), [render.js](render.js): the GUI: a log of everything received and sent, sending signed posts, the station's keys, and the station's settings, receiver and storage; serve the directory with `python3 -m http.server` and open it
 * [render_test.mjs](render_test.mjs): what render.js does without a document, such as telling animated WebP apart and identicons, run with `node render_test.mjs`
 * [pictures.js](pictures.js): PNG, JPEG, GIF and WebP told by their first bytes, with their size and whether they move, read from the headers without decoding
 * [pictures_test.mjs](pictures_test.mjs): the test pictures and hand-made headers, run with `node pictures_test.mjs`
-* [sender.js](sender.js): sending: a post as records, addressed or for everyone, with attached files (pictures and audio as they are), in one frame or as Fragments with extra blocks at random indices, only in modes that decode at the chosen SNR, chained into one seamless transmission
+* [sender.js](sender.js): sending: a post as records, addressed or for everyone, with attached files (pictures and audio as they are), in one frame or as Fragments with extra blocks at random indices, only in modes that decode at the chosen SNR, chained into one seamless transmission; the spare room of a frame filled with what's worth repeating
 * [sender_test.mjs](sender_test.mjs): posts composed, split, chained and decoded again with the real modem and HYDRA, run with `node sender_test.mjs`
 * [keys.js](keys.js): the station's own signing keys in the secrets: generated or imported, each with its label, From-Call, From-Name and both revocations
 * [keys_test.mjs](keys_test.mjs): keys in a store in memory, their revocations, signing and the secrets archive, run with `node keys_test.mjs`
 * [transmitter.js](transmitter.js): plays a transmission out of the default output, through the receiver's audio while listening and a fresh one otherwise, opened right in the tap, as iOS needs
-* [receiver.js](receiver.js), [capture_worklet.js](capture_worklet.js), [decoder_worker.js](decoder_worker.js): microphone to AudioWorklet to the ROBUSTO decoder in a worker, and decoding recordings; never waits on the audio system, which can hang on iOS
+* [receiver.js](receiver.js), [capture_worklet.js](capture_worklet.js), [decoder_worker.js](decoder_worker.js): microphone to AudioWorklet to the ROBUSTO decoder in a worker, which also measures the channel for listen before talk, and decoding recordings; never waits on the audio system, which can hang on iOS
 * [version.js](version.js), [version.mjs](version.mjs): which version runs: a fingerprint of the app's files, shown under About; `node version.mjs` prints it for a checkout, `node version.mjs 67dbec43` finds the commits that have it
 * [version_test.mjs](version_test.mjs): the fingerprint, and the checkout's the same as the script's, run with `node version_test.mjs`
 * [manifest.webmanifest](manifest.webmanifest), [sw.js](sw.js), [icon.svg](icon.svg), icon-180.png, icon-192.png, icon-512.png: what makes it an installable web app that works offline
