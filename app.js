@@ -307,7 +307,15 @@ function showReading() {
 			reading.boards.board = null;
 			showReading();
 		};
+		const again = view.el('button.small', 'Send its Topics again');
+		const said = view.el('p.dim');
+		again.onclick = async () => {
+			again.disabled = true;
+			said.textContent = await collectBoard(board.board).catch((err) => `Can't collect: ${err.message}`);
+			again.disabled = false;
+		};
 		$('boards').replaceChildren(view.el('div.thread-bar', top), view.el('h2', boardName(board)),
+			board.board === 'elsewhere' ? '' : view.el('div.row', again, view.el('span.dim', 'for stations that tuned in later: into the Outbox')), said,
 			board.conversations.length ? view.el('div.rows', ...board.conversations.map((c) => conversationRow(c, () => {
 				reading.boards.conversation = c.root.id;
 				showReading();
@@ -1167,13 +1175,15 @@ $('relay-send').onclick = async () => {
 // [{ ids, bytes, sent }], the one sent longest ago first, then the newest
 // activity. A Signed record holding several of them goes once; Topics
 // that came in Fragments or whose frame is no longer kept are left out.
-async function repeatTopics() {
+// With board, only that board's (tree.js, boards(): its board).
+async function repeatTopics(board = null) {
 	if (!station || !store)
 		return [];
 	const trusted = (k) => station.keyInfo(k).trusted || ownKeys.has(k);
 	const sent = await station.topicsSent();
 	const byRecord = new Map();
-	for (const [rank, p] of repeatable(conversations(station.entries(), myself()), trusted).entries()) {
+	const list = conversations(station.entries(), myself()).filter((c) => board === null || c.place.board === board);
+	for (const [rank, p] of repeatable(list, trusted).entries()) {
 		const at = signedOfPost(p.id);
 		if (!at)
 			continue;
@@ -1204,6 +1214,25 @@ async function showTopics() {
 }
 
 $('topic-fill').onchange = () => station.setTopicFill($('topic-fill').checked);
+
+// A board's Topics into the Outbox at once, for a station that just tuned
+// in, each as it came, beside what else waits there, so Send all packs
+// them. Resolves to what to say.
+async function collectBoard(board) {
+	const list = await repeatTopics(board);
+	if (!list.length)
+		return `Nothing to send again: no Topic here by a trusted fingerprint, active in the last ${REPEAT_DAYS} days, that came in one frame.`;
+	const posts = await collected();
+	const waits = new Set(posts.filter((p) => p.again).map((p) => p.id));
+	const fresh = list.filter((t) => !t.ids.some((id) => waits.has(id)));
+	if (fresh.length)
+		await setCollected([...posts, ...fresh.map((t) => ({ again: toBase64(t.bytes), id: t.ids[0], collected: Date.now() }))]);
+	const n = (l) => l.reduce((k, t) => k + t.ids.length, 0);
+	if (!fresh.length)
+		return n(list) === 1 ? 'Its Topic waits in the Outbox already.' : `Its ${n(list)} Topics wait in the Outbox already.`;
+	const already = n(list) - n(fresh);
+	return `${n(fresh) === 1 ? 'One Topic' : `${n(fresh)} Topics`} collected, ${view.bytes(fresh.reduce((k, t) => k + t.bytes.length, 0))}${already ? `, ${already} more waited already` : ''}: Send all in the Outbox sends ${n(fresh) === 1 ? 'it' : 'them'}.`;
+}
 
 // an Avatar post of an own key, signed, with its From-Call and From-Name
 async function avatarDraft(k) {
