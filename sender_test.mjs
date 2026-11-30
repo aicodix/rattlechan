@@ -203,6 +203,11 @@ for (const rate of [48000, 44100]) {
 		check(`${rate}: fill uses the room of the first`, f.used[0].length > 0 && f.frames[0].length <= E.modeInfo(pick(E, post.length)).payload, true);
 		check(`${rate}: none in a full frame`, f.used[1].length, 0);
 		check(`${rate}: fill in order`, f.used[0].every((v, i) => v === i), true);
+		// a record too large for the room is passed over, not in the way
+		const huge = new Uint8Array(frameCapacity(E)).fill(0x40);
+		const g = fill(E, [post, post], [huge, ...revs.slice(0, 3)]);
+		check(`${rate}: fill passes over one too large`, !g.used.flat().includes(0) && g.used[0][0] === 1, true);
+		check(`${rate}: fill takes each once`, new Set(g.used.flat()).size, g.used.flat().length);
 		const parsed = R.parse(f.frames[0], { verify: C2.verify });
 		check(`${rate}: the post and the revocations parse`, parsed.length, 1 + f.used[0].length);
 		const p = pack(E, revs);

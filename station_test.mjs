@@ -333,6 +333,19 @@ check('bad block dropped', typeof (await S.receive(bad)).error, 'string');
 	await S1.relayed([list[0]], 9000);
 	list = await S1.relayable();
 	check('relay: the one just sent goes last', list.map((x) => `${x.key === id ? 'k1' : 'k2'} ${x.sent}`).join(), 'k2 0,k1 9000');
+	// repeated board Topics: when each last went out, and the switch
+	check('topics: none sent yet', Object.keys(await S1.topicsSent()).length, 0);
+	await S1.topicsRelayed(['aa', 'bb'], 9000);
+	await S1.topicsRelayed(['bb'], 9500);
+	const sentAt = await S1.topicsSent();
+	check('topics: remembered by ID', `${sentAt.aa} ${sentAt.bb}`, '9000 9500');
+	check('topics: revocations untouched', (await S1.relayable()).find((x) => x.sent === 9000) !== undefined, true);
+	await S1.topicsRelayed(['cc'], 9000 + 31 * 86400000);
+	check('topics: old times forgotten', Object.keys(await S1.topicsSent()).join(), 'cc');
+	check('topics: fill on by default', await S1.topicFill(), true);
+	await S1.setTopicFill(false);
+	check('topics: fill turned off', await S1.topicFill(), false);
+	check('topics: revocation fill on its own', await S1.relayFill(), false);
 }
 
 console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);

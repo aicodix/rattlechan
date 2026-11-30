@@ -438,6 +438,24 @@ export async function openStation({ store, crypto = null, hydra = null }) {
 		const data = await store.getData('relayed') ?? {};
 		await store.putData('relayed', { ...data, fill: !!on });
 	});
+	// Board Topics repeated for stations that missed them (SPEC.md, Client
+	// policy): when each last went out, by post ID (hex), and whether
+	// transmissions fill their spare room with them, on unless turned off.
+	// A time older than 30 days is forgotten, as such a Topic is no longer
+	// repeated anyway.
+	const topicsSent = serial(async () => (await store.getData('relayed'))?.topics ?? {});
+	const topicsRelayed = serial(async (ids, time = Date.now()) => {
+		const data = await store.getData('relayed') ?? {};
+		const topics = Object.fromEntries(Object.entries(data.topics ?? {}).filter(([, t]) => t >= time - 30 * 86400000));
+		for (const id of ids)
+			topics[id] = time;
+		await store.putData('relayed', { ...data, topics });
+	});
+	const topicFill = serial(async () => (await store.getData('relayed'))?.topicFill !== false);
+	const setTopicFill = serial(async (on) => {
+		const data = await store.getData('relayed') ?? {};
+		await store.putData('relayed', { ...data, topicFill: !!on });
+	});
 
 	// New blocks of a decoded set, to send it again or on (SPEC.md,
 	// Fragments: relays decode, rebuild the tree and send blocks only if
@@ -486,5 +504,5 @@ export async function openStation({ store, crypto = null, hydra = null }) {
 		return out.map(keyInfo);
 	};
 
-	return { analyze, receive, sent, replay, waiting, resend, entries: () => all, keyInfo, seen, setTrust, isTrusted: (k) => trusted.has(k), relayable, relayed, relayFill, setRelayFill };
+	return { analyze, receive, sent, replay, waiting, resend, entries: () => all, keyInfo, seen, setTrust, isTrusted: (k) => trusted.has(k), relayable, relayed, relayFill, setRelayFill, topicsSent, topicsRelayed, topicFill, setTopicFill };
 }

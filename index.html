@@ -73,6 +73,7 @@
 			<p id="to-hint" class="dim" hidden></p>
 		</div>
 		<label class="field" id="subject-field">Subject <input id="subject" autocomplete="off" dir="auto"></label>
+		<p id="subject-hint" class="warn" hidden></p>
 		<label class="field" id="text-field">Text <textarea id="text" rows="6" dir="auto"></textarea></label>
 		<div id="files-field">
 			<label class="file">Attach files … <input id="attach" type="file" multiple></label>
@@ -182,6 +183,11 @@
 			<button id="relay-stop" hidden>Stop</button>
 		</div>
 		<p id="relay-status" class="dim"></p>
+
+		<h2>Board Topics</h2>
+		<p class="dim">A station that tunes in later misses the Topics that started the threads on a board, and replies to them land under Elsewhere. Repeating the Topics, as they came, rebuilds the boards there. Only Topics signed by fingerprints you trust, of threads active in the last week, that came in one frame.</p>
+		<label class="check"><input type="checkbox" id="topic-fill"> <span>Fill the spare room of every transmission with them, after the revocations, the one sent longest ago first: no frame gets longer</span></label>
+		<p id="topic-info" class="dim"></p>
 
 		<h2>Storage</h2>
 		<p id="persist"></p>

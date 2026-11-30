@@ -195,18 +195,23 @@ export function frameCapacity(encoder, opts = {}) {
 // Fill the room left in frames with extra records (Uint8Arrays), in their
 // order, without making any frame longer on the air: a frame keeps the mode
 // it needs anyway, whose payload is padded with zeros to its size, so the
-// extras only take the place of padding. Returns { frames, used }, used[i]
-// being the indices of the extras frame i carries.
+// extras only take the place of padding. One that doesn't fit is passed
+// over for the ones after it, so a large one never holds up the rest; each
+// goes at most once. Returns { frames, used }, used[i] being the indices of
+// the extras frame i carries.
 export function fill(encoder, frames, extras, opts = {}) {
-	let next = 0;
+	const taken = new Set();
 	const used = [];
 	const out = frames.map((f) => {
 		const mode = pick(encoder, f.length, opts);
 		let room = mode === null ? 0 : encoder.modeInfo(mode).payload - f.length;
 		const take = [];
-		while (next < extras.length && extras[next].length <= room) {
-			room -= extras[next].length;
-			take.push(next++);
+		for (let i = 0; i < extras.length && room > 0; ++i) {
+			if (taken.has(i) || extras[i].length > room)
+				continue;
+			room -= extras[i].length;
+			taken.add(i);
+			take.push(i);
 		}
 		used.push(take);
 		return take.length ? R.payload([f, ...take.map((i) => extras[i])]) : f;

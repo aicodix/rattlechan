@@ -3,7 +3,7 @@
 // gathers them into conversations on boards, direct ones and the inbox.
 
 import { readFile } from 'node:fs/promises';
-import { posts, conversations, boards, chat, replyKey } from './tree.js';
+import { posts, conversations, boards, chat, replyKey, repeatable, REPEAT_DAYS } from './tree.js';
 import { openStation } from './station.js';
 import { memoryBackend, openStore } from './storage.js';
 import { loadCrypto } from './crypto.js';
@@ -154,6 +154,23 @@ check('boards: direct ones not on a board', b.some((x) => x.conversations.includ
 	check('chat: hidden shown', chat(d, true).length, 4);
 	check('replyKey: the key it was written to', replyKey(d, new Set([keyOf(anna), keyOf(me)])), keyOf(me));
 	check('replyKey: a revoked one left out of keys', replyKey(d, new Set([keyOf(anna)])), keyOf(anna));
+}
+
+// Topics to repeat: board roots by trusted keys, recently active
+{
+	const list = conversations(S.entries(), mine);
+	const all = (k) => true;
+	const now = clock + 1000;
+	const ids = (l) => l.map((p) => p.id);
+	const every = repeatable(list, all, now);
+	check('repeatable: the CQ', ids(every).includes(idOf(cq)), true);
+	check('repeatable: a group board', ids(every).includes(idOf(club)), true);
+	check('repeatable: never a direct one', ids(every).includes(idOf(toMe)), false);
+	check('repeatable: never elsewhere', ids(every).includes(idOf(orphan)), false);
+	check('repeatable: only Topics', every.every((p) => p.node.type === R.T.TOPIC), true);
+	check('repeatable: only trusted keys', ids(repeatable(list, (k) => k === keyOf(jan), now)).join(), ids(every.filter((p) => p.key === keyOf(jan))).join());
+	check('repeatable: none trusted, none', repeatable(list, () => false, now).length, 0);
+	check('repeatable: quiet for longer, none', repeatable(list, all, now + (REPEAT_DAYS + 1) * 86400000).length, 0);
 }
 
 console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);

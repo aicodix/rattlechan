@@ -13,7 +13,7 @@ import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN } fr
 import { encodeCall, decodeText, fromCall, fromName, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
-import { posts as treePosts, conversations, boards, chat, replyKey } from './tree.js';
+import { posts as treePosts, conversations, boards, chat, replyKey, repeatable, REPEAT_DAYS } from './tree.js';
 import { pictureInfo, huge, trimmed, FORMATS } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
@@ -52,8 +52,10 @@ function showTab(name) {
 		$(b.dataset.tab).hidden = !on;
 	}
 	remember('tab', name);
-	if (name === 'station')
+	if (name === 'station') {
 		refreshStorage();
+		showTopics();
+	}
 	if (name === 'inbox' || name === 'boards')
 		showReading();
 	if (name === 'outbox')
@@ -362,6 +364,7 @@ view.configure({
 			return;
 		await station.setTrust(key, on);
 		showRelay();
+		showTopics();
 		await fillKeys();
 		redraw();
 		refreshStorage();
@@ -1157,6 +1160,51 @@ $('relay-send').onclick = async () => {
 	showRelay();
 };
 
+// --------------------------------------------------------- board Topics
+
+// The board Topics to repeat (tree.js, repeatable()), each its Signed
+// record as it came in its kept frame, so signature and post ID stay:
+// [{ ids, bytes, sent }], the one sent longest ago first, then the newest
+// activity. A Signed record holding several of them goes once; Topics
+// that came in Fragments or whose frame is no longer kept are left out.
+async function repeatTopics() {
+	if (!station || !store)
+		return [];
+	const trusted = (k) => station.keyInfo(k).trusted || ownKeys.has(k);
+	const sent = await station.topicsSent();
+	const byRecord = new Map();
+	for (const [rank, p] of repeatable(conversations(station.entries(), myself()), trusted).entries()) {
+		const at = signedOfPost(p.id);
+		if (!at)
+			continue;
+		const where = `${at.name}:${at.offset}`;
+		const t = byRecord.get(where) ?? { at, ids: [], sent: Infinity, rank };
+		t.ids.push(p.id);
+		t.sent = Math.min(t.sent, sent[p.id] ?? 0);
+		byRecord.set(where, t);
+	}
+	const out = [];
+	for (const t of byRecord.values()) {
+		const bytes = await store.readFrame(t.at.name);
+		if (bytes)
+			out.push({ ids: t.ids, bytes: bytes.slice(t.at.offset, t.at.end), sent: t.sent, rank: t.rank });
+	}
+	return out.sort((a, b) => a.sent - b.sent || a.rank - b.rank);
+}
+
+// how many there are, and the switch
+async function showTopics() {
+	if (!station)
+		return;
+	$('topic-fill').checked = await station.topicFill();
+	const list = await repeatTopics();
+	const n = list.reduce((k, t) => k + t.ids.length, 0);
+	const bytes = list.reduce((k, t) => k + t.bytes.length, 0);
+	$('topic-info').textContent = n ? `${n === 1 ? 'One Topic' : `${n} Topics`} to repeat, ${view.bytes(bytes)}.` : `None to repeat: no Topic by a trusted fingerprint on a board active in the last ${REPEAT_DAYS} days.`;
+}
+
+$('topic-fill').onchange = () => station.setTopicFill($('topic-fill').checked);
+
 // an Avatar post of an own key, signed, with its From-Call and From-Name
 async function avatarDraft(k) {
 	const payload = composeAvatar({ avatar: k.avatar, callSign: k.callSign, name: sendableName(k), sign: await keys.signer(k.key) });
@@ -1240,6 +1288,8 @@ function audioOut() {
 
 function setKind(k) {
 	kind = k;
+	if (k !== 'topic')
+		$('subject-hint').hidden = true;
 	for (const b of document.querySelectorAll('.segmented [role=radio]'))
 		b.setAttribute('aria-checked', b.dataset.kind === k);
 	$('signing').hidden = k === 'hex';
@@ -1404,6 +1454,37 @@ async function draft(dry = false) {
 	return { payload, o, post, key: k.key };
 }
 
+// A Topic to a board with the subject of a thread already there starts a
+// thread of its own, as a different post: Compose says so, with the one
+// there to reply to instead. Subjects match ignoring case and the spaces
+// around them, board names exactly.
+function subjectHint() {
+	const hint = $('subject-hint');
+	const to = $('to-kind').value;
+	const subject = $('subject').value.trim().toLocaleLowerCase();
+	hint.hidden = true;
+	if (!station || kind !== 'topic' || !subject || (to && to !== 'group'))
+		return;
+	const board = to ? $('to-value').value.trim() : null;
+	if (to && !board)
+		return;
+	const c = conversations(station.entries(), myself()).find((x) => x.place.kind === 'board'
+		&& (board === null ? x.place.board === 'everyone' : x.place.board !== 'everyone' && decodeText(x.place.name) === board)
+		&& decodeText(x.root.node.subject)?.trim().toLocaleLowerCase() === subject);
+	if (!c)
+		return;
+	const answer = view.el('button.small', 'Reply there instead');
+	answer.onclick = () => {
+		replyTo = fromHex(c.root.id);
+		$('subject').value = '';
+		setKind('reply');
+		estimate();
+		$('text').focus();
+	};
+	hint.replaceChildren('A thread with this subject is on this board already: ', view.postRef(c.root.id), ' A new Topic starts another one. ', answer);
+	hint.hidden = false;
+}
+
 // what the post would take on the air, updated while typing
 let estimating = 0;
 async function estimate() {
@@ -1414,6 +1495,7 @@ async function estimate() {
 	await new Promise((r) => setTimeout(r, 1000));
 	if (mine !== estimating)
 		return;
+	subjectHint();
 	let d;
 	try {
 		d = await draft(true);
@@ -1965,10 +2047,17 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 	const s = d.frames ? { frames: d.frames, K: d.K === undefined ? d.frames.length : d.K, seconds: d.o.seconds, snr: d.o.snr } : plan(E, d, how);
 	const opts = { seconds: s.seconds, snr: s.snr, callSign, lead: leadSymbols() };
 	const n = s.frames.length;
-	// kept revocations in the room the frames leave anyway, the one sent
-	// longest ago first; a raw payload goes as it is
-	if (!d.raw && !d.frames && await station.relayFill())
-		s.frames = fill(E, s.frames, (await station.relayable()).map((r) => r.bytes), opts).frames;
+	// kept revocations in the room the frames leave anyway, then board
+	// Topics, each the one sent longest ago first; a raw payload goes as
+	// it is
+	if (!d.raw && !d.frames) {
+		const extras = [
+			...await station.relayFill() ? (await station.relayable()).map((r) => r.bytes) : [],
+			...await station.topicFill() ? (await repeatTopics()).map((t) => t.bytes) : [],
+		];
+		if (extras.length)
+			s.frames = fill(E, s.frames, extras, opts).frames;
+	}
 	// the frames as they go out, for the caller to keep (parking)
 	d.planned = { frames: s.frames, K: s.K, seconds: s.seconds, snr: s.snr };
 	// one transmission: frames chained back to back, each made as it is
@@ -1996,18 +2085,28 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 			// remembered as sent, however it went out
 			let revoking = false;
 			const repeated = [];
+			// any Topic that went out counts as repeated, however it did
+			const topics = [];
 			for (const [i, f] of frames.entries()) {
 				const e = await station.sent(f, { arrival, callSign: d.o.callSign || null, mode: c.modes[i] });
 				add(() => view.entry(e));
 				revoking ||= revokes(e);
 				for (const facts of [e.facts, ...(e.fragments ?? []).map((x) => x.facts)])
 					repeated.push(...(facts?.revocations ?? []));
+				for (const nodes of [e.nodes, ...(e.fragments ?? []).map((x) => x.nodes)])
+					for (const [n] of nodes ? walk(nodes) : [])
+						if (n.type === T.TOPIC && n.id)
+							topics.push(view.hex(n.id));
 			}
 			if (revoking)
 				await revoked();
 			if (repeated.length) {
 				await station.relayed(repeated);
 				showRelay();
+			}
+			if (topics.length) {
+				await station.topicsRelayed(topics);
+				showTopics();
 			}
 			return true;
 		} finally {
@@ -3058,6 +3157,7 @@ await fillOwn();
 await trustOwn();
 await fillKeys();
 await showRelay();
+showTopics();
 $('one-at-a-time').checked = oneAtATime();
 $('outbox-one-at-a-time').checked = oneAtATime();
 $('parked-one-at-a-time').checked = oneAtATime();

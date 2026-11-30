@@ -170,3 +170,17 @@ export function replyKey(c, keys) {
 		return hex(to.handle);
 	return chat(c, true).findLast((p) => keys.has(p.key))?.key ?? null;
 }
+
+// Topics are repeated while their conversation saw activity within this
+// many days (SPEC.md, Client policy: repeating board Topics)
+export const REPEAT_DAYS = 7;
+
+// The Topics worth repeating for stations that missed them, so a board
+// rebuilds itself: the roots of conversations on a board (everyone or a
+// group name, never direct ones), signed by a key trusted(key) says yes
+// to, with an arrival within REPEAT_DAYS of now (ms), newest activity
+// first
+export function repeatable(list, trusted, now = Date.now()) {
+	const since = now - REPEAT_DAYS * 86400000;
+	return list.filter((c) => c.place.kind === 'board' && c.root.node.type === T.TOPIC && c.last >= since && trusted(c.root.key)).map((c) => c.root);
+}
