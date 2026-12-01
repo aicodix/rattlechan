@@ -36,9 +36,13 @@ export const WARMUP = 2000;
 
 const SIZE = 1024;
 
+// the twiddle factors e^(-2πik/SIZE) for k below SIZE/2, made once
+const COS = Float64Array.from({ length: SIZE / 2 }, (_, k) => Math.cos(-2 * Math.PI * k / SIZE));
+const SIN = Float64Array.from({ length: SIZE / 2 }, (_, k) => Math.sin(-2 * Math.PI * k / SIZE));
+
 // in place, radix 2; re and im of length SIZE
 function fft(re, im) {
-	const n = re.length;
+	const n = SIZE;
 	for (let i = 1, j = 0; i < n; ++i) {
 		let bit = n >> 1;
 		for (; j & bit; bit >>= 1)
@@ -50,16 +54,17 @@ function fft(re, im) {
 		}
 	}
 	for (let len = 2; len <= n; len <<= 1) {
-		const a = -2 * Math.PI / len;
+		const half = len >> 1, step = n / len;
 		for (let i = 0; i < n; i += len) {
-			for (let k = 0; k < len / 2; ++k) {
-				const c = Math.cos(a * k), s = Math.sin(a * k);
-				const xr = re[i + k + len / 2] * c - im[i + k + len / 2] * s;
-				const xi = re[i + k + len / 2] * s + im[i + k + len / 2] * c;
-				re[i + k + len / 2] = re[i + k] - xr;
-				im[i + k + len / 2] = im[i + k] - xi;
-				re[i + k] += xr;
-				im[i + k] += xi;
+			for (let k = 0; k < half; ++k) {
+				const c = COS[k * step], s = SIN[k * step];
+				const a = i + k, b = a + half;
+				const xr = re[b] * c - im[b] * s;
+				const xi = re[b] * s + im[b] * c;
+				re[b] = re[a] - xr;
+				im[b] = im[a] - xi;
+				re[a] += xr;
+				im[a] += xi;
 			}
 		}
 	}
