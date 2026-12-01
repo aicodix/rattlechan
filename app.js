@@ -468,6 +468,22 @@ let wakeLock = null;
 
 // the clipping warning stays on for 2 seconds instead of blinking
 let hotUntil = 0;
+// the channel as listen before talk sees it, under the meter, while
+// listening; drawn as the meter is, only while it can be seen
+function showChannel() {
+	const e = $('channel-state');
+	e.hidden = !receiver;
+	if (!receiver)
+		return;
+	const why = sending ? 'sending' : chan.why(Date.now());
+	const [text, cls] = why === 'sending' ? ['This station is sending.', 'dim']
+		: why === 'listening first' ? ['Checking the channel …', 'dim']
+		: why === null ? ['Channel clear.', 'ok']
+		: [`Channel busy: ${why}.`, 'warn'];
+	e.textContent = text;
+	e.className = cls;
+}
+
 const level = (peak) => {
 	// -60..0 dBFS over the width of the meter
 	const db = peak > 0 ? 20 * Math.log10(peak) : -60;
@@ -578,11 +594,16 @@ function startListening() {
 			// seen, on another tab or with the app in the background
 			if (!$('station').hidden && !document.hidden)
 				level(r.peak);
-				if (Date.now() < deafUntil)
-					return;
+			if (Date.now() < deafUntil) {
+				if (!$('station').hidden && !document.hidden)
+					showChannel();
+				return;
+			}
 			// the channel, but not while this station sends: its own
 			// audio would count
 			chan.hear(Date.now(), r.channel, r.busy);
+			if (!$('station').hidden && !document.hidden)
+				showChannel();
 			if (r.events.length) {
 				enqueue(r.events);
 			} else if (!r.busy && receiving) {
@@ -624,6 +645,7 @@ function stopListening() {
 	r?.stop();
 	silentUntil = 0;
 	level(0);
+	showChannel();
 	$('receiver').textContent = 'Not listening.';
 	$('receiver').classList.remove('warn');
 	status('not listening');
