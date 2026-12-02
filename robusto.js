@@ -181,7 +181,7 @@ export async function loadDecoder(rate, source) {
 	const payloadBuf = new Uint8Array(wasm.memory.buffer, wasm.payload.value, 65536);
 	const callBuf = new Uint8Array(wasm.memory.buffer, wasm.call_sign.value, 9);
 	const stats = new Float32Array(wasm.memory.buffer, wasm.stats.value, 9);
-	const band = new Float32Array(wasm.memory.buffer, wasm.band.value, 2);
+	const band = new Float32Array(wasm.memory.buffer, wasm.band.value, 3);
 	let callSign = null;
 
 	const report = (bits, out) => {
@@ -240,10 +240,12 @@ export async function loadDecoder(rate, source) {
 
 	// the means since the last call, measured every symbol on the spectrum
 	// of the sync detection: level, the power in the modem's band (300 to
-	// 2700 Hz) in dB of a full-scale sine, and ratio, the band's power per
-	// Hz over that of a reference band just above it (2900 to 3400 Hz), in
-	// dB; null without a whole symbol since
-	const listen = () => wasm.listen() ? { level: band[0], ratio: band[1] } : null;
+	// 2700 Hz) in dB of a full-scale sine, ratio, the band's power per Hz
+	// over that of a reference band just above it (2900 to 3400 Hz), in dB,
+	// and flatness, the band's spectral flatness in dB, about -2.5 for
+	// noise, -1.5 for a ROBUSTO frame and far below for tones and speech;
+	// null without a whole symbol since
+	const listen = () => wasm.listen() ? { level: band[0], ratio: band[1], flatness: band[2] } : null;
 
 	// at the end of a recording: feed silence until the decoder is done
 	const flush = () => {

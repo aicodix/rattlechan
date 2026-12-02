@@ -74,6 +74,8 @@ const seconds = (s) => Math.round(s * RATE / STEP) * STEP;
 	check('a sine in the band is far above the reference', sine.ratio > 30, true);
 	const white = take(noise(span, 0.05));
 	check('white noise: band and reference alike per Hz', Math.abs(white.ratio) < 3, true);
+	check('white noise: flat, about -2.5 dB', Math.abs(white.flatness + 2.5) < 0.5, true);
+	check('a sine: far from flat', sine.flatness < -30, true);
 	check('silence is below SILENT', take(new Float32Array(span)).level < SILENT, true);
 	check('a tone in the reference: the band well below it', take(Float32Array.from({ length: span }, (_, i) => Math.sin(2 * Math.PI * 3200 * i / RATE))).ratio < -20, true);
 }
