@@ -105,6 +105,24 @@ const seconds = (s) => Math.round(s * RATE / STEP) * STEP;
 	check('free again after the hold', at(16).why, null);
 }
 
+// noise for longer than the baseline: never a signal
+{
+	const ch = channel();
+	const said = await listen(ch, noise(seconds(90), 0.05));
+	check('noise alone for a minute and a half: always free after the warm-up', said.filter((x) => x.now > WARMUP + 500).every((x) => x.why === null), true);
+}
+
+// a tone and a voice too weak to raise the level or the band over the
+// reference enough, but less flat than the noise
+{
+	const tone = (n, amplitude, from) => Float32Array.from({ length: n }, (_, i) => amplitude * Math.sin(2 * Math.PI * 1000 * (from + i) / RATE));
+	for (const [name, signal] of [['a weak tone', tone(seconds(4), 0.01, seconds(10))], ['a weak voice', voice(seconds(4), 0.025, seconds(10))]]) {
+		const said = await listen(channel(), Float32Array.from([...noise(seconds(10), 0.05), ...mix(noise(seconds(4), 0.05), signal)]));
+		const during = said.filter((x) => x.now > 11000 && x.now < 14000);
+		check(`${name} over the noise: busy by its flatness`, during.length > 0 && during.every((x) => x.why !== null), true);
+	}
+}
+
 // a quiet voice, only in level: still busy over silence
 {
 	const ch = channel();
