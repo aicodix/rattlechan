@@ -120,18 +120,22 @@ const seconds = (s) => Math.round(s * RATE / STEP) * STEP;
 	const said = await listen(ch, Float32Array.from([...idle, ...mix(noise(scaled.length, 0.02), scaled), ...noise(seconds(3), 0.02)]));
 	const during = said.filter((x) => x.now > 6500 && x.now < 6000 + scaled.length / RATE * 1000 - 500);
 	check('a Rattlechan frame: busy throughout', during.length > 0 && during.every((x) => x.why !== null), true);
+	// the decoder is inside it from the sync, a few symbols in, to its end
+	const end = 6000 + scaled.length / RATE * 1000;
+	const inside = said.filter((x) => x.now > 7000 && x.now < end);
+	check('the decoder says so until its end', inside.length > 0 && inside.every((x) => x.why === 'a Rattlechan frame'), true);
 	check('free after it', said.at(-1).why, null);
 }
 
-// a frame's length from its preamble, and the decoder inside a frame
+// the decoder inside a frame
 {
 	const ch = channel();
 	await listen(ch, new Float32Array(seconds(3)));
-	ch.frame(3000, 5);
-	check('a frame told: busy until its end', ch.why(7900), 'a Rattlechan frame');
-	check('free once it ended', ch.why(8000 + HOLD), null);
 	ch.hear(9000, null, true);
-	check('the decoder inside a frame: busy', ch.free(9000 + HOLD - 1), false);
+	check('the decoder inside a frame: busy', ch.why(9000), 'a Rattlechan frame');
+	check('still busy while it is, however long', ch.why(9000 + 10 * HOLD), 'a Rattlechan frame');
+	ch.hear(9000, null, false);
+	check('just after it: busy for the hold', ch.free(9000 + HOLD - 1), false);
 	check('then free after the hold', ch.free(9000 + HOLD), true);
 	check('quiet since the last sign', ch.quietFor(9000 + HOLD), HOLD);
 	check('quiet for longer later', ch.quietFor(70000), 61000);

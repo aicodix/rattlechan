@@ -423,14 +423,6 @@ async function handle(events) {
 			status('receiving …', 'ok');
 		} else if (ev.type === 'meta') {
 			status(`receiving from ${ev.callSign || '—'}, mode ${ev.mode} …`, 'ok');
-			// the channel is busy until the frame's end, its length
-			// known from its mode
-			if (receiver)
-				encoderFor(receiver.rate).then((E) => {
-					const info = E.modeInfo(ev.mode);
-					if (info)
-						chan.frame(arrival, info.seconds);
-				}).catch(() => {});
 		} else if (ev.type === 'frame') {
 			receiving = false;
 			try {

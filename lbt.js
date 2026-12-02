@@ -2,9 +2,9 @@
 // before a station transmits, from what its receiver hears.
 //
 // Two signs of someone on the channel:
-// - a Rattlechan frame: once the decoder has its preamble, the mode tells
-//   how long the frame lasts, so the channel is busy until its end, and
-//   while the decoder is inside a frame;
+// - a Rattlechan frame: the channel is busy while the decoder is inside
+//   one, from its sync to the end the mode in its preamble tells, which the
+//   decoder reaches a little after the frame ended on the air;
 // - anything else (voice, other modes): the power in the modem's band, 2400
 //   Hz around 1500 Hz, compared with a reference band just above it, and
 //   the level in the band, each against its quiet baseline, the lowest of
@@ -36,19 +36,19 @@ export const WARMUP = 2000;
 
 // The channel as the receiver hears it. hear(now, { level, ratio }, busy)
 // with each report (the decoder's listen(), or null, and busy: the decoder
-// is inside a frame), frame(now, seconds) when a frame's preamble tells its
-// length, free(now) whether a station may start now, why(now) what keeps
-// it from it, or null, and quietFor(now) how long (ms) no sign of a signal
-// came, 0 while busy or warming up.
+// is inside a frame), free(now) whether a station may start now, why(now)
+// what keeps it from it, or null, and quietFor(now) how long (ms) no sign
+// of a signal came, 0 while busy or warming up.
 export function channel() {
-	let start = null, lastBusy = -Infinity, frameEnd = -Infinity;
+	let start = null, lastBusy = -Infinity;
 	const seen = [];
 	const lowest = (key) => Math.min(...seen.map((x) => x[key]));
-	let signal = false;
+	let signal = false, inFrame = false;
 	return {
 		hear(now, m, busy = false) {
 			start ??= now;
 			signal = false;
+			inFrame = busy;
 			if (m) {
 				while (seen.length && seen[0].now < now - BASELINE)
 					seen.shift();
@@ -60,14 +60,10 @@ export function channel() {
 			if (signal || busy)
 				lastBusy = now;
 		},
-		frame(now, seconds) {
-			frameEnd = Math.max(frameEnd, now + seconds * 1000);
-			lastBusy = Math.max(lastBusy, now);
-		},
 		why(now) {
 			if (start === null || now - start < WARMUP)
 				return 'listening first';
-			if (now < frameEnd)
+			if (inFrame)
 				return 'a Rattlechan frame';
 			if (now - lastBusy < HOLD)
 				return signal ? 'a signal' : 'a signal just now';
@@ -79,7 +75,7 @@ export function channel() {
 		quietFor(now) {
 			if (this.why(now) !== null)
 				return 0;
-			return now - Math.max(lastBusy, frameEnd, start);
+			return now - Math.max(lastBusy, start);
 		},
 	};
 }
