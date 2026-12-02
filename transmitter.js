@@ -8,8 +8,8 @@ import { RATES, loadEncoder } from './robusto.js';
 let own = null;
 const encoders = new Map();
 
-// The AudioContext for a transmission, as on the modem's page (aicodix/modem,
-// robusto branch, index.html): the receiver's own while it listens and runs,
+// The AudioContext for a transmission, as on the modem's page
+// (aicodix/robusto, index.html): the receiver's own while it listens and runs,
 // as Safari reconfigures the audio hardware when a microphone starts, which
 // stalls a context that already runs, otherwise a new one each time, as
 // iOS can break a context in the background that then still claims to run.

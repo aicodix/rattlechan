@@ -1,5 +1,5 @@
 // Glue for the ROBUSTO WebAssembly modules (robusto_*.wasm, copied as they
-// are from the robusto branch of https://github.com/aicodix/modem): an OFDM
+// are from https://github.com/aicodix/robusto): an OFDM
 // modem in 2400 Hz of audio around 1500 Hz. A frame carries a call sign and
 // a payload of 8 to 61440 bytes; a ping carries a call sign and a value.
 
