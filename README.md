@@ -27,7 +27,7 @@ Rattlechan is for the day nothing else works. Get it ready while everything stil
 * Photos are shrunk to about 30 KiB and lose their metadata and GPS position on the way.
 * Compose shows the size and airtime of a post before you send it.
 * Listen, in Station, receives. Posts show in Inbox and Boards. The screen stays on while the app is open, as most phones stop the microphone once it goes dark; under the receiver, Station says whether the phone lets it, and why not.
-* While listening, the app waits for a free channel before it sends: if someone is on the air, it says so and tries again a few seconds later. Send now sends anyway; Stop gives up.
+* While listening, the app waits for a free channel before it sends: busy while it receives a Rattlechan frame, and while anything else is on the air, such as voice, tones or other data modes, louder than the quiet channel or less like noise. If someone is on the air, it says so and tries again a few seconds later, after a random wait that grows each time, so stations waiting together rarely start at once. Send now sends anyway; Stop gives up. Without listening it can't check, and sends at once.
 * The Inbox shows each conversation like a chat, your posts on the right. Type a reply below it and Collect puts it in the Outbox.
 * If the receiver says there is no audio, or the phone was in the background, tap Listen again: it always starts over. Stop stops listening and anything going out.
 * Pictures go as they are: PNG, JPEG, GIF or WebP. So do Codec2 (.c2) and Opus (.opus) recordings: Opus plays in the app when you tap Play, Codec2 is saved and played with Codec2's own tools or FFmpeg for now.
@@ -67,7 +67,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [hydra.js](hydra.js): glue for hydra.wasm: planning, encoding into Fragments, verifying, decoding, the relay check, random block indices, and a reassembler that collects blocks and asks for missing ones with Request-Root
 * [hydra_test.mjs](hydra_test.mjs): tests with HYDRA's planning table and a lossy channel, run with `node hydra_test.mjs`
 * [robusto_encoder_44100.wasm](robusto_encoder_44100.wasm), [robusto_encoder_48000.wasm](robusto_encoder_48000.wasm), [robusto_decoder_44100.wasm](robusto_decoder_44100.wasm), [robusto_decoder_48000.wasm](robusto_decoder_48000.wasm): the ROBUSTO modules from the robusto branch of [aicodix/modem](https://github.com/aicodix/modem/tree/robusto), copied as they are from its `docs/temp/`: the decoders at commit a469d2e, the encoders at a4affe8
-* [robusto.js](robusto.js): glue for the ROBUSTO modules: picking a mode, encoding frames and pings to audio, and a streaming decoder that turns samples into events
+* [robusto.js](robusto.js): glue for the ROBUSTO modules: picking a mode, encoding frames and pings to audio, and a streaming decoder that turns samples into events and measures the channel for listen before talk
 * [scsu.js](scsu.js): the [SCSU](https://github.com/xdsopl/scsu) JavaScript module, copied as it is from its `module/scsu.js` at commit c50f08c
 * [scsu_test.mjs](scsu_test.mjs): round trips in 15 scripts, U+FEFF, invalid input and SCSU in posts, run with `node scsu_test.mjs`
 * [encodings.js](encodings.js): encoders for GB 18030 and every Text-Table encoding, built from the browser's `TextDecoder`, and the smallest text record for a string
@@ -92,8 +92,8 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [station_test.mjs](station_test.mjs): frames through the station into a store in memory, run with `node station_test.mjs`
 * [tree.js](tree.js): the BBS tree: signed posts gathered into conversations, on boards, direct or elsewhere, and the ones for the station in its inbox; a conversation in the order it was written, the key that answers in it, and the board Topics to repeat for stations that missed them
 * [tree_test.mjs](tree_test.mjs): conversations, boards, the inbox and the Topics to repeat from posts through a station, run with `node tree_test.mjs`
-* [lbt.js](lbt.js): listen before talk: the channel's level in the modem's band against a band beside it, Rattlechan frames until their end, and a random wait before trying again
-* [lbt_test.mjs](lbt_test.mjs): silence, noise, a voice and a Rattlechan frame, run with `node lbt_test.mjs`
+* [lbt.js](lbt.js): listen before talk: whether the channel is free, from what the ROBUSTO decoder measures on it (the level in the modem's band, the band against a band beside it and how flat the band is, each against the quiet of the last minute) and whether it is inside a Rattlechan frame, and a random wait before trying again
+* [lbt_test.mjs](lbt_test.mjs): silence, noise, a voice, a weak tone and voice only the flatness shows, and a Rattlechan frame, through the decoder, run with `node lbt_test.mjs`
 * [index.html](index.html), [app.js](app.js), [app.css](app.css), [render.js](render.js): the GUI: a log of everything received and sent, sending signed posts, the station's keys, and the station's settings, receiver and storage; serve the directory with `python3 -m http.server` and open it
 * [render_test.mjs](render_test.mjs): what render.js does without a document, such as telling animated WebP apart and identicons, run with `node render_test.mjs`
 * [pictures.js](pictures.js): PNG, JPEG, GIF and WebP told by their first bytes, with their size and whether they move, read from the headers without decoding
