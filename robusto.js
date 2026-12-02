@@ -170,6 +170,8 @@ export async function loadEncoder(rate, source) {
 //   ping     { callSign, value }
 //   frame    { callSign, mode, payload, bitFlips, snr: { min, median, max } }
 //   error    { what: 'preamble' | 'call sign' | 'mode' | 'payload', callSign?, mode? }
+// listen() gives what it heard since the last call, for Listen Before Talk
+// (lbt.js), or null without a whole symbol since.
 export async function loadDecoder(rate, source) {
 	checkRate(rate);
 	const wasm = await instantiate(source ?? new URL(`./robusto_decoder_${rate}.wasm`, import.meta.url));
@@ -179,6 +181,7 @@ export async function loadDecoder(rate, source) {
 	const payloadBuf = new Uint8Array(wasm.memory.buffer, wasm.payload.value, 65536);
 	const callBuf = new Uint8Array(wasm.memory.buffer, wasm.call_sign.value, 9);
 	const stats = new Float32Array(wasm.memory.buffer, wasm.stats.value, 9);
+	const band = new Float32Array(wasm.memory.buffer, wasm.band.value, 2);
 	let callSign = null;
 
 	const report = (bits, out) => {
@@ -235,6 +238,13 @@ export async function loadDecoder(rate, source) {
 	// true while a frame is being received
 	const busy = () => wasm.busy() !== 0;
 
+	// the means since the last call, measured every symbol on the spectrum
+	// of the sync detection: level, the power in the modem's band (300 to
+	// 2700 Hz) in dB of a full-scale sine, and ratio, the band's power per
+	// Hz over that of a reference band just above it (2900 to 3400 Hz), in
+	// dB; null without a whole symbol since
+	const listen = () => wasm.listen() ? { level: band[0], ratio: band[1] } : null;
+
 	// at the end of a recording: feed silence until the decoder is done
 	const flush = () => {
 		const out = [];
@@ -244,5 +254,5 @@ export async function loadDecoder(rate, source) {
 		return out;
 	};
 
-	return { rate, feed, busy, flush };
+	return { rate, feed, busy, flush, listen };
 }

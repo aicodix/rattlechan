@@ -6,16 +6,14 @@
 // Messages out: { ready: true }, { failed: message }, and
 //   { events, peak, busy, channel, flushed } with the decoder's events
 //   since the last one, the peak level of the samples, whether a frame is
-//   being received and what the samples since say about the channel
-//   (lbt.js, analyzer(): { level, ratio }, or null); sent for every event
+//   being received and what the decoder heard on the channel since
+//   (robusto.js, listen(): { level, ratio }, or null); sent for every event
 //   and otherwise about five times a second; flushed is true on the report
 //   that answers a flush.
 
 import { loadDecoder } from './robusto.js';
-import { analyzer } from './lbt.js';
 
 let decoder = null;
-let meter = null;
 let peak = 0;
 let quiet = 0;
 
@@ -26,7 +24,7 @@ function report(events, force, flushed = false) {
 	for (const e of events)
 		if (e.payload)
 			e.payload = e.payload.slice();
-	postMessage({ events, peak, busy: decoder.busy(), channel: meter.take(), flushed }, events.filter((e) => e.payload).map((e) => e.payload.buffer));
+	postMessage({ events, peak, busy: decoder.busy(), channel: decoder.listen(), flushed }, events.filter((e) => e.payload).map((e) => e.payload.buffer));
 	peak = 0;
 	quiet = 0;
 }
@@ -36,10 +34,8 @@ function feed(data) {
 		return;
 	if (data.peak !== undefined)
 		peak = Math.max(peak, data.peak);
-	if (data.samples) {
-		meter.feed(data.samples);
+	if (data.samples)
 		report(decoder.feed(data.samples), false);
-	}
 	if (data.flush)
 		report(decoder.flush(), true, true);
 }
@@ -49,7 +45,6 @@ onmessage = async (e) => {
 	if (data.rate) {
 		try {
 			decoder = await loadDecoder(data.rate);
-			meter = analyzer(data.rate);
 		} catch (err) {
 			postMessage({ failed: String(err.message ?? err) });
 			return;
