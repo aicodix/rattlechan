@@ -1,7 +1,11 @@
 // Tests for pictures.js. Run with: node pictures_test.mjs
 // The pictures in examples/pictures/ were made with Pillow: a still and a
 // moving PNG (APNG), a baseline and a progressive JPEG, a still and a
-// moving GIF, and a PNG 2000 pixels wide.
+// moving GIF, and a PNG 2000 pixels wide. The JPEG XL ones were made with
+// libjxl 0.7 from them: still.jxl and moving.jxl with cjxl from still.png
+// and moving.png, photo.jxl with cjxl from photo.jpg, recompressed without
+// loss in a container, and turned.jxl, 40x24 turned a quarter clockwise
+// (orientation 6), with libjxl's encoder.
 
 import { readFile } from 'node:fs/promises';
 import { pictureInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, WARN_MAX } from './pictures.js';
@@ -41,6 +45,131 @@ check('WebP cut short', pictureInfo(dusk.subarray(0, dusk.length - 1)), null);
 {
 	const still = await file('examples/pictures/still.png');
 	check('a PNG not trimmed', trimmed(still), still);
+}
+
+// JPEG XL, a bare codestream or in a container
+check('still JPEG XL', await info('examples/pictures/still.jxl'), want('image/jxl', 40, 30, false));
+check('moving JPEG XL', await info('examples/pictures/moving.jxl'), want('image/jxl', 40, 30, true));
+check('JPEG recompressed as JPEG XL, in a container', await info('examples/pictures/photo.jxl'), want('image/jxl', 64, 48, false));
+check('JPEG XL turned a quarter, shown 24x40', await info('examples/pictures/turned.jxl'), want('image/jxl', 24, 40, false));
+check('format of a JPEG XL', formatOf(JSON.parse(await info('examples/pictures/still.jxl'))), 'JPEG XL');
+check('format of a moving JPEG XL', formatOf(JSON.parse(await info('examples/pictures/moving.jxl'))), 'animated JPEG XL');
+{
+	// still.jxl's codestream in containers built here: ISOBMFF boxes, big-endian
+	const code = await file('examples/pictures/still.jxl');
+	const be = (v) => [v >>> 24, v >> 16 & 255, v >> 8 & 255, v & 255];
+	const latin = (s) => [...s].map((c) => c.charCodeAt(0));
+	const box = (type, data) => [...be(8 + data.length), ...latin(type), ...data];
+	const signature = [0, 0, 0, 12, ...latin('JXL '), 0x0D, 0x0A, 0x87, 0x0A];
+	const ftyp = box('ftyp', [...latin('jxl '), 0, 0, 0, 0, ...latin('jxl ')]);
+	const container = (...boxes) => Uint8Array.from([...signature, ...ftyp, ...boxes.flat()]);
+	const of = (b) => JSON.stringify(pictureInfo(b));
+	const still = want('image/jxl', 40, 30, false);
+	check('JPEG XL in a jxlc box', of(container(box('jxlc', [...code]))), still);
+	check('JPEG XL after other boxes', of(container(box('jxll', [5]), box('Exif', [0, 0, 0, 0, 1, 2]), box('jxlc', [...code]))), still);
+	check('JPEG XL split across jxlp boxes, the first of 3 bytes', of(container(box('jxlp', [0, 0, 0, 0, ...code.subarray(0, 3)]), box('jxlp', [0x80, 0, 0, 1, ...code.subarray(3)]))), still);
+	check('JPEG XL in a box of 64-bit size', of(container([0, 0, 0, 1, ...latin('jxlc'), 0, 0, 0, 0, ...be(16 + code.length), ...code])), still);
+	check('JPEG XL in a box to the end of the file', of(container([0, 0, 0, 0, ...latin('jxlc'), ...code])), still);
+	check('a JPEG XL container without a codestream', of(container(box('Exif', [0, 0, 0, 0]))), 'null');
+	check('a JPEG XL signature box without ftyp', of(Uint8Array.from([...signature, ...box('jxlc', [...code])])), 'null');
+	check('a JPEG XL box shorter than its header', of(container([0, 0, 0, 4, ...latin('jxlc'), ...code])), 'null');
+	check('a JPEG XL codestream cut in its size header', pictureInfo(code.subarray(0, 3)), null);
+	check('a JPEG XL signature alone', pictureInfo(Uint8Array.of(0xFF, 0x0A)), null);
+}
+{
+	// hand-made JPEG XL headers, bit by bit, least significant first: the
+	// size header, then the image metadata, as in ISO/IEC 18181-1, all of
+	// them read the same by libjxl 0.7's jxlinfo
+	const header = ({ w, h, orientation = 1, intrinsic, preview, animated = false, allDefault = false }) => {
+		const bits = [];
+		const put = (v, n) => {
+			for (let i = 0; i < n; ++i)
+				bits.push(Math.floor(v / 2 ** i) & 1);
+		};
+		const u32 = (v, d) => {
+			const i = d.findIndex(([n, o]) => v >= o && v - o < 2 ** n);
+			put(i, 2);
+			put(v - d[i][1], d[i][0]);
+		};
+		const ratios = [null, [1, 1], [12, 10], [4, 3], [3, 2], [16, 9], [5, 4], [2, 1]];
+		const ratioOf = (x, y) => Math.max(0, ratios.findIndex((r) => r && Math.floor(y * r[0] / r[1]) === x));
+		const size = (x, y) => {
+			const small = x % 8 === 0 && y % 8 === 0 && x <= 256 && y <= 256;
+			const side = (v) => small ? put(v / 8 - 1, 5) : u32(v, [[9, 1], [13, 1], [18, 1], [30, 1]]);
+			const ratio = ratioOf(x, y);
+			put(small, 1);
+			side(y);
+			put(ratio, 3);
+			if (!ratio)
+				side(x);
+		};
+		put(0x0AFF, 16);
+		size(w, h);
+		put(allDefault, 1);
+		if (!allDefault) {
+			put(1, 1);
+			put(orientation - 1, 3);
+			put(!!intrinsic, 1);
+			if (intrinsic)
+				size(...intrinsic);
+			put(!!preview, 1);
+			if (preview) {
+				// [x, y], in eighths when both divide by 8
+				const div8 = preview[0] % 8 === 0 && preview[1] % 8 === 0;
+				const d = div8 ? [[0, 16], [0, 32], [5, 1], [9, 33]] : [[6, 1], [8, 65], [10, 321], [12, 1345]];
+				const [x, y] = div8 ? preview.map((v) => v / 8) : preview;
+				put(div8, 1);
+				u32(y, d);
+				const ratio = ratioOf(...preview);
+				put(ratio, 3);
+				if (!ratio)
+					u32(x, d);
+			}
+			put(animated, 1);
+			if (animated) {
+				// 100 ticks a second, no loop count, no timecodes
+				put(0, 2);
+				put(0, 2);
+				put(0, 2);
+				put(0, 1);
+			}
+			// 8 bits a sample, 16-bit buffers, no extra channels, XYB, the
+			// default colour encoding and tone mapping, no extensions
+			put(0, 1);
+			put(0, 2);
+			put(1, 1);
+			put(0, 2);
+			put(1, 1);
+			put(1, 1);
+			put(1, 1);
+			put(0, 2);
+		}
+		// the default transform data
+		put(1, 1);
+		while (bits.length % 8)
+			bits.push(0);
+		return Uint8Array.from({ length: bits.length / 8 + 16 }, (_, i) => bits.slice(i * 8, i * 8 + 8).reduce((v, b, j) => v | b << j, 0));
+	};
+	const of = (o) => JSON.stringify(pictureInfo(header(o)));
+	check('JPEG XL, all default', of({ w: 64, h: 48, allDefault: true }), want('image/jxl', 64, 48, false));
+	check('JPEG XL, small, 4:3', of({ w: 256, h: 192 }), want('image/jxl', 256, 192, false));
+	check('JPEG XL, its own width', of({ w: 33, h: 21 }), want('image/jxl', 33, 21, false));
+	check('JPEG XL, 16:9 from its height', of({ w: 1920, h: 1080 }), want('image/jxl', 1920, 1080, false));
+	check('JPEG XL, 12:10 rounded down', of({ w: 721, h: 601 }), want('image/jxl', 721, 601, false));
+	check('JPEG XL, 13-bit sides', of({ w: 5000, h: 700 }), want('image/jxl', 5000, 700, false));
+	check('JPEG XL, 30-bit sides', of({ w: 300000, h: 1 }), want('image/jxl', 300000, 1, false));
+	check('JPEG XL, animated', of({ w: 40, h: 30, animated: true }), want('image/jxl', 40, 30, true));
+	check('JPEG XL, flipped, not turned', of({ w: 40, h: 30, orientation: 4 }), want('image/jxl', 40, 30, false));
+	check('JPEG XL, turned', of({ w: 40, h: 30, orientation: 8, animated: true }), want('image/jxl', 30, 40, true));
+	check('JPEG XL, an intrinsic size', of({ w: 300, h: 200, intrinsic: [600, 401], animated: true }), want('image/jxl', 300, 200, true));
+	check('JPEG XL, a preview', of({ w: 40, h: 24, preview: [20, 12], animated: true }), want('image/jxl', 40, 24, true));
+	check('JPEG XL, a preview in eighths', of({ w: 40, h: 24, preview: [64, 48], animated: true }), want('image/jxl', 40, 24, true));
+	check('JPEG XL, a large preview', of({ w: 40, h: 24, preview: [2000, 1501] }), want('image/jxl', 40, 24, false));
+	check('JPEG XL, all of them', of({ w: 300, h: 201, orientation: 7, intrinsic: [7, 9], preview: [24, 16], animated: true }), want('image/jxl', 201, 300, true));
+	// a bomb: a million pixels a side in a few bytes
+	const bomb = pictureInfo(header({ w: 1000000, h: 1000000 }));
+	check('a JPEG XL bomb is read from its header', bomb && `${bomb.width}x${bomb.height}`, '1000000x1000000');
+	check('a JPEG XL bomb needs a warning', huge(bomb), true);
 }
 
 check('format of a still WebP', formatOf(JSON.parse(await info('examples/dusk.webp'))), 'WebP');

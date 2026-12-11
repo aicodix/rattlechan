@@ -619,7 +619,15 @@ check('Request-Root is 19 or 35 bytes', R.requestRoot(1, fill(16, 0)).length + '
 	check('avatar: a JPEG not square', R.avatarProblem(jpeg(192, 160)), null);
 	check('avatar: a JPEG too wide', R.avatarProblem(jpeg(400, 160)), '400x160, more than 2:1');
 	check('avatar: a PNG too large', R.avatarProblem(png(1024, 1024)), '1024x1024, 1048576 pixels, not from 16384 to 262144');
-	check('avatar: a PNG signature alone', R.avatarProblem(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10)), 'not a PNG, JPEG, GIF or WebP picture');
+	// a square JPEG XL codestream of side a multiple of 8 up to 256: small,
+	// its side in eighths, ratio 1:1, the image metadata all default
+	const jxl = (side) => {
+		const v = 1 | (side / 8 - 1) << 1 | 1 << 6 | 1 << 9;
+		return Uint8Array.of(0xFF, 0x0A, v & 255, v >> 8, 0, 0, 0, 0);
+	};
+	check('avatar: a JPEG XL', R.avatarProblem(jxl(128)), null);
+	check('avatar: a JPEG XL too small', R.avatarProblem(jxl(64)), '64x64, 4096 pixels, not from 16384 to 262144');
+	check('avatar: a PNG signature alone', R.avatarProblem(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10)), 'not a PNG, JPEG, GIF, WebP or JPEG XL picture');
 
 	// a received Avatar outside the limits is ignored, not malformed
 	const small = R.parse(R.payload([R.avatar(vp8(64, 64))]));

@@ -151,9 +151,9 @@ export function face(key, size = 32) {
 	return withAvatar(icon, info.avatar);
 }
 
-// an avatar (PNG, JPEG, GIF or WebP bytes) in place of icon once it
-// loads, an animated one still until hovered or touched; icon stays if it
-// can't be drawn
+// an avatar (PNG, JPEG, GIF, WebP or JPEG XL bytes) in place of icon once
+// it loads, an animated one still until hovered or touched; icon stays if
+// it can't be drawn
 export function withAvatar(icon, avatar) {
 	const wrap = el('span.face', icon);
 	const info = pictureInfo(avatar);
@@ -408,12 +408,12 @@ function audioPart(n, key) {
 	return el('div.part', `🔊 Opus${info.channels === 2 ? ', stereo' : ''}, ${bytes(n.body.length)} `, play, ' ', saveButton(n, key));
 }
 
-// A picture part: PNG, JPEG, GIF or WebP by its bytes, whatever type it
-// claims. In a thread, one up to 1024x1024 under a trusted key's signature
-// is drawn right away, scaled to fit; any other only when asked for. An
-// avatar under a trusted key's signature is drawn right away anywhere.
-// A drawn picture opens at full size when tapped. null if data is no
-// picture.
+// A picture part: PNG, JPEG, GIF, WebP or JPEG XL by its bytes, whatever
+// type it claims. In a thread, one up to 1024x1024 under a trusted key's
+// signature is drawn right away, scaled to fit; any other only when asked
+// for. An avatar under a trusted key's signature is drawn right away
+// anywhere. A drawn picture opens at full size when tapped. null if data is
+// no picture.
 function picture(n, data, label, key) {
 	const info = pictureInfo(data);
 	if (!info)
@@ -488,7 +488,7 @@ const EXTENSIONS = Object.freeze({
 	'text/plain': 'txt', 'text/markdown': 'md', 'text/csv': 'csv',
 	'application/pdf': 'pdf', 'application/json': 'json', 'application/gpx+xml': 'gpx',
 	'application/zip': 'zip', 'application/gzip': 'gz',
-	'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif',
+	'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/jxl': 'jxl', 'image/avif': 'avif',
 	'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/flac': 'flac',
 	'video/mp4': 'mp4', 'video/webm': 'webm',
 });

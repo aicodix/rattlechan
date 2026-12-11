@@ -1068,7 +1068,7 @@ function keyCard(k) {
 	const avatarInfo = view.el('p.dim');
 	const file = view.el('input');
 	file.type = 'file';
-	file.accept = 'image/png,image/jpeg,image/gif,image/webp';
+	file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/jxl';
 	file.hidden = true;
 	file.onchange = async () => {
 		const f = file.files[0];
@@ -1079,7 +1079,7 @@ function keyCard(k) {
 			let bytes = trimmed(new Uint8Array(await f.arrayBuffer()));
 			const pic = pictureInfo(bytes);
 			if (!pic)
-				throw new RangeError('not a PNG, JPEG, GIF or WebP picture');
+				throw new RangeError('not a PNG, JPEG, GIF, WebP or JPEG XL picture');
 			if (pic.animated && avatarProblem(bytes))
 				throw new RangeError(`an animation goes only as it is, and stations ignore this one: ${avatarProblem(bytes)}`);
 			if (!pic.animated)
@@ -1134,7 +1134,7 @@ function keyCard(k) {
 			avatarInfo.textContent = err.message;
 		});
 	else if (!k.avatar)
-		avatarInfo.textContent = 'No avatar: stations show the identicon. Choose any picture or photo and the part of it to use. A PNG, JPEG, GIF or WebP picture or animation of 16K to 256K pixels (128x128 to 512x512), at most 2:1 either way, in at most 8 KiB goes as it is.';
+		avatarInfo.textContent = 'No avatar: stations show the identicon. Choose any picture or photo and the part of it to use. A PNG, JPEG, GIF, WebP or JPEG XL picture or animation of 16K to 256K pixels (128x128 to 512x512), at most 2:1 either way, in at most 8 KiB goes as it is.';
 	const revoke = view.el('button.small', 'Revoke…');
 	revoke.hidden = reason.options.length === 0;
 	revoke.onclick = () => {
@@ -1806,10 +1806,10 @@ $('include-name').onchange = estimate;
 $('include-avatar').onchange = estimate;
 $('subject').oninput = typed;
 
-// Files attached to the post: PNG, JPEG, GIF and WebP files go as Pictures,
-// Codec2 (.c2) and Ogg Opus files as Audio, both as they are, anything else
-// as a MIME escape with its type and a file name the operator can change or
-// clear
+// Files attached to the post: PNG, JPEG, GIF, WebP and JPEG XL files go as
+// Pictures, Codec2 (.c2) and Ogg Opus files as Audio, both as they are,
+// anything else as a MIME escape with its type and a file name the operator
+// can change or clear
 let attachments = [];
 
 function describeFile(a) {

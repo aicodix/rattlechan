@@ -117,8 +117,8 @@ check('message: From-Call', p[0].prefixes[0].handle, 'DL1ABC');
 		check('files: content', new TextDecoder().decode(r.parts[3].content), '%PDF-1.4 tiny');
 		check('files: an invalid type', r.parts[4].mime, 'application/octet-stream');
 		check('files: nothing left of a name', r.parts[4].fileName, '');
-		// PNG, JPEG and GIF by their bytes too, whatever type or name they claim
-		for (const f of ['photo.jpg', 'still.png', 'moving.gif']) {
+		// PNG, JPEG, GIF and JPEG XL by their bytes too, whatever type or name they claim
+		for (const f of ['photo.jpg', 'still.png', 'moving.gif', 'still.jxl', 'photo.jxl']) {
 			const bytes = new Uint8Array(await file(`examples/pictures/${f}`));
 			const n = R.parse(R.payload([attachment(bytes, { type: 'application/octet-stream', name: 'x.bin' })]))[0];
 			check(`files: ${f} as a Picture, as it is`, [n.name, hex(n.body) === hex(bytes)].join(), 'PICTURE,true');

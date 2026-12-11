@@ -30,7 +30,7 @@ Rattlechan is for the day nothing else works. Get it ready while everything stil
 * While listening, the app waits for a free channel before it sends: busy while it receives a Rattlechan frame, and while anything else is on the air, such as voice, tones or other data modes, louder than the quiet channel or less like noise. If someone is on the air, it says so and tries again a few seconds later, after a random wait that grows each time, so stations waiting together rarely start at once. Send now sends anyway; Stop gives up. Without listening it can't check, and sends at once.
 * The Inbox shows each conversation like a chat, your posts on the right. Type a reply below it and Collect puts it in the Outbox.
 * If the receiver says there is no audio, or the phone was in the background, tap Listen again: it always starts over. Stop stops listening and anything going out.
-* Pictures go as they are: PNG, JPEG, GIF or WebP. So do Codec2 (.c2) and Opus (.opus) recordings: Opus plays in the app when you tap Play, Codec2 is saved and played with Codec2's own tools or FFmpeg for now.
+* Pictures go as they are: PNG, JPEG, GIF, WebP or JPEG XL. So do Codec2 (.c2) and Opus (.opus) recordings: Opus plays in the app when you tap Play, Codec2 is saved and played with Codec2's own tools or FFmpeg for now.
 * A station that missed part of a long post can still get it: Send again, on the post, sends new pieces of it, and any of them help. This works for anyone's post, so a station in range of both can pass it on.
 * Trust the keys of your team in the log, so their posts are kept and their pictures shown.
 * A station that tunes in later misses the posts that started the threads on a board. Your station repeats them in the spare room of what you send anyway; for someone who just joined, Send its Topics again, on the board, collects them for the Outbox at once. Posting a Topic with the same subject starts a new thread, so reply to the one there instead.
@@ -86,7 +86,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [examples/busy.mjs](examples/busy.mjs): a busy evening of ten stations as one seamless WAV, to fill the Inbox and the Boards: threads several levels deep on the board for everyone and on "contest", "weather" and "club", and direct conversations; import the private key 0808…08 ("08" 32 times) as Petr, OK1ABC, to see his inbox
 * [examples/busy_test.mjs](examples/busy_test.mjs): the busy evening through the decoder, a station and the tree, seen as Petr, run with `node examples/busy_test.mjs`
 * [examples/avatars/](examples/avatars/): the avatars of the busy evening, 128x128 WebP drawn with Pillow, four of them animated
-* [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow
+* [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow, and the same as JPEG XL, made from them with libjxl
 * [examples/audio/](examples/audio/): two seconds of a tone as Codec2 700C (.c2) and as Opus in Ogg (.opus), made with FFmpeg, for the tests
 * [station.js](station.js): what the station does with a received frame: parse, check signatures, reassemble Fragments, learn about keys, store in the tier trust puts it in, and replay the stored frames at startup; and new blocks of a decoded post, to send it again
 * [station_test.mjs](station_test.mjs): frames through the station into a store in memory, run with `node station_test.mjs`
@@ -96,7 +96,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [lbt_test.mjs](lbt_test.mjs): silence, noise, a voice, a weak tone and voice only the flatness shows, and a Rattlechan frame, through the decoder, run with `node lbt_test.mjs`
 * [index.html](index.html), [app.js](app.js), [app.css](app.css), [render.js](render.js): the GUI: a log of everything received and sent, sending signed posts, the station's keys, and the station's settings, receiver and storage; serve the directory with `python3 -m http.server` and open it
 * [render_test.mjs](render_test.mjs): what render.js does without a document, such as telling animated WebP apart and identicons, run with `node render_test.mjs`
-* [pictures.js](pictures.js): PNG, JPEG, GIF and WebP told by their first bytes, with their size and whether they move, read from the headers without decoding
+* [pictures.js](pictures.js): PNG, JPEG, GIF, WebP and JPEG XL told by their first bytes, with their size and whether they move, read from the headers without decoding
 * [pictures_test.mjs](pictures_test.mjs): the test pictures and hand-made headers, run with `node pictures_test.mjs`
 * [sender.js](sender.js): sending: a post as records, addressed or for everyone, with attached files (pictures and audio as they are), in one frame or as Fragments with extra blocks at random indices, only in modes that decode at the chosen SNR, chained into one seamless transmission; the spare room of a frame filled with what's worth repeating
 * [sender_test.mjs](sender_test.mjs): posts composed, split, chained and decoded again with the real modem and HYDRA, run with `node sender_test.mjs`

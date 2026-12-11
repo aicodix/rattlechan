@@ -97,10 +97,10 @@ export function bundled({ posts, callSign = null, name = null, avatar = null, si
 export const FILES_MAX = 4;
 export const FILES_MAX_BYTES = 1 << 20;
 
-// A file as a post part, by its content: a PNG, JPEG, GIF or WebP file as
-// a Picture, a Codec2 (.c2) or Ogg Opus file as Audio, both as they are,
-// anything else as a MIME escape with its type and file name, both made
-// valid
+// A file as a post part, by its content: a PNG, JPEG, GIF, WebP or JPEG XL
+// file as a Picture, a Codec2 (.c2) or Ogg Opus file as Audio, both as they
+// are, anything else as a MIME escape with its type and file name, both
+// made valid
 export function attachment(bytes, { type = '', name = '' } = {}) {
 	if (pictureInfo(bytes))
 		return R.picture(bytes);
