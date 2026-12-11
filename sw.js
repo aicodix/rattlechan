@@ -44,6 +44,7 @@ const FILES = [
 	'tree.js',
 	'version.js',
 	'voice.js',
+	'voice_worker.js',
 	'wasm.js',
 	'crypto.wasm',
 	'hydra.wasm',

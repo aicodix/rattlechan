@@ -4,7 +4,7 @@
 import { T, decodeText, isText, TEXT_TABLE, audioInfo } from './records.js';
 import { blake2s } from './blake2s.js';
 import { pictureInfo, small, huge, decodedBytes, formatOf, WARN_MAX } from './pictures.js';
-import { anyVoice, wav, bitrateOf } from './voice.js';
+import { voiceWorker, bitrateOf } from './voice.js';
 
 export const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
 export const short = (a) => hex(a.subarray(0, 4));
@@ -409,8 +409,8 @@ function audioPart(n, key) {
 	return el('div.part', `🔊 Opus${info.channels === 2 ? ', stereo' : ''}, ${bytes(n.body.length)} `, play, ' ', saveButton(n, key));
 }
 
-// A Voice part: VOICE v1, decoded only when Play is pressed and then
-// played as a WAV file, nothing plays by itself; one its decoder refuses
+// A Voice part: VOICE v1, decoded (in the voice worker) only when Play is
+// pressed and then played as a WAV file, nothing plays by itself; one its decoder refuses
 // can still be saved
 function voicePart(n, key) {
 	const play = el('button.small', 'Play');
@@ -418,24 +418,20 @@ function voicePart(n, key) {
 	play.onclick = async () => {
 		play.disabled = true;
 		play.textContent = 'Decoding …';
-		// let the button show it before the decoder takes the thread
-		await new Promise((resolve) => setTimeout(resolve, 20));
-		let v = null, samples = null;
+		let got = null;
 		try {
-			v = await anyVoice();
-			samples = v.decode(n.body);
+			got = await voiceWorker.decode(n.body);
 		} catch (err) {
 			console.log('voice', err.message);
 		}
-		if (!samples) {
+		if (!got) {
 			play.replaceWith(el('span.dim', "a voice that can't be decoded; save it instead"));
 			return;
 		}
-		const seconds = samples.length / v.rate;
-		what.textContent = `🎙 Voice, ${seconds.toFixed(1)} s, ${bitrateOf(n.body.length, seconds)} bit/s, ${bytes(n.body.length)} `;
+		what.textContent = `🎙 Voice, ${got.seconds.toFixed(1)} s, ${bitrateOf(n.body.length, got.seconds)} bit/s, ${bytes(n.body.length)} `;
 		const a = el('audio');
 		a.controls = true;
-		a.src = URL.createObjectURL(new Blob([wav(samples, v.rate)], { type: 'audio/wav' }));
+		a.src = URL.createObjectURL(new Blob([got.wav], { type: 'audio/wav' }));
 		play.replaceWith(a);
 		a.play().catch(() => {});
 	};

@@ -1,11 +1,11 @@
 // Tests for voice.js. Run with: node voice_test.mjs
 // Both modules code a synthetic voice and decode each other's, any first
 // bytes are what a lower bitrate gives, the decoder refuses what it can't
-// take, VOICE's own example decodes as on its page, and a Voice goes into
-// a post and back as it is.
+// take, VOICE's own example decodes as on its page, the worker's side
+// answers, and a Voice goes into a post and back as it is.
 
 import { readFile } from 'node:fs/promises';
-import { loadVoice, wav, bitrateOf, RATES, BITRATES, BITRATE_DEFAULT, SECONDS_MAX } from './voice.js';
+import { loadVoice, voiceServer, wav, bitrateOf, RATES, BITRATES, BITRATE_DEFAULT, SECONDS_MAX } from './voice.js';
 import { attachment, compose } from './sender.js';
 import { fileOf } from './render.js';
 import * as R from './records.js';
@@ -79,6 +79,29 @@ check('the example peeled to 500 bit/s', voices[48000].decode(example.subarray(0
 voices[48000].encode(speech(48000, 3), 2000);
 const again = voices[48000].decode(example);
 check('the example again', again.every((x, i) => x === decoded[i]), true);
+
+// what the worker answers, each module loaded once, decoding by one loaded
+{
+	const asked = [];
+	const answer = voiceServer(async (rate) => {
+		asked.push(rate);
+		return voices[rate];
+	});
+	const samples = speech(44100);
+	const coded = await answer({ encode: samples, rate: 44100, bitrate: 1000 });
+	check('server: encodes', hex(coded.bytes), hex(voices[44100].encode(samples, 1000)));
+	const got = await answer({ decode: coded.bytes });
+	check('server: decodes by the one loaded', asked.join(), '44100');
+	check('server: its length', Math.abs(got.seconds - 2) < 0.02, true);
+	check('server: a WAV of it', hex(got.wav), hex(wav(voices[44100].decode(coded.bytes), 44100)));
+	check('server: refused', (await answer({ decode: new Uint8Array(1) })).wav, null);
+	await answer({ encode: samples, rate: 44100, bitrate: 500 });
+	check('server: loaded once', asked.join(), '44100');
+	check('server: a rate it lacks', typeof (await answer({ encode: samples, rate: 16000, bitrate: 500 })).failed, 'string');
+	const fresh = voiceServer(async (rate) => voices[rate]);
+	check('server: decodes at 48000 when none is loaded', (await fresh({ decode: example })).seconds, 59039 / 48000);
+	check('server: nothing asked', (await fresh({})).failed, 'nothing asked');
+}
 
 // a WAV file of the samples
 {

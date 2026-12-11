@@ -19,7 +19,7 @@ import { pictureInfo, huge, trimmed, FORMATS } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
-import { voiceFor, anyVoice, wav, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
+import { voiceWorker, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
 
 const $ = (id) => document.getElementById(id);
 const MiB = 1024 * 1024;
@@ -2233,7 +2233,6 @@ $('record-voice').onclick = async () => {
 		$('record-info').textContent = rec && !r.stopped ? `Can't record at ${rec.rate} Hz.` : r.stopped ? '' : "Can't record: the microphone didn't start.";
 		return;
 	}
-	const voice = voiceFor(rec.rate);
 	const tape = rec.record();
 	await new Promise((resolve) => {
 		const tick = setInterval(() => {
@@ -2253,10 +2252,9 @@ $('record-voice').onclick = async () => {
 		return;
 	}
 	$('record-info').textContent = 'Coding the voice …';
-	await pause(20);
 	try {
 		const a = { type: '', name: '', voice: true, samples: samples.subarray(0, Math.min(samples.length, VOICE_SECONDS_MAX * rec.rate)), rate: rec.rate };
-		await encodeVoice(a, voiceBitrate(), await voice);
+		await encodeVoice(a, voiceBitrate());
 		if (attachments.length >= FILES_MAX)
 			throw new Error(`at most ${FILES_MAX} files per post`);
 		attachments.push(a);
@@ -2267,10 +2265,9 @@ $('record-voice').onclick = async () => {
 	showAttachments();
 };
 
-// a's samples coded at bitrate
-async function encodeVoice(a, bitrate, voice = null) {
-	voice ??= await voiceFor(a.rate);
-	const bytes = voice.encode(a.samples, bitrate);
+// a's samples coded at bitrate, in the voice worker
+async function encodeVoice(a, bitrate) {
+	const bytes = await voiceWorker.encode(a.samples, a.rate, bitrate);
 	if (!bytes)
 		throw new Error('no voice in it');
 	Object.assign(a, { bytes, bitrate, seconds: a.samples.length / a.rate });
@@ -2306,15 +2303,13 @@ function voiceListen(a) {
 	const b = view.el('button.small', 'Listen');
 	b.onclick = async () => {
 		b.disabled = true;
-		await pause(20);
 		try {
-			const v = await anyVoice();
-			const samples = v.decode(a.bytes);
-			if (!samples)
+			const got = await voiceWorker.decode(a.bytes);
+			if (!got)
 				throw new Error("the decoder doesn't take it");
 			const player = view.el('audio');
 			player.controls = true;
-			player.src = URL.createObjectURL(new Blob([wav(samples, v.rate)], { type: 'audio/wav' }));
+			player.src = URL.createObjectURL(new Blob([got.wav], { type: 'audio/wav' }));
 			b.replaceWith(player);
 			player.play().catch(() => {});
 		} catch (err) {
@@ -2331,10 +2326,9 @@ function voiceListen(a) {
 async function attachFile(f) {
 	if (/\.voice$/i.test(f.name)) {
 		const bytes = new Uint8Array(await f.arrayBuffer());
-		const v = await anyVoice();
-		const samples = v.decode(bytes);
-		if (samples)
-			return { bytes, type: '', name: '', voice: true, seconds: samples.length / v.rate };
+		const got = await voiceWorker.decode(bytes);
+		if (got)
+			return { bytes, type: '', name: '', voice: true, seconds: got.seconds };
 	}
 	const file = { bytes: trimmed(new Uint8Array(await f.arrayBuffer())), type: f.type, name: fileName(f.name) };
 	const a = { ...file, original: file, budget: null };

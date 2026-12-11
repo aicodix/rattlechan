@@ -70,8 +70,8 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [robusto_encoder_44100.wasm](robusto_encoder_44100.wasm), [robusto_encoder_48000.wasm](robusto_encoder_48000.wasm), [robusto_decoder_44100.wasm](robusto_decoder_44100.wasm), [robusto_decoder_48000.wasm](robusto_decoder_48000.wasm): the ROBUSTO modules from [aicodix/robusto](https://github.com/aicodix/robusto), copied as they are from its root: the decoders at commit d17f899, the encoders at a4affe8
 * [robusto.js](robusto.js): glue for the ROBUSTO modules: picking a mode, encoding frames and pings to audio, and a streaming decoder that turns samples into events and measures the channel for listen before talk
 * [voice_44100.wasm](voice_44100.wasm), [voice_48000.wasm](voice_48000.wasm): the [VOICE](https://github.com/xdsopl/voice) modules, copied as they are from its root at commit d6d24b3 (v1)
-* [voice.js](voice.js): glue for the VOICE modules: coding a recording at a bitrate, decoding a Voice, and a WAV file to play it
-* [voice_test.mjs](voice_test.mjs): both modules code a voice and decode each other's, peeling, refusals and VOICE's own example, run with `node voice_test.mjs`
+* [voice.js](voice.js), [voice_worker.js](voice_worker.js): glue for the VOICE modules: coding a recording at a bitrate, decoding a Voice, and a WAV file to play it, in a worker so the page never waits
+* [voice_test.mjs](voice_test.mjs): both modules code a voice and decode each other's, peeling, refusals, VOICE's own example and the worker's answers, run with `node voice_test.mjs`
 * [scsu.js](scsu.js): the [SCSU](https://github.com/xdsopl/scsu) JavaScript module, copied as it is from its `module/scsu.js` at commit c50f08c
 * [scsu_test.mjs](scsu_test.mjs): round trips in 15 scripts, U+FEFF, invalid input and SCSU in posts, run with `node scsu_test.mjs`
 * [encodings.js](encodings.js): encoders for GB 18030 and every Text-Table encoding, built from the browser's `TextDecoder`, and the smallest text record for a string
