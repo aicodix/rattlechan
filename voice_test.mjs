@@ -1,0 +1,106 @@
+// Tests for voice.js. Run with: node voice_test.mjs
+// Both modules code a synthetic voice and decode each other's, any first
+// bytes are what a lower bitrate gives, the decoder refuses what it can't
+// take, VOICE's own example decodes as on its page, and a Voice goes into
+// a post and back as it is.
+
+import { readFile } from 'node:fs/promises';
+import { loadVoice, wav, bitrateOf, RATES, BITRATES, BITRATE_DEFAULT, SECONDS_MAX } from './voice.js';
+import { attachment, compose } from './sender.js';
+import { fileOf } from './render.js';
+import * as R from './records.js';
+
+const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+let checks = 0, failed = 0;
+
+function check(name, got, want) {
+	++checks;
+	if (got !== want) {
+		++failed;
+		console.log('FAIL', name, '\n  got ', got, '\n  want', want);
+	}
+}
+
+// a voice of harmonics, its pitch gliding from 110 to 160 Hz, its loudness
+// rising and falling twice a second, between two pauses
+function speech(rate, seconds = 2) {
+	const out = new Float32Array(Math.round(rate * seconds));
+	const pause = rate / 4;
+	let phase = 0;
+	for (let i = pause; i < out.length - pause; ++i) {
+		const t = (i - pause) / (out.length - 2 * pause);
+		phase += 2 * Math.PI * (110 + 50 * t) / rate;
+		const loud = 0.5 - 0.5 * Math.cos(2 * Math.PI * 2 * i / rate);
+		let v = 0;
+		for (let h = 1; h <= 20; ++h)
+			v += Math.sin(h * phase) / h;
+		out[i] = 0.1 * loud * v;
+	}
+	return out;
+}
+
+const load = (rate) => readFile(new URL(`./voice_${rate}.wasm`, import.meta.url));
+const voices = Object.fromEntries(await Promise.all(RATES.map(async (rate) => [rate, await loadVoice(rate, await load(rate))])));
+
+check('the default bitrate is offered', BITRATES.includes(BITRATE_DEFAULT), true);
+
+for (const rate of RATES) {
+	const V = voices[rate];
+	check(`${rate}: its rate`, V.rate, rate);
+	check(`${rate}: up to a minute`, V.samplesMax, rate * SECONDS_MAX);
+	const samples = speech(rate);
+	const coded = V.encode(samples, 1000);
+	check(`${rate}: at most the bitrate`, coded.length <= 1000 * 2 / 8, true);
+	check(`${rate}: bitrate of it`, bitrateOf(coded.length, 2) <= 1000, true);
+	// the first bytes of a higher bitrate are a lower one
+	const more = V.encode(samples, 4000);
+	check(`${rate}: peeled`, hex(more.subarray(0, coded.length)), hex(coded));
+	for (const other of RATES) {
+		const out = voices[other].decode(coded);
+		check(`${rate} decoded at ${other}: its length`, Math.abs(out.length / other - 2) < 0.02, true);
+		let peak = 0;
+		for (const s of out)
+			peak = Math.max(peak, Math.abs(s));
+		check(`${rate} decoded at ${other}: it sounds`, peak > 0.01 && peak < 1, true);
+	}
+	// samples beyond a minute are left out
+	check(`${rate}: longer than a minute`, Math.abs(V.decode(V.encode(new Float32Array(rate * 61), 500)).length / rate - SECONDS_MAX) < 0.02, true);
+	check(`${rate}: nothing`, V.decode(new Uint8Array(0)), null);
+	check(`${rate}: too few bytes`, V.decode(coded.subarray(0, 1)), null);
+}
+
+// VOICE's example "test one two", coded at 4000 bit/s, as its page decodes it
+const example = new Uint8Array(await readFile(new URL('./examples/audio/test.voice', import.meta.url)));
+const decoded = voices[48000].decode(example);
+check('the example at 48000', decoded.length, 59039);
+check('the example at 44100', Math.abs(voices[44100].decode(example).length / 44100 - 59039 / 48000) < 0.01, true);
+check('the example peeled to 500 bit/s', voices[48000].decode(example.subarray(0, Math.floor(500 * 59039 / 48000 / 8))).length, 59039);
+// the same samples from a module used for another voice before
+voices[48000].encode(speech(48000, 3), 2000);
+const again = voices[48000].decode(example);
+check('the example again', again.every((x, i) => x === decoded[i]), true);
+
+// a WAV file of the samples
+{
+	const w = wav(Float32Array.of(0, 0.5, -1, 2), 44100);
+	const v = new DataView(w.buffer);
+	check('WAV: RIFF', String.fromCharCode(...w.subarray(0, 4)), 'RIFF');
+	check('WAV: its length', v.getUint32(4, true), w.length - 8);
+	check('WAV: its rate', v.getUint32(24, true), 44100);
+	check('WAV: data', v.getUint32(40, true), 8);
+	check('WAV: samples', [1, 2, 3, 4].map((i) => v.getInt16(42 + i * 2, true)).join(), '0,16384,-32767,32767');
+}
+
+// as a post part: a Voice record, never told by its bytes
+{
+	const part = attachment(example, { voice: true });
+	check('attached as a Voice', part[0], R.T.VOICE);
+	check('without voice, not a Voice', attachment(example)[0], R.T.MIME);
+	const parsed = R.parse(compose({ kind: 'message', parts: [part] }));
+	check('a Voice in a post', parsed[0].type, R.T.VOICE);
+	check('as it was', hex(parsed[0].body), hex(example));
+	check('saved as .voice', fileOf(parsed[0]).name.endsWith('.voice'), true);
+}
+
+console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);
+process.exit(failed ? 1 : 0);

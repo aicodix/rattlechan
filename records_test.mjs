@@ -370,6 +370,18 @@ check('Request-Root is 19 or 35 bytes', R.requestRoot(1, fill(16, 0)).length + '
 	check('empty audio', parses('empty audio', post(R.record(T.AUDIO)))[0].parts[0].audio, null);
 }
 
+// --------------------------------------------------------------- Voice
+
+{
+	// a coded voice as it is: any bytes parse, the decoder tells the rest
+	const post = (rec) => R.payload([R.reply(1, new Uint8Array(32).fill(7), rec)]);
+	const voice = new Uint8Array(await file('examples/audio/test.voice'));
+	const v = parses('Voice', post(R.voice(voice)))[0].parts[0];
+	check('Voice: its type', v.type, 0x53);
+	check('Voice: its bytes', hex(v.body), hex(voice));
+	check('Voice: empty', parses('empty Voice', post(R.voice(new Uint8Array(0))))[0].parts[0].body.length, 0);
+}
+
 // ------------------------------------------------ Signed and Keyed
 
 {

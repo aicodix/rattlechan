@@ -43,6 +43,7 @@ const FILES = [
 	'transmitter.js',
 	'tree.js',
 	'version.js',
+	'voice.js',
 	'wasm.js',
 	'crypto.wasm',
 	'hydra.wasm',
@@ -50,6 +51,8 @@ const FILES = [
 	'robusto_decoder_48000.wasm',
 	'robusto_encoder_44100.wasm',
 	'robusto_encoder_48000.wasm',
+	'voice_44100.wasm',
+	'voice_48000.wasm',
 ];
 
 // every file, fetched past the browser's HTTP cache

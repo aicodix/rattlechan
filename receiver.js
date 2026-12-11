@@ -40,9 +40,12 @@ async function audioContext() {
 // onReport({ events, peak, busy, channel }) is called as the decoder
 // reports (decoder_worker.js), and onEnded() when the microphone ends by
 // itself (iOS ends it when the app goes to the background). Call from a user gesture, so the AudioContext
-// may start. Returns { rate, context, deviceId, label, health(), stop() },
+// may start. Returns { rate, context, deviceId, label, health(), record(), stop() },
 // the context for transmissions to play through while listening; health()
 // gives the context's state and the microphone's for when nothing comes.
+// record() records what the microphone hears from then on, the same
+// samples the decoder gets, without asking for another microphone, and
+// returns { seconds(), stop() }: stop() resolves to the samples at rate.
 // As on the modem's page, the microphone is asked for before the context:
 // Safari reconfigures the audio hardware when the microphone starts, which
 // stalls a context that already runs.
@@ -75,7 +78,7 @@ export async function listen({ deviceId = null, onReport, onEnded = () => {} }) 
 			if (e.data.events)
 				onReport(e.data);
 		};
-		const node = new AudioWorkletNode(ctx, 'rattlechan-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
+		const node = parts.node = new AudioWorkletNode(ctx, 'rattlechan-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
 		node.port.postMessage({ port: channel.port1 }, [channel.port1]);
 		ctx.createMediaStreamSource(stream).connect(node);
 		// some browsers only run nodes that lead to the speakers; it outputs silence
@@ -92,7 +95,51 @@ export async function listen({ deviceId = null, onReport, onEnded = () => {} }) 
 			onEnded();
 	});
 	const health = () => ({ context: parts.ctx.state, track: track?.readyState ?? 'none', muted: !!track?.muted });
-	return { rate: parts.ctx.sampleRate, context: parts.ctx, deviceId: track?.getSettings().deviceId ?? null, label: track?.label ?? '', health, stop };
+	const record = () => recorder(parts.node, parts.ctx.sampleRate);
+	return { rate: parts.ctx.sampleRate, context: parts.ctx, deviceId: track?.getSettings().deviceId ?? null, label: track?.label ?? '', health, record, stop };
+}
+
+// Records from the capture node until stop(), which resolves to the
+// samples; also when the context stopped running and the worklet can't
+// answer any more, with what came until then, after a second at most
+const STOP_WAIT = 1000;
+
+function recorder(node, rate) {
+	const chunks = [];
+	let count = 0, finish = null, result = null;
+	const done = () => {
+		if (result)
+			return result;
+		node.port.onmessage = null;
+		const samples = new Float32Array(count);
+		let at = 0;
+		for (const c of chunks) {
+			samples.set(c, at);
+			at += c.length;
+		}
+		return result = samples;
+	};
+	node.port.onmessage = (e) => {
+		if (e.data.recorded) {
+			chunks.push(e.data.recorded);
+			count += e.data.recorded.length;
+		}
+		if (e.data.stopped)
+			finish?.(done());
+	};
+	node.port.postMessage({ record: true });
+	return {
+		seconds: () => count / rate,
+		stop: () => new Promise((resolve) => {
+			if (result) {
+				resolve(result);
+				return;
+			}
+			finish = resolve;
+			node.port.postMessage({ record: false });
+			setTimeout(() => resolve(done()), STOP_WAIT);
+		}),
+	};
 }
 
 // The audio inputs, with labels once the user allowed the microphone

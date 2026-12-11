@@ -19,6 +19,7 @@ import { pictureInfo, huge, trimmed, FORMATS } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
+import { voiceFor, anyVoice, wav, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
 
 const $ = (id) => document.getElementById(id);
 const MiB = 1024 * 1024;
@@ -1630,7 +1631,7 @@ async function draft(dry = false) {
 	const where = kind === 'topic' ? address() : { to: null };
 	if (where.why)
 		return { why: where.why };
-	const parts = attachments.map((a) => attachment(a.bytes, { type: a.type, name: a.name }));
+	const parts = attachments.map((a) => attachment(a.bytes, { type: a.type, name: a.name, voice: a.voice }));
 	const post = { kind, subject: kind === 'topic' ? $('subject').value.trim() : '', text, parent: kind === 'reply' ? replyTo : null, to: where.to, timestamp: Math.floor(Date.now() / 1000), parts };
 	const payload = compose({
 		...post,
@@ -1808,12 +1809,14 @@ $('subject').oninput = typed;
 
 // Files attached to the post: PNG, JPEG, GIF, WebP and JPEG XL files go as
 // Pictures, Codec2 (.c2) and Ogg Opus files as Audio, both as they are,
-// anything else as a MIME escape with its type and a file name the operator
-// can change or clear
+// recorded voices and .voice files as Voice, anything else as a MIME
+// escape with its type and a file name the operator can change or clear
 let attachments = [];
 
 function describeFile(a) {
 	const size = view.bytes(a.bytes.length);
+	if (a.voice)
+		return a.seconds ? `Voice, ${a.seconds.toFixed(1)} s at ${bitrateOf(a.bytes.length, a.seconds)} bit/s, ${size}` : `Voice, ${size}`;
 	const pic = pictureInfo(a.bytes);
 	if (pic)
 		return `${FORMATS[pic.type]} picture${pic.animated ? ', animated' : ''}, ${pic.width}x${pic.height}, ${size}${huge(pic) ? ', so large that stations warn before drawing it' : ''}`;
@@ -2110,6 +2113,8 @@ async function cropAvatar(bytes, pic) {
 // budget: each size it can be halved to once, with its number of pixels,
 // then the original
 function shrinkPicker(a) {
+	if (a.voice)
+		return null;
 	const pic = pictureInfo(a.original.bytes);
 	if (!pic || pic.animated)
 		return null;
@@ -2157,9 +2162,9 @@ function showAttachments() {
 			attachments = attachments.filter((x) => x !== a);
 			showAttachments();
 		};
-		const box = view.el('div.attachment', view.el('span.what', describeFile(a)), shrinkPicker(a) ?? '');
+		const box = view.el('div.attachment', view.el('span.what', describeFile(a)), shrinkPicker(a) ?? '', bitratePicker(a) ?? '');
 		// only a MIME escape carries a name, which costs its bytes
-		if (!pictureInfo(a.bytes) && !audioInfo(a.bytes)) {
+		if (!a.voice && !pictureInfo(a.bytes) && !audioInfo(a.bytes)) {
 			const input = view.el('input');
 			input.value = a.name;
 			input.placeholder = 'none: named by its hash';
@@ -2172,18 +2177,165 @@ function showAttachments() {
 			};
 			box.append(view.el('label.field', 'File name ', input));
 		}
-		box.append(view.el('div.row', remove));
+		box.append(view.el('div.row', ...(a.voice ? [voiceListen(a)] : []), remove));
 		return box;
 	}));
 	$('attach-info').textContent = attachments.length ? `${attachments.length} of at most ${FILES_MAX} files, ${view.bytes(total)} of ${view.bytes(FILES_MAX_BYTES)}.` : '';
 	$('attach').closest('label').hidden = attachments.length >= FILES_MAX;
+	showRecording();
 	estimate();
+}
+
+// Recording a voice through the receiver's microphone, Listen started
+// first when it isn't listening: Record and Stop are one button. The
+// recording, at most VOICE_SECONDS_MAX, is coded by VOICE at the
+// receiver's rate and attached as a Voice; the samples stay with the
+// attachment (not in drafts), so its bitrate can change until it goes.
+let recording = null;
+
+const voiceBitrate = () => {
+	const b = Number(recall('voice-bitrate'));
+	return BITRATES.includes(b) ? b : BITRATE_DEFAULT;
+};
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// the receiver once Listen has started it, or null after seconds
+async function receiverReady(seconds = 10) {
+	if (!receiver)
+		startListening();
+	for (let t = 0; !receiver && t < seconds * 10; ++t)
+		await pause(100);
+	return receiver;
+}
+
+function showRecording() {
+	$('record-voice').textContent = recording ? 'Stop recording' : 'Record voice';
+	$('record-voice').classList.toggle('primary', !!recording);
+	$('record-voice').hidden = !recording && attachments.length >= FILES_MAX;
+}
+
+$('record-voice').onclick = async () => {
+	if (recording) {
+		recording.stopped = true;
+		return;
+	}
+	if (attachments.length >= FILES_MAX)
+		return;
+	const r = { stopped: false };
+	recording = r;
+	showRecording();
+	$('record-info').textContent = 'Starting the microphone …';
+	const rec = await receiverReady();
+	if (!rec || r.stopped || !VOICE_RATES.includes(rec.rate)) {
+		recording = null;
+		showRecording();
+		$('record-info').textContent = rec && !r.stopped ? `Can't record at ${rec.rate} Hz.` : r.stopped ? '' : "Can't record: the microphone didn't start.";
+		return;
+	}
+	const voice = voiceFor(rec.rate);
+	const tape = rec.record();
+	await new Promise((resolve) => {
+		const tick = setInterval(() => {
+			const s = tape.seconds();
+			$('record-info').textContent = `Recording ${s.toFixed(1)} s of at most ${VOICE_SECONDS_MAX} s …`;
+			if (r.stopped || s >= VOICE_SECONDS_MAX || receiver !== rec) {
+				clearInterval(tick);
+				resolve();
+			}
+		}, 100);
+	});
+	const samples = await tape.stop();
+	recording = null;
+	showRecording();
+	if (samples.length < rec.rate / 4) {
+		$('record-info').textContent = 'Too short to keep.';
+		return;
+	}
+	$('record-info').textContent = 'Coding the voice …';
+	await pause(20);
+	try {
+		const a = { type: '', name: '', voice: true, samples: samples.subarray(0, Math.min(samples.length, VOICE_SECONDS_MAX * rec.rate)), rate: rec.rate };
+		await encodeVoice(a, voiceBitrate(), await voice);
+		if (attachments.length >= FILES_MAX)
+			throw new Error(`at most ${FILES_MAX} files per post`);
+		attachments.push(a);
+		$('record-info').textContent = '';
+	} catch (err) {
+		$('record-info').textContent = `Can't keep the recording: ${err.message}`;
+	}
+	showAttachments();
+};
+
+// a's samples coded at bitrate
+async function encodeVoice(a, bitrate, voice = null) {
+	voice ??= await voiceFor(a.rate);
+	const bytes = voice.encode(a.samples, bitrate);
+	if (!bytes)
+		throw new Error('no voice in it');
+	Object.assign(a, { bytes, bitrate, seconds: a.samples.length / a.rate });
+	a.original = { bytes, type: '', name: '' };
+}
+
+// the bitrate of a recorded voice, while its samples are at hand
+function bitratePicker(a) {
+	if (!a.voice || !a.samples)
+		return null;
+	const select = view.el('select', ...BITRATES.map((b) => {
+		const o = view.el('option', `${b} bit/s, ${view.bytes(Math.floor(b * a.seconds / 8))}`);
+		o.value = b;
+		return o;
+	}));
+	select.value = a.bitrate;
+	select.onchange = async () => {
+		select.disabled = true;
+		const b = Number(select.value);
+		remember('voice-bitrate', b);
+		try {
+			await encodeVoice(a, b);
+		} catch (err) {
+			$('attach-info').textContent = `Can't code it: ${err.message}`;
+		}
+		showAttachments();
+	};
+	return view.el('label.field', 'Bitrate ', select);
+}
+
+// Listen plays what stations will hear: the coded voice, decoded
+function voiceListen(a) {
+	const b = view.el('button.small', 'Listen');
+	b.onclick = async () => {
+		b.disabled = true;
+		await pause(20);
+		try {
+			const v = await anyVoice();
+			const samples = v.decode(a.bytes);
+			if (!samples)
+				throw new Error("the decoder doesn't take it");
+			const player = view.el('audio');
+			player.controls = true;
+			player.src = URL.createObjectURL(new Blob([wav(samples, v.rate)], { type: 'audio/wav' }));
+			b.replaceWith(player);
+			player.play().catch(() => {});
+		} catch (err) {
+			b.replaceWith(view.el('span.dim', `Can't play it: ${err.message}`));
+		}
+	};
+	return b;
 }
 
 // A file as an attachment. A still picture of more than BUDGET_DEFAULT
 // pixels is halved to fit it right away; the Size picker brings the
-// original back.
+// original back. A coded voice can't be told by its bytes: a file named
+// .voice that the decoder takes goes as a Voice.
 async function attachFile(f) {
+	if (/\.voice$/i.test(f.name)) {
+		const bytes = new Uint8Array(await f.arrayBuffer());
+		const v = await anyVoice();
+		const samples = v.decode(bytes);
+		if (samples)
+			return { bytes, type: '', name: '', voice: true, seconds: samples.length / v.rate };
+	}
 	const file = { bytes: trimmed(new Uint8Array(await f.arrayBuffer())), type: f.type, name: fileName(f.name) };
 	const a = { ...file, original: file, budget: null };
 	const pic = pictureInfo(file.bytes);
@@ -2635,7 +2787,7 @@ $('test-output').onclick = async () => {
 
 // the post can't change while its fragments go out one at a time
 function lockSend(on) {
-	for (const e of document.querySelectorAll('#send input, #send textarea, #send select, #send .segmented button, #attachments button, #collect-button, #draft-button, #drafts button, #outbox input, #outbox .remove'))
+	for (const e of document.querySelectorAll('#send input, #send textarea, #send select, #send .segmented button, #attachments button, #record-voice, #collect-button, #draft-button, #drafts button, #outbox input, #outbox .remove'))
 		e.disabled = on;
 }
 
@@ -3228,15 +3380,16 @@ $('parked-one-at-a-time').onchange = () => setOneAtATime($('parked-one-at-a-time
 // fills the form with it, and it stays listed until removed. Kept in
 // data/drafts.json as { drafts: [{ kind, signer, include: { call, name,
 // avatar }, toKind, toValue, subject, text, parent, files, saved }] },
-// parent in hex, each file as { bytes, type, name, budget, original }
-// with the bytes in base64 and original, the picture before it was made
-// smaller, only when it was.
+// parent in hex, each file as { bytes, type, name, budget, original,
+// voice, seconds } with the bytes in base64, original, the picture before
+// it was made smaller, only when it was, and voice and seconds only for a
+// Voice (its samples stay behind, so its bitrate stays as it was).
 const drafts = async () => (await store.getData('drafts'))?.drafts ?? [];
 const setDrafts = (list) => store.putData('drafts', { drafts: list });
 
 // the form as a draft, without when it was saved
 function formDraft() {
-	const file = (a) => ({ bytes: toBase64(a.bytes), type: a.type, name: a.name, budget: a.budget,
+	const file = (a) => ({ bytes: toBase64(a.bytes), type: a.type, name: a.name, budget: a.budget, voice: a.voice, seconds: a.seconds,
 		original: a.budget ? { bytes: toBase64(a.original.bytes), type: a.original.type, name: a.original.name } : null });
 	return {
 		kind, signer: $('signer').value,
@@ -3282,7 +3435,7 @@ async function openDraft(d) {
 	const file = (x) => {
 		const now = { bytes: fromBase64(x.bytes), type: x.type, name: x.name };
 		const original = x.original ? { bytes: fromBase64(x.original.bytes), type: x.original.type, name: x.original.name } : now;
-		return { ...now, original, budget: x.budget };
+		return { ...now, original, budget: x.budget, voice: x.voice, seconds: x.seconds };
 	};
 	clearForm();
 	if ([...$('signer').options].some((o) => o.value === d.signer))
