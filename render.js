@@ -152,9 +152,9 @@ export function face(key, size = 32) {
 	return withAvatar(icon, info.avatar);
 }
 
-// an avatar (PNG, JPEG, GIF, WebP or JPEG XL bytes) in place of icon once
-// it loads, an animated one still until hovered or touched; icon stays if
-// it can't be drawn
+// an avatar (PNG, JPEG, GIF, WebP, JPEG XL or AVIF bytes) in place of icon
+// once it loads, an animated one still until hovered or touched; icon stays
+// if it can't be drawn
 export function withAvatar(icon, avatar) {
 	const wrap = el('span.face', icon);
 	const info = pictureInfo(avatar);
@@ -438,10 +438,10 @@ function voicePart(n, key) {
 	return el('div.part', what, play, ' ', saveButton(n, key));
 }
 
-// A picture part: PNG, JPEG, GIF, WebP or JPEG XL by its bytes, whatever
-// type it claims. In a thread, one up to 1024x1024 under a trusted key's
-// signature is drawn right away, scaled to fit; any other only when asked
-// for. An avatar under a trusted key's signature is drawn right away
+// A picture part: PNG, JPEG, GIF, WebP, JPEG XL or AVIF by its bytes,
+// whatever type it claims. In a thread, one up to 1024x1024 under a trusted
+// key's signature is drawn right away, scaled to fit; any other only when
+// asked for. An avatar under a trusted key's signature is drawn right away
 // anywhere. A drawn picture opens at full size when tapped. null if data is
 // no picture.
 function picture(n, data, label, key) {

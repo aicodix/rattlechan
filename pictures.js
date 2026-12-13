@@ -1,6 +1,6 @@
 // Pictures: what a file is, by its first bytes, never by the type a post
-// claims for it. PNG, JPEG, GIF, WebP and JPEG XL, with their size and
-// whether they move, read from their headers without decoding them, so a
+// claims for it. PNG, JPEG, GIF, WebP, JPEG XL and AVIF, with their size
+// and whether they move, read from their headers without decoding them, so a
 // picture too large to draw is known before anything is drawn.
 
 // The largest picture drawn right away in a thread, each side
@@ -11,12 +11,12 @@ const be16 = (b, p) => b[p] << 8 | b[p + 1];
 const be32 = (b, p) => (b[p] << 24 | b[p + 1] << 16 | b[p + 2] << 8 | b[p + 3]) >>> 0;
 const le16 = (b, p) => b[p] | b[p + 1] << 8;
 
-// { type, width, height, animated } or null if b isn't one of the five or
+// { type, width, height, animated } or null if b isn't one of the six or
 // its size can't be read
 export function pictureInfo(b) {
 	if (!(b instanceof Uint8Array))
 		return null;
-	return png(b) ?? jpeg(b) ?? gif(b) ?? webp(b) ?? jxl(b);
+	return png(b) ?? jpeg(b) ?? gif(b) ?? webp(b) ?? jxl(b) ?? avif(b);
 }
 
 // a signature, then chunks: length (big-endian), type, data, CRC; IHDR
@@ -139,6 +139,28 @@ function webp(b) {
 	return { type: 'image/webp', ...size, animated };
 }
 
+// ISOBMFF boxes (ISO/IEC 14496-12), as JPEG XL's container and AVIF have
+// them, from p to end: each its type and its contents, from after its
+// header to its end. Its size counts its header; 1 means a 64-bit size
+// after the type, 0 a box to the end. A box cut short ends at end; one
+// shorter than its header ends the boxes, as bytes after a picture do.
+function* boxes(b, p = 0, end = b.length) {
+	while (p + 8 <= end) {
+		let size = be32(b, p), head = 8;
+		if (size === 1) {
+			if (p + 16 > end)
+				return;
+			size = be32(b, p + 8) * 2 ** 32 + be32(b, p + 12);
+			head = 16;
+		} else if (!size)
+			size = end - p;
+		if (size < head)
+			return;
+		yield { type: ascii(b, p + 4, p + 8), from: p + head, to: Math.min(p + size, end) };
+		p += size;
+	}
+}
+
 // JPEG XL (ISO/IEC 18181-1 and -2): a bare codestream, starting FF 0A,
 // or one in an ISOBMFF container: its signature box, then an ftyp box of
 // brand "jxl ", then other boxes, the codestream in one jxlc box or split
@@ -158,28 +180,15 @@ function jxlCodestream(b) {
 		return null;
 	const parts = [];
 	let n = 0;
-	for (let p = 12; p + 8 <= b.length && n < JXL_HEAD;) {
-		// size, type, a 64-bit size after them when the size is 1, to the
-		// end of the file when it is 0
-		let size = be32(b, p), head = 8;
-		const type = ascii(b, p + 4, p + 8);
-		if (size === 1) {
-			if (p + 16 > b.length)
-				break;
-			size = be32(b, p + 8) * 2 ** 32 + be32(b, p + 12);
-			head = 16;
-		} else if (!size)
-			size = b.length - p;
-		if (size < head)
-			return null;
-		const end = Math.min(p + size, b.length);
+	for (const { type, from, to } of boxes(b, 12)) {
+		if (n >= JXL_HEAD)
+			break;
 		if (type === 'jxlc')
-			return b.subarray(p + head, end);
-		if (type === 'jxlp' && p + head + 4 <= end) {
-			parts.push(b.subarray(p + head + 4, end));
-			n += end - p - head - 4;
+			return b.subarray(from, to);
+		if (type === 'jxlp' && from + 4 <= to) {
+			parts.push(b.subarray(from + 4, to));
+			n += to - from - 4;
 		}
-		p += size;
 	}
 	if (!parts.length)
 		return null;
@@ -251,12 +260,86 @@ function jxl(b) {
 	}
 }
 
+// AVIF (AV1 Image File Format, on HEIF, ISO/IEC 23008-12): boxes, the
+// first an ftyp box with the brand avif, or avis for an image sequence,
+// among its brands. A picture is the primary item (pitm) of the meta box,
+// its properties in iprp: ipco holds them, numbered from 1, and ipma says
+// which belong to which item. Its size is its image spatial extents
+// (ispe), width and height swapped when its rotation (irot) turns it a
+// quarter, as browsers show it. A clean aperture (clap) cropping it is
+// left out: the whole is what is decoded, and browsers differ on it
+// (Chromium applies one only from the top-left corner). An image sequence is a track in
+// the moov box: an avis file with one moves. It has a primary item too,
+// its first frame, as browsers need one to show it.
+function avif(b) {
+	if (b.length < 16 || ascii(b, 4, 8) !== 'ftyp')
+		return null;
+	const top = [...boxes(b)];
+	const [ftyp] = top;
+	// the major brand, a version, then the compatible brands
+	const brands = [];
+	for (let p = ftyp.from; p + 4 <= ftyp.to; p += 4)
+		if (p !== ftyp.from + 4)
+			brands.push(ascii(b, p, p + 4));
+	if (!brands.includes('avif') && !brands.includes('avis'))
+		return null;
+	const meta = top.find((x) => x.type === 'meta'), moov = top.find((x) => x.type === 'moov');
+	const size = meta && avifPrimary(b, meta);
+	if (!size?.width || !size.height)
+		return null;
+	return { type: 'image/avif', ...size, animated: brands.includes('avis') && !!moov };
+}
+
+// the size of the primary item of a meta box, which is a full box: a
+// version and flags first
+function avifPrimary(b, meta) {
+	const inside = (box) => [...boxes(b, box.from, box.to)];
+	const kids = inside({ from: meta.from + 4, to: meta.to });
+	const pitm = kids.find((x) => x.type === 'pitm'), iprp = kids.find((x) => x.type === 'iprp');
+	if (!pitm || !iprp || pitm.from + (b[pitm.from] ? 8 : 6) > pitm.to)
+		return null;
+	const id = b[pitm.from] ? be32(b, pitm.from + 4) : be16(b, pitm.from + 4);
+	const props = inside(iprp);
+	const ipco = props.find((x) => x.type === 'ipco');
+	if (!ipco)
+		return null;
+	const all = inside(ipco), mine = [];
+	// ipma: entries of an item ID (16 bits in version 0, else 32) and its
+	// properties, each an index of 7 bits, or of 15 with flag 1, after the
+	// bit saying whether it is essential
+	for (const ipma of props.filter((x) => x.type === 'ipma')) {
+		const version = b[ipma.from], wide = b[ipma.from + 3] & 1;
+		let p = ipma.from + 8;
+		if (p > ipma.to)
+			return null;
+		for (let n = be32(b, ipma.from + 4); n > 0 && p < ipma.to; --n) {
+			const item = version ? be32(b, p) : be16(b, p);
+			p += version ? 4 : 2;
+			for (let count = b[p++]; count > 0; --count) {
+				const index = wide ? be16(b, p) & 0x7FFF : b[p] & 0x7F;
+				p += wide ? 2 : 1;
+				if (item === id && index)
+					mine.push(all[index - 1]);
+			}
+			if (p > ipma.to)
+				return null;
+		}
+	}
+	// ispe and irot: full boxes; ispe then a width and a height, irot an
+	// angle in its low two bits, in quarters anticlockwise
+	const ispe = mine.find((x) => x?.type === 'ispe'), irot = mine.find((x) => x?.type === 'irot');
+	if (!ispe || ispe.from + 12 > ispe.to)
+		return null;
+	const width = be32(b, ispe.from + 4), height = be32(b, ispe.from + 8);
+	return irot && irot.from < irot.to && b[irot.from] & 1 ? { width: height, height: width } : { width, height };
+}
+
 // A WebP file without the bytes after its RIFF container, so they never
 // go on the air; any other file as it is
 export const trimmed = (b) => webpSize(b) ? b.subarray(0, riffLength(b)) : b;
 
 // the name of a picture's format, for people
-export const FORMATS = Object.freeze({ 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/jxl': 'JPEG XL' });
+export const FORMATS = Object.freeze({ 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/jxl': 'JPEG XL', 'image/avif': 'AVIF' });
 export const formatOf = (info) => `${info.animated ? 'animated ' : ''}${FORMATS[info.type]}`;
 
 // Beyond this on either side a picture is only drawn after a warning: a

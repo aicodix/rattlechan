@@ -5,7 +5,11 @@
 // libjxl 0.7 from them: still.jxl and moving.jxl with cjxl from still.png
 // and moving.png, photo.jxl with cjxl from photo.jpg, recompressed without
 // loss in a container, and turned.jxl, 40x24 turned a quarter clockwise
-// (orientation 6), with libjxl's encoder.
+// (orientation 6), with libjxl's encoder. The AVIF ones were made with
+// libavif 1.0.4: still.avif and turned.avif (turned a quarter
+// anticlockwise, irot 1) with avifenc from still.png, grid.avif with
+// avifenc from photo.jpg scaled to 128x128, as a grid of four 64x64 cells,
+// and moving.avif and photo.avif with Pillow from moving.png and photo.jpg.
 
 import { readFile } from 'node:fs/promises';
 import { pictureInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, WARN_MAX } from './pictures.js';
@@ -170,6 +174,54 @@ check('format of a moving JPEG XL', formatOf(JSON.parse(await info('examples/pic
 	const bomb = pictureInfo(header({ w: 1000000, h: 1000000 }));
 	check('a JPEG XL bomb is read from its header', bomb && `${bomb.width}x${bomb.height}`, '1000000x1000000');
 	check('a JPEG XL bomb needs a warning', huge(bomb), true);
+}
+
+// AVIF, a picture or an image sequence
+check('still AVIF', await info('examples/pictures/still.avif'), want('image/avif', 40, 30, false));
+check('moving AVIF', await info('examples/pictures/moving.avif'), want('image/avif', 40, 30, true));
+check('AVIF from a JPEG', await info('examples/pictures/photo.avif'), want('image/avif', 64, 48, false));
+check('AVIF turned a quarter, shown 30x40', await info('examples/pictures/turned.avif'), want('image/avif', 30, 40, false));
+check('AVIF grid, the size of the whole, not of a cell', await info('examples/pictures/grid.avif'), want('image/avif', 128, 128, false));
+check('format of an AVIF', formatOf(JSON.parse(await info('examples/pictures/still.avif'))), 'AVIF');
+check('format of a moving AVIF', formatOf(JSON.parse(await info('examples/pictures/moving.avif'))), 'animated AVIF');
+{
+	// AVIF files built here, boxes only: ftyp, then meta with pitm and iprp
+	const be = (v, n = 4) => Array.from({ length: n }, (_, i) => Math.floor(v / 256 ** (n - 1 - i)) & 255);
+	const latin = (s) => [...s].map((c) => c.charCodeAt(0));
+	const box = (type, ...data) => [...be(8 + data.flat().length), ...latin(type), ...data.flat()];
+	const full = (type, version, flags, ...data) => box(type, version, ...be(flags, 3), ...data);
+	const ftyp = (...brands) => box('ftyp', latin(brands[0]), 0, 0, 0, 0, ...brands.map(latin));
+	const ispe = (w, h) => full('ispe', 0, 0, be(w), be(h));
+	const irot = (angle) => box('irot', angle);
+	// properties, the primary item and which of them it has: [item, [indices]]
+	const file = ({ brands = ['avif', 'mif1'], props = [ispe(40, 30)], primary = 1, items = [[1, [1]]], version = 0, wide = 0, pitmVersion = 0, extra = [] }) => {
+		const ipma = full('ipma', version, wide, be(items.length), ...items.map(([id, indices]) => [
+			...be(id, version ? 4 : 2), indices.length, ...indices.flatMap((i) => wide ? be(0x8000 | i, 2) : [0x80 | i])]));
+		const meta = full('meta', 0, 0, full('pitm', pitmVersion, 0, be(primary, pitmVersion ? 4 : 2)), box('iprp', box('ipco', ...props), ipma));
+		return Uint8Array.from([...ftyp(...brands), ...meta, ...extra.flat()]);
+	};
+	const of = (o) => JSON.stringify(pictureInfo(file(o)));
+	check('AVIF built here', of({}), want('image/avif', 40, 30, false));
+	check('AVIF, a compatible brand avif', of({ brands: ['mif1', 'avif'] }), want('image/avif', 40, 30, false));
+	check('AVIF, the primary item not the first', of({ props: [ispe(64, 64), ispe(128, 96)], primary: 7, items: [[2, [1]], [7, [2]], [3, [1]]] }), want('image/avif', 128, 96, false));
+	check('AVIF, 32-bit item IDs and 15-bit indices', of({ props: [irot(0), ispe(300, 200)], primary: 70000, items: [[70000, [1, 2]]], version: 1, wide: 1, pitmVersion: 1 }), want('image/avif', 300, 200, false));
+	check('AVIF, turned three quarters', of({ props: [ispe(300, 200), irot(3)], items: [[1, [1, 2]]] }), want('image/avif', 200, 300, false));
+	check('AVIF, turned half way', of({ props: [ispe(300, 200), irot(2)], items: [[1, [1, 2]]] }), want('image/avif', 300, 200, false));
+	check('AVIF, another item turned', of({ props: [ispe(300, 200), irot(1)], items: [[1, [1]], [2, [1, 2]]] }), want('image/avif', 300, 200, false));
+	check('AVIF, an image sequence', of({ brands: ['avis', 'avif', 'mif1', 'msf1'], extra: [box('moov', box('mvhd', 0))] }), want('image/avif', 40, 30, true));
+	check('AVIF, brand avis without a track', of({ brands: ['avis', 'avif'] }), want('image/avif', 40, 30, false));
+	check('AVIF, bytes after it', of({ extra: [[0, 0, 0, 3, 1, 2, 3, 4, 5]] }), want('image/avif', 40, 30, false));
+	check('HEIC is no AVIF', of({ brands: ['heic', 'mif1'] }), 'null');
+	check('AVIF without a size', of({ props: [irot(1)] }), 'null');
+	check('AVIF, its primary item without properties', of({ primary: 2 }), 'null');
+	check('AVIF, an index past its properties', of({ items: [[1, [5]]] }), 'null');
+	check('AVIF, an empty size', of({ props: [ispe(0, 30)] }), 'null');
+	check('AVIF, ftyp alone', pictureInfo(Uint8Array.from(ftyp('avif', 'mif1'))), null);
+	check('AVIF cut in its meta box', pictureInfo(file({}).subarray(0, 60)), null);
+	// a bomb: 50000x50000 in a hundred bytes
+	const bomb = pictureInfo(file({ props: [ispe(50000, 50000)] }));
+	check('an AVIF bomb is read from its header', bomb && `${bomb.width}x${bomb.height}`, '50000x50000');
+	check('an AVIF bomb needs a warning', huge(bomb), true);
 }
 
 check('format of a still WebP', formatOf(JSON.parse(await info('examples/dusk.webp'))), 'WebP');

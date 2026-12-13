@@ -638,8 +638,10 @@ check('Request-Root is 19 or 35 bytes', R.requestRoot(1, fill(16, 0)).length + '
 		return Uint8Array.of(0xFF, 0x0A, v & 255, v >> 8, 0, 0, 0, 0);
 	};
 	check('avatar: a JPEG XL', R.avatarProblem(jxl(128)), null);
+	check('avatar: an AVIF', R.avatarProblem(new Uint8Array(await file('examples/pictures/grid.avif'))), null);
+	check('avatar: an AVIF too small', R.avatarProblem(new Uint8Array(await file('examples/pictures/still.avif'))), '40x30, 1200 pixels, not from 16384 to 262144');
 	check('avatar: a JPEG XL too small', R.avatarProblem(jxl(64)), '64x64, 4096 pixels, not from 16384 to 262144');
-	check('avatar: a PNG signature alone', R.avatarProblem(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10)), 'not a PNG, JPEG, GIF, WebP or JPEG XL picture');
+	check('avatar: a PNG signature alone', R.avatarProblem(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10)), 'not a PNG, JPEG, GIF, WebP, JPEG XL or AVIF picture');
 
 	// a received Avatar outside the limits is ignored, not malformed
 	const small = R.parse(R.payload([R.avatar(vp8(64, 64))]));

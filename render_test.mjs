@@ -1,6 +1,7 @@
 // Tests for render.js. Run with: node render_test.mjs
 // The DOM parts run in the browser; here only what needs no document.
 
+import { readFile } from 'node:fs/promises';
 import { hex, short, bytes, identiconCells, fileOf, configure, whoOf, gist, said } from './render.js';
 import * as R from './records.js';
 import { blake2s } from './blake2s.js';
@@ -61,6 +62,8 @@ check('MiB', bytes(3 * 1048576), '3.0 MiB');
 	const jxl = Uint8Array.of(0xFF, 0x0A, 0x5F, 0x02, 0, 0, 0, 0);
 	check('Picture, a JPEG XL', fileOf(part(R.picture(jxl))).name, `${hex(blake2s(jxl))}.jxl`);
 	check('MIME of image/jxl without a name', fileOf(part(R.mime('image/jxl', '', jxl))).name, `${hex(blake2s(jxl))}.jxl`);
+	const avif = new Uint8Array(await readFile(new URL('examples/pictures/still.avif', import.meta.url)));
+	check('Picture, an AVIF', fileOf(part(R.picture(avif))).name, `${hex(blake2s(avif))}.avif`);
 	check('Avatar, not a picture', fileOf(part(R.avatar(pic))).name, `${hex(blake2s(pic))}.bin`);
 	check('not a file', fileOf(part(R.textUTF8('x'))), null);
 }
