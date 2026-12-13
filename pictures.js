@@ -268,10 +268,44 @@ function jxl(b) {
 // (ispe), width and height swapped when its rotation (irot) turns it a
 // quarter, as browsers show it. A clean aperture (clap) cropping it is
 // left out: the whole is what is decoded, and browsers differ on it
-// (Chromium applies one only from the top-left corner). An image sequence is a track in
-// the moov box: an avis file with one moves. It has a primary item too,
-// its first frame, as browsers need one to show it.
+// (Chromium applies one only from the top-left corner). An image sequence
+// is a track in the moov box: an avis file with one moves. It has a
+// primary item too, its first frame, as browsers need one to show it.
 function avif(b) {
+	const heif = heifOf(b);
+	if (!heif?.item || !isAvif(heif.brands))
+		return null;
+	const { top, brands, item } = heif;
+	return { type: 'image/avif', ...turned(item.width, item.height, item.quarter), animated: brands.includes('avis') && !!top.find((x) => x.type === 'moov') };
+}
+
+const isAvif = (brands) => brands.includes('avif') || brands.includes('avis');
+const turned = (width, height, quarter) => quarter ? { width: height, height: width } : { width, height };
+
+// HEIC, HEIF with HEVC, as iPhones take photos: brand heic or heix (or
+// heim, heis, hevc, hevx), or only mif1, and never avif. Its size is read
+// as an AVIF's, but within its clean aperture: HEVC codes pictures in
+// blocks, so a HEIC often has one, and browsers that decode HEIC apply it.
+// It is no picture: few browsers show it, so it never goes on the air as
+// one. Where the browser decodes it, the Compose tab and the avatar
+// cropper draw it anew as a picture that every browser shows.
+// { type, width, height } or null
+export function heicInfo(b) {
+	const heif = b instanceof Uint8Array && heifOf(b);
+	if (!heif?.item || isAvif(heif.brands))
+		return null;
+	const type = heif.brands.some((x) => HEIC_BRANDS.includes(x)) ? 'image/heic' : heif.brands.includes('mif1') ? 'image/heif' : null;
+	if (!type)
+		return null;
+	const { width, height, clap, quarter } = heif.item;
+	const [w, h] = clap ?? [width, height];
+	return w && h ? { type, ...turned(w, h, quarter) } : null;
+}
+const HEIC_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx'];
+
+// A HEIF file's boxes, its brands and its primary item (heifItem()), or
+// null if it doesn't start with an ftyp box
+function heifOf(b) {
 	if (b.length < 16 || ascii(b, 4, 8) !== 'ftyp')
 		return null;
 	const top = [...boxes(b)];
@@ -281,18 +315,15 @@ function avif(b) {
 	for (let p = ftyp.from; p + 4 <= ftyp.to; p += 4)
 		if (p !== ftyp.from + 4)
 			brands.push(ascii(b, p, p + 4));
-	if (!brands.includes('avif') && !brands.includes('avis'))
-		return null;
-	const meta = top.find((x) => x.type === 'meta'), moov = top.find((x) => x.type === 'moov');
-	const size = meta && avifPrimary(b, meta);
-	if (!size?.width || !size.height)
-		return null;
-	return { type: 'image/avif', ...size, animated: brands.includes('avis') && !!moov };
+	const meta = top.find((x) => x.type === 'meta');
+	return { top, brands, item: meta ? heifItem(b, meta) : null };
 }
 
-// the size of the primary item of a meta box, which is a full box: a
-// version and flags first
-function avifPrimary(b, meta) {
+// The primary item of a meta box, which is a full box: a version and
+// flags first. { width, height, clap, quarter }: its image spatial
+// extents, the width and height of its clean aperture, if it has one, and
+// whether it is turned a quarter; or null
+function heifItem(b, meta) {
 	const inside = (box) => [...boxes(b, box.from, box.to)];
 	const kids = inside({ from: meta.from + 4, to: meta.to });
 	const pitm = kids.find((x) => x.type === 'pitm'), iprp = kids.find((x) => x.type === 'iprp');
@@ -326,12 +357,21 @@ function avifPrimary(b, meta) {
 		}
 	}
 	// ispe and irot: full boxes; ispe then a width and a height, irot an
-	// angle in its low two bits, in quarters anticlockwise
-	const ispe = mine.find((x) => x?.type === 'ispe'), irot = mine.find((x) => x?.type === 'irot');
+	// angle in its low two bits, in quarters anticlockwise; clap: the width
+	// and the height, each a numerator and a denominator, then the offsets
+	const ispe = mine.find((x) => x?.type === 'ispe'), irot = mine.find((x) => x?.type === 'irot'), clap = mine.find((x) => x?.type === 'clap');
 	if (!ispe || ispe.from + 12 > ispe.to)
 		return null;
 	const width = be32(b, ispe.from + 4), height = be32(b, ispe.from + 8);
-	return irot && irot.from < irot.to && b[irot.from] & 1 ? { width: height, height: width } : { width, height };
+	if (!width || !height)
+		return null;
+	const fraction = (p) => be32(b, p + 4) ? Math.floor(be32(b, p) / be32(b, p + 4)) : 0;
+	const aperture = clap && clap.from + 16 <= clap.to ? [fraction(clap.from), fraction(clap.from + 8)] : null;
+	return {
+		width, height,
+		clap: aperture && aperture[0] && aperture[1] && aperture[0] <= width && aperture[1] <= height ? aperture : null,
+		quarter: !!(irot && irot.from < irot.to && b[irot.from] & 1),
+	};
 }
 
 // A WebP file without the bytes after its RIFF container, so they never

@@ -518,7 +518,7 @@ const EXTENSIONS = Object.freeze({
 	'text/plain': 'txt', 'text/markdown': 'md', 'text/csv': 'csv',
 	'application/pdf': 'pdf', 'application/json': 'json', 'application/gpx+xml': 'gpx',
 	'application/zip': 'zip', 'application/gzip': 'gz',
-	'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/jxl': 'jxl', 'image/avif': 'avif',
+	'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/jxl': 'jxl', 'image/avif': 'avif', 'image/heic': 'heic', 'image/heif': 'heif',
 	'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/flac': 'flac',
 	'video/mp4': 'mp4', 'video/webm': 'webm',
 });

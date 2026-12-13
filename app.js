@@ -15,7 +15,7 @@ import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
 import { channel as lbtChannel, backoff } from './lbt.js';
 import { posts as treePosts, conversations, boards, chat, replyKey, repeatable, REPEAT_DAYS } from './tree.js';
-import { pictureInfo, huge, trimmed, FORMATS } from './pictures.js';
+import { pictureInfo, heicInfo, huge, trimmed, FORMATS } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
@@ -1065,11 +1065,12 @@ function keyCard(k) {
 		revokeStatus);
 	revokeArea.hidden = true;
 	// its avatar, sent now and then from here: a still picture cropped
-	// (cropAvatar), an animation only as it is
+	// (cropAvatar), a HEIC photo too where the browser decodes it, an
+	// animation only as it is
 	const avatarInfo = view.el('p.dim');
 	const file = view.el('input');
 	file.type = 'file';
-	file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/jxl,image/avif';
+	file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/jxl,image/avif,image/heic,image/heif';
 	file.hidden = true;
 	file.onchange = async () => {
 		const f = file.files[0];
@@ -1078,9 +1079,12 @@ function keyCard(k) {
 			return;
 		try {
 			let bytes = trimmed(new Uint8Array(await f.arrayBuffer()));
-			const pic = pictureInfo(bytes);
+			const heic = heicInfo(bytes);
+			const pic = pictureInfo(bytes) ?? heic;
 			if (!pic)
-				throw new RangeError('not a PNG, JPEG, GIF, WebP, JPEG XL or AVIF picture');
+				throw new RangeError('not a PNG, JPEG, GIF, WebP, JPEG XL, AVIF or HEIC picture');
+			if (heic && !await decodes(bytes, heic.type))
+				throw new RangeError(`this browser can't read ${HEIC_NAME[heic.type]} photos: choose another picture, or save this one as JPEG first`);
 			if (pic.animated && avatarProblem(bytes))
 				throw new RangeError(`an animation goes only as it is, and stations ignore this one: ${avatarProblem(bytes)}`);
 			if (!pic.animated)
@@ -1810,8 +1814,22 @@ $('subject').oninput = typed;
 // Files attached to the post: PNG, JPEG, GIF, WebP, JPEG XL and AVIF files
 // go as Pictures, Codec2 (.c2) and Ogg Opus files as Audio, both as they
 // are, recorded voices and .voice files as Voice, anything else as a MIME
-// escape with its type and a file name the operator can change or clear
+// escape with its type and a file name the operator can change or clear.
+// A HEIC photo becomes a picture where the browser decodes it.
 let attachments = [];
+
+// what a HEIC photo is called, by heicInfo()'s type
+const HEIC_NAME = { 'image/heic': 'HEIC', 'image/heif': 'HEIF' };
+
+// whether the browser decodes bytes of a type
+async function decodes(bytes, type) {
+	try {
+		(await createImageBitmap(new Blob([bytes], { type }))).close();
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 function describeFile(a) {
 	const size = view.bytes(a.bytes.length);
@@ -1819,7 +1837,9 @@ function describeFile(a) {
 		return a.seconds ? `Voice, ${a.seconds.toFixed(1)} s at ${bitrateOf(a.bytes.length, a.seconds)} bit/s, ${size}` : `Voice, ${size}`;
 	const pic = pictureInfo(a.bytes);
 	if (pic)
-		return `${FORMATS[pic.type]} picture${pic.animated ? ', animated' : ''}, ${pic.width}x${pic.height}, ${size}${huge(pic) ? ', so large that stations warn before drawing it' : ''}`;
+		return `${FORMATS[pic.type]} picture${pic.animated ? ', animated' : ''}${a.heic ? `, from a ${HEIC_NAME[a.heic.type]} photo` : ''}, ${pic.width}x${pic.height}, ${size}${huge(pic) ? ', so large that stations warn before drawing it' : ''}`;
+	if (a.heic)
+		return `${HEIC_NAME[a.heic.type]} photo, ${a.heic.width}x${a.heic.height}, ${size}: this browser can't turn it into a picture, so it goes as a file that most stations can't show`;
 	const sound = audioInfo(a.bytes);
 	if (sound)
 		return sound.format === 'codec2' ? `Codec2 ${sound.name} voice, ${size}` : `Opus audio${sound.channels === 2 ? ', stereo' : ''}, ${size}`;
@@ -1875,7 +1895,7 @@ let madeAs = null;
 const madeType = async () => madeAs ??= (await blobOf(canvasOf(1, 1), 'image/webp', 0.7))?.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
 const encodedOf = async (canvas, quality) => new Uint8Array(await (await blobOf(canvas, await madeType(), quality)).arrayBuffer());
 
-async function shrink(bytes, type, budget) {
+async function shrink(bytes, type, budget = Infinity) {
 	const img = await createImageBitmap(new Blob([bytes], { type }));
 	const out = halving(img, 0, 0, img.width, img.height, budget);
 	img.close();
@@ -2111,11 +2131,11 @@ async function cropAvatar(bytes, pic) {
 
 // the size picker of a still picture with more pixels than the smallest
 // budget: each size it can be halved to once, with its number of pixels,
-// then the original
+// then the original, which for a HEIC photo is its full size, drawn anew
 function shrinkPicker(a) {
-	if (a.voice)
+	if (a.voice || (a.heic && a.bytes === a.original.bytes))
 		return null;
-	const pic = pictureInfo(a.original.bytes);
+	const pic = pictureInfo(a.original.bytes) ?? a.heic;
 	if (!pic || pic.animated)
 		return null;
 	const sizes = new Map();
@@ -2128,7 +2148,7 @@ function shrinkPicker(a) {
 		const o = view.el('option', `${size}, ${pixelCount(w * h)} pixels`);
 		o.value = b;
 		return o;
-	}), view.el('option', `original, ${pic.width}x${pic.height}, ${pixelCount(pic.width * pic.height)} pixels`));
+	}), view.el('option', `${a.heic ? 'full size' : 'original'}, ${pic.width}x${pic.height}, ${pixelCount(pic.width * pic.height)} pixels`));
 	select.options[select.options.length - 1].value = '';
 	select.value = a.budget ? sizes.get(halved(pic.width, pic.height, a.budget).join('x')) : '';
 	select.onchange = async () => {
@@ -2143,13 +2163,14 @@ function shrinkPicker(a) {
 	return view.el('label.field', 'Size ', select);
 }
 
-// an attachment halved to a budget of pixels, or the original with null
+// an attachment halved to a budget of pixels, or the original with null;
+// a HEIC photo is drawn anew even then, at its full size
 async function resize(a, budget) {
-	if (!budget) {
+	if (!budget && !a.heic) {
 		Object.assign(a, a.original, { budget });
 		return;
 	}
-	const bytes = await shrink(a.original.bytes, a.original.type, budget);
+	const bytes = await shrink(a.original.bytes, a.heic?.type ?? a.original.type, budget ?? undefined);
 	const type = pictureInfo(bytes).type;
 	Object.assign(a, { bytes, type, name: a.original.name && fileName(a.original.name.replace(/\.[a-z0-9]+$/, '') + (type === 'image/webp' ? '.webp' : '.jpg')), budget });
 }
@@ -2321,8 +2342,10 @@ function voiceListen(a) {
 
 // A file as an attachment. A still picture of more than BUDGET_DEFAULT
 // pixels is halved to fit it right away; the Size picker brings the
-// original back. A coded voice can't be told by its bytes: a file named
-// .voice that the decoder takes goes as a Voice.
+// original back. A HEIC photo always becomes a picture, halved the same
+// way, where the browser decodes it (heicInfo); elsewhere it stays a file,
+// and describeFile() says so. A coded voice can't be told by its bytes:
+// a file named .voice that the decoder takes goes as a Voice.
 async function attachFile(f) {
 	if (/\.voice$/i.test(f.name)) {
 		const bytes = new Uint8Array(await f.arrayBuffer());
@@ -2335,6 +2358,11 @@ async function attachFile(f) {
 	const pic = pictureInfo(file.bytes);
 	if (pic && !pic.animated && pic.width * pic.height > BUDGET_DEFAULT)
 		await resize(a, BUDGET_DEFAULT).catch(() => {});
+	const heic = !pic && heicInfo(file.bytes);
+	if (heic) {
+		a.heic = heic;
+		await resize(a, heic.width * heic.height > BUDGET_DEFAULT ? BUDGET_DEFAULT : null).catch(() => {});
+	}
 	return a;
 }
 

@@ -24,7 +24,7 @@ Rattlechan is for the day nothing else works. Get it ready while everything stil
 
 * Photo, in Compose, takes a picture and collects it as a post right away, signed with your key, with the subject you typed or the time. Collect does the same for a written post.
 * Collected posts wait in the Outbox, even across reloads. Whoever is at the radio sends them all at once with Send all. Take the pictures, then hand the phone over.
-* Photos are shrunk to about 30 KiB and lose their metadata and GPS position on the way.
+* Photos are shrunk to about 30 KiB and lose their metadata and GPS position on the way. HEIC photos, as iPhones take them, become JPEG or WebP pictures where the browser reads HEIC (Safari); elsewhere Compose says it can't, and they would go as files most stations can't show.
 * Compose shows the size and airtime of a post before you send it.
 * Listen, in Station, receives. Posts show in Inbox and Boards. The screen stays on while the app is open, as most phones stop the microphone once it goes dark; under the receiver, Station says whether the phone lets it, and why not.
 * While listening, the app waits for a free channel before it sends: busy while it receives a Rattlechan frame, and while anything else is on the air, such as voice, tones or other data modes, louder than the quiet channel or less like noise. If someone is on the air, it says so and tries again a few seconds later, after a random wait that grows each time, so stations waiting together rarely start at once. Send now sends anyway; Stop gives up. Without listening it can't check, and sends at once.
@@ -90,7 +90,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [examples/busy.mjs](examples/busy.mjs): a busy evening of ten stations as one seamless WAV, to fill the Inbox and the Boards: threads several levels deep on the board for everyone and on "contest", "weather" and "club", and direct conversations; import the private key 0808…08 ("08" 32 times) as Petr, OK1ABC, to see his inbox
 * [examples/busy_test.mjs](examples/busy_test.mjs): the busy evening through the decoder, a station and the tree, seen as Petr, run with `node examples/busy_test.mjs`
 * [examples/avatars/](examples/avatars/): the avatars of the busy evening, 128x128 WebP drawn with Pillow, four of them animated
-* [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow, and the same as JPEG XL, made from them with libjxl, and as AVIF, with libavif and Pillow
+* [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow, and the same as JPEG XL, made from them with libjxl, and as AVIF, with libavif and Pillow; and two HEIC photos, made with pillow-heif
 * [examples/audio/](examples/audio/): two seconds of a tone as Codec2 700C (.c2) and as Opus in Ogg (.opus), made with FFmpeg, and VOICE's example "test one two" at 4000 bit/s (test.voice), for the tests
 * [station.js](station.js): what the station does with a received frame: parse, check signatures, reassemble Fragments, learn about keys, store in the tier trust puts it in, and replay the stored frames at startup; and new blocks of a decoded post, to send it again
 * [station_test.mjs](station_test.mjs): frames through the station into a store in memory, run with `node station_test.mjs`
@@ -100,7 +100,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [lbt_test.mjs](lbt_test.mjs): silence, noise, a voice, a weak tone and voice only the flatness shows, and a Rattlechan frame, through the decoder, run with `node lbt_test.mjs`
 * [index.html](index.html), [app.js](app.js), [app.css](app.css), [render.js](render.js): the GUI: a log of everything received and sent, sending signed posts, the station's keys, and the station's settings, receiver and storage; serve the directory with `python3 -m http.server` and open it
 * [render_test.mjs](render_test.mjs): what render.js does without a document, such as telling animated WebP apart and identicons, run with `node render_test.mjs`
-* [pictures.js](pictures.js): PNG, JPEG, GIF, WebP, JPEG XL and AVIF told by their first bytes, with their size and whether they move, read from the headers without decoding
+* [pictures.js](pictures.js): PNG, JPEG, GIF, WebP, JPEG XL and AVIF told by their first bytes, with their size and whether they move, read from the headers without decoding; and HEIC photos, which are no pictures on the air, to draw anew
 * [pictures_test.mjs](pictures_test.mjs): the test pictures and hand-made headers, run with `node pictures_test.mjs`
 * [sender.js](sender.js): sending: a post as records, addressed or for everyone, with attached files (pictures and audio as they are, a recorded voice as Voice), in one frame or as Fragments with extra blocks at random indices, only in modes that decode at the chosen SNR, chained into one seamless transmission; the spare room of a frame filled with what's worth repeating
 * [sender_test.mjs](sender_test.mjs): posts composed, split, chained and decoded again with the real modem and HYDRA, run with `node sender_test.mjs`

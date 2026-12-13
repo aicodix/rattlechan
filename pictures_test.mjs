@@ -10,9 +10,12 @@
 // anticlockwise, irot 1) with avifenc from still.png, grid.avif with
 // avifenc from photo.jpg scaled to 128x128, as a grid of four 64x64 cells,
 // and moving.avif and photo.avif with Pillow from moving.png and photo.jpg.
+// The HEIC ones were made with pillow-heif 1.9.0 (libheif 1.23.7, x265)
+// from still.png and photo.jpg: HEVC codes them as 64x64 and 64x48 with a
+// clean aperture of 40x30 for still.heic.
 
 import { readFile } from 'node:fs/promises';
-import { pictureInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, WARN_MAX } from './pictures.js';
+import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, WARN_MAX } from './pictures.js';
 
 let checks = 0, failed = 0;
 
@@ -218,11 +221,31 @@ check('format of a moving AVIF', formatOf(JSON.parse(await info('examples/pictur
 	check('AVIF, an empty size', of({ props: [ispe(0, 30)] }), 'null');
 	check('AVIF, ftyp alone', pictureInfo(Uint8Array.from(ftyp('avif', 'mif1'))), null);
 	check('AVIF cut in its meta box', pictureInfo(file({}).subarray(0, 60)), null);
+	// HEIC: the same boxes, its own brands, never a picture
+	const heic = (o) => JSON.stringify(heicInfo(file(o)));
+	const clap = (wn, wd, hn, hd) => box('clap', be(wn), be(wd), be(hn), be(hd), be(0), be(1), be(0), be(1));
+	check('HEIC built here', heic({ brands: ['heic', 'mif1'] }), '{"type":"image/heic","width":40,"height":30}');
+	check('HEIC, brand heix', heic({ brands: ['mif1', 'heix'] }), '{"type":"image/heic","width":40,"height":30}');
+	check('HEIF of brand mif1 alone', heic({ brands: ['mif1'] }), '{"type":"image/heif","width":40,"height":30}');
+	check('HEIC is no picture', of({ brands: ['heic', 'mif1'] }), 'null');
+	check('an AVIF is no HEIC', heic({}), 'null');
+	check('neither', heic({ brands: ['isom'] }), 'null');
+	check('HEIC within its clean aperture', heic({ brands: ['heic'], props: [ispe(64, 64), clap(40, 1, 30, 1)], items: [[1, [1, 2]]] }), '{"type":"image/heic","width":40,"height":30}');
+	check('HEIC, a clean aperture in halves', heic({ brands: ['heic'], props: [ispe(64, 64), clap(81, 2, 60, 2)], items: [[1, [1, 2]]] }), '{"type":"image/heic","width":40,"height":30}');
+	check('HEIC, cropped then turned', heic({ brands: ['heic'], props: [ispe(64, 64), clap(40, 1, 30, 1), irot(1)], items: [[1, [1, 2, 3]]] }), '{"type":"image/heic","width":30,"height":40}');
+	check('HEIC, a clean aperture larger than it, left out', heic({ brands: ['heic'], props: [ispe(64, 64), clap(80, 1, 30, 1)], items: [[1, [1, 2]]] }), '{"type":"image/heic","width":64,"height":64}');
+	check('an AVIF leaves its clean aperture out', of({ props: [ispe(64, 64), clap(40, 1, 30, 1)], items: [[1, [1, 2]]] }), want('image/avif', 64, 64, false));
+	check('not bytes, no HEIC', heicInfo('ftypheic'), null);
 	// a bomb: 50000x50000 in a hundred bytes
 	const bomb = pictureInfo(file({ props: [ispe(50000, 50000)] }));
 	check('an AVIF bomb is read from its header', bomb && `${bomb.width}x${bomb.height}`, '50000x50000');
 	check('an AVIF bomb needs a warning', huge(bomb), true);
 }
+
+check('HEIC photo', JSON.stringify(heicInfo(await file('examples/pictures/still.heic'))), '{"type":"image/heic","width":40,"height":30}');
+check('HEIC from a JPEG', JSON.stringify(heicInfo(await file('examples/pictures/photo.heic'))), '{"type":"image/heic","width":64,"height":48}');
+check('a HEIC photo is no picture', pictureInfo(await file('examples/pictures/still.heic')), null);
+check('a PNG is no HEIC', heicInfo(await file('examples/pictures/still.png')), null);
 
 check('format of a still WebP', formatOf(JSON.parse(await info('examples/dusk.webp'))), 'WebP');
 check('format of a moving GIF', formatOf(JSON.parse(await info('examples/pictures/moving.gif'))), 'animated GIF');
