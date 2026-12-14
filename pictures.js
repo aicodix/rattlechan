@@ -1,7 +1,7 @@
 // Pictures: what a file is, by its first bytes, never by the type a post
-// claims for it. PNG, JPEG, GIF, WebP, JPEG XL and AVIF, with their size
-// and whether they move, read from their headers without decoding them, so a
-// picture too large to draw is known before anything is drawn.
+// claims for it. PNG, JPEG, GIF, WebP, JPEG XL, AVIF and PHOTO, with their
+// size and whether they move, read from their headers without decoding them,
+// so a picture too large to draw is known before anything is drawn.
 
 // The largest picture drawn right away in a thread, each side
 export const SHOWN_MAX = 1024;
@@ -11,12 +11,12 @@ const be16 = (b, p) => b[p] << 8 | b[p + 1];
 const be32 = (b, p) => (b[p] << 24 | b[p + 1] << 16 | b[p + 2] << 8 | b[p + 3]) >>> 0;
 const le16 = (b, p) => b[p] | b[p + 1] << 8;
 
-// { type, width, height, animated } or null if b isn't one of the six or
+// { type, width, height, animated } or null if b isn't one of the seven or
 // its size can't be read
 export function pictureInfo(b) {
 	if (!(b instanceof Uint8Array))
 		return null;
-	return png(b) ?? jpeg(b) ?? gif(b) ?? webp(b) ?? jxl(b) ?? avif(b);
+	return png(b) ?? jpeg(b) ?? gif(b) ?? webp(b) ?? jxl(b) ?? avif(b) ?? photo(b);
 }
 
 // a signature, then chunks: length (big-endian), type, data, CRC; IHDR
@@ -374,12 +374,29 @@ function heifItem(b, meta) {
 	};
 }
 
+// PHOTO v1 (https://github.com/xdsopl/photo): F5 for gray or F6 for colour,
+// then its width and height, each minus one as 16 bits little-endian, then
+// the coded bit planes, any first bytes of which decode. Its encoder takes
+// 8 to 16384 pixels a side and at most 2^25 in all, so bytes that only
+// start with F5 or F6 rarely pass. It never moves. Browsers can't decode
+// it: photo.js does (photoWorker).
+export const PHOTO_TYPE = 'image/x-photo';
+
+function photo(b) {
+	if (b.length < 6 || b[0] !== 0x46 || (b[1] !== 0x35 && b[1] !== 0x36))
+		return null;
+	const width = le16(b, 2) + 1, height = le16(b, 4) + 1;
+	if (width < 8 || height < 8 || width > 16384 || height > 16384 || width * height > 2 ** 25)
+		return null;
+	return { type: PHOTO_TYPE, width, height, animated: false };
+}
+
 // A WebP file without the bytes after its RIFF container, so they never
 // go on the air; any other file as it is
 export const trimmed = (b) => webpSize(b) ? b.subarray(0, riffLength(b)) : b;
 
 // the name of a picture's format, for people
-export const FORMATS = Object.freeze({ 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/jxl': 'JPEG XL', 'image/avif': 'AVIF' });
+export const FORMATS = Object.freeze({ 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/jxl': 'JPEG XL', 'image/avif': 'AVIF', [PHOTO_TYPE]: 'PHOTO' });
 export const formatOf = (info) => `${info.animated ? 'animated ' : ''}${FORMATS[info.type]}`;
 
 // Beyond this on either side a picture is only drawn after a warning: a

@@ -1,0 +1,165 @@
+// Glue for the PHOTO WebAssembly module (photo.wasm, copied as it is from
+// https://github.com/xdsopl/photo, v1): lossy wavelet compression of
+// photos into bit planes, the most important first, so any first bytes of
+// a coded photo decode, and the encoder stops where its capacity ends: one
+// encode fits a photo into a number of bytes exactly. Browsers can't
+// decode it, so the page decodes and codes through photoWorker(), in
+// photo_worker.js; photoServer() is what the worker runs.
+
+import { instantiate } from './wasm.js';
+
+// the bytes the Compose tab offers to make a photo of, and the one it
+// starts at
+export const BUDGETS = Object.freeze([2, 4, 8, 16, 32, 64].map((k) => k << 10));
+export const BUDGET_DEFAULT = 16 << 10;
+// the most pixels a photo is made of: halved until it has at most these
+// and at most SIDE_MAX on a side, so stations draw it in a thread right
+// away (pictures.js, SHOWN_MAX); the bytes then say how much of it arrives
+export const PIXELS_MAX = 1 << 20;
+export const SIDE_MAX = 1024;
+// what PHOTO's encoder takes: 8 to 16384 pixels a side, at most 2^25
+const SIDE_MIN = 8, SIDE_LIMIT = 16384, PIXELS_LIMIT = 2 ** 25;
+
+// source as for instantiate() in wasm.js; without one, the module is
+// fetched from next to this file
+export async function loadPhoto(source) {
+	const wasm = await instantiate(source ?? new URL('./photo.wasm', import.meta.url));
+	// bytes into the module's memory, freed by the caller
+	const copyIn = (bytes) => {
+		const p = wasm.malloc(bytes.length);
+		if (!p)
+			throw new Error('out of memory');
+		new Uint8Array(wasm.memory.buffer, p, bytes.length).set(bytes);
+		return p;
+	};
+	// a result out of the module's memory, which it frees
+	const copyOut = (p, length) => {
+		const out = new Uint8Array(wasm.memory.buffer, p, length).slice();
+		wasm.free(p);
+		return out;
+	};
+	return {
+		// The coded photo of an image { width, height, data } with RGBA data,
+		// as ImageData has it, alpha ignored, as gray when every pixel is,
+		// in at most capacity bytes (all of its bit planes without one), or
+		// null when the encoder refuses it: a size it doesn't take, or a
+		// capacity too small for its header and root image (about 16 bytes)
+		encode({ width, height, data }, capacity = 0) {
+			if (data.length !== 4 * width * height)
+				throw new RangeError('expected RGBA data');
+			if (width < SIDE_MIN || height < SIDE_MIN || width > SIDE_LIMIT || height > SIDE_LIMIT || width * height > PIXELS_LIMIT)
+				return null;
+			let gray = true;
+			for (let i = 0; gray && i < data.length; i += 4)
+				gray = data[i] === data[i + 1] && data[i] === data[i + 2];
+			let pixels = data;
+			if (gray) {
+				pixels = new Uint8Array(width * height);
+				for (let i = 0; i < pixels.length; ++i)
+					pixels[i] = data[4 * i];
+			}
+			const input = copyIn(pixels);
+			const output = wasm.encode(input, width, height, gray ? 1 : 4, capacity);
+			wasm.free(input);
+			return output ? copyOut(output, wasm.result_size()) : null;
+		},
+		// { width, height, data } with RGBA data of a coded photo, at most
+		// maxPixels of it (only its coarser levels) unless negative, or null
+		// when the decoder refuses it
+		decode(bytes, maxPixels = -1) {
+			if (!bytes.length)
+				return null;
+			const input = copyIn(bytes);
+			const output = wasm.decode(input, bytes.length, maxPixels);
+			wasm.free(input);
+			if (!output)
+				return null;
+			const width = wasm.result_width(), height = wasm.result_height();
+			return { width, height, data: new Uint8ClampedArray(copyOut(output, 4 * width * height).buffer) };
+		},
+	};
+}
+
+// The worker's side: answer(request) for
+//   { encode: { width, height, data }, capacity } -> { bytes } (null when refused)
+//   { decode: bytes, maxPixels }                  -> { image } (null when refused)
+// or { failed: message }. The module is loaded once, by load().
+export function photoServer(load = loadPhoto) {
+	let loaded = null;
+	const module = () => loaded ??= load().catch((err) => {
+		loaded = null;
+		throw err;
+	});
+	return async (req) => {
+		try {
+			if (req.encode)
+				return { bytes: (await module()).encode(req.encode, req.capacity ?? 0) };
+			if (req.decode)
+				return { image: (await module()).decode(req.decode, req.maxPixels ?? -1) };
+			return { failed: 'nothing asked' };
+		} catch (err) {
+			return { failed: String(err.message ?? err) };
+		}
+	};
+}
+
+// The page's side: one worker (photo_worker.js), started when first asked
+// and again after it failed. encode(image, capacity) resolves to the coded
+// bytes or null, drawable(bytes, maxPixels) to a PNG Blob of the decoded
+// photo, for an img element, or null when the decoder refuses it; both
+// reject when the worker fails. The worker makes the PNG where it has
+// OffscreenCanvas, the page otherwise.
+let worker = null;
+const pending = new Map();
+let nextId = 0;
+
+function ask(req, transfer = []) {
+	if (!worker) {
+		worker = new Worker(new URL('./photo_worker.js', import.meta.url), { type: 'module' });
+		worker.onmessage = (e) => {
+			const p = pending.get(e.data.id);
+			pending.delete(e.data.id);
+			if (e.data.failed)
+				p?.reject(new Error(e.data.failed));
+			else
+				p?.resolve(e.data);
+		};
+		worker.onerror = (e) => {
+			worker.terminate();
+			worker = null;
+			for (const p of pending.values())
+				p.reject(new Error(e.message || 'photo worker failed'));
+			pending.clear();
+		};
+	}
+	const id = ++nextId;
+	return new Promise((resolve, reject) => {
+		pending.set(id, { resolve, reject });
+		worker.postMessage({ ...req, id }, transfer);
+	});
+}
+
+// RGBA pixels as a PNG Blob, on the page
+async function pngOf({ width, height, data }) {
+	const canvas = Object.assign(document.createElement('canvas'), { width, height });
+	canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
+	return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+
+export const photoWorker = Object.freeze({
+	encode: async (image, capacity) => (await ask({ encode: image, capacity })).bytes,
+	drawable: async (bytes, maxPixels = -1) => {
+		const r = await ask({ decode: bytes, maxPixels });
+		return r.png ?? (r.image ? pngOf(r.image) : null);
+	},
+});
+
+// width and height halved until they have at most PIXELS_MAX pixels and at
+// most SIDE_MAX on a side, as a photo is made of
+export function photoSize(width, height) {
+	while (width * height > PIXELS_MAX || width > SIDE_MAX || height > SIDE_MAX) {
+		width = Math.floor(width / 2);
+		height = Math.floor(height / 2);
+	}
+	return [Math.max(1, width), Math.max(1, height)];
+}

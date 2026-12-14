@@ -442,7 +442,7 @@ export function audioInfo(b) {
 	return null;
 }
 
-// Avatars are PNG, JPEG, GIF, WebP, JPEG XL or AVIF pictures or animations
+// Avatars are PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO pictures or animations
 // of 16K to 256K pixels (128x128 to 512x512), at most 2:1 either way, in at
 // most 8 KiB (SPEC.md, Avatar)
 export const AVATAR_MAX_BYTES = 8192;
@@ -454,7 +454,7 @@ export const AVATAR_MAX_RATIO = 2;
 export function avatarProblem(b) {
 	const size = pictureInfo(b);
 	if (!size)
-		return 'not a PNG, JPEG, GIF, WebP, JPEG XL or AVIF picture';
+		return 'not a PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO picture';
 	if (b.length > AVATAR_MAX_BYTES)
 		return `${b.length} bytes, more than ${AVATAR_MAX_BYTES}`;
 	const { width: w, height: h } = size;

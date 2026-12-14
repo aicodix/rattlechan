@@ -3,8 +3,9 @@
 
 import { T, decodeText, isText, TEXT_TABLE, audioInfo } from './records.js';
 import { blake2s } from './blake2s.js';
-import { pictureInfo, small, huge, decodedBytes, formatOf, WARN_MAX } from './pictures.js';
+import { pictureInfo, small, huge, decodedBytes, formatOf, WARN_MAX, PHOTO_TYPE } from './pictures.js';
 import { voiceWorker, bitrateOf } from './voice.js';
+import { photoWorker } from './photo.js';
 
 export const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
 export const short = (a) => hex(a.subarray(0, 4));
@@ -152,7 +153,7 @@ export function face(key, size = 32) {
 	return withAvatar(icon, info.avatar);
 }
 
-// an avatar (PNG, JPEG, GIF, WebP, JPEG XL or AVIF bytes) in place of icon
+// an avatar (PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO bytes) in place of icon
 // once it loads, an animated one still until hovered or touched; icon stays
 // if it can't be drawn
 export function withAvatar(icon, avatar) {
@@ -160,11 +161,42 @@ export function withAvatar(icon, avatar) {
 	const info = pictureInfo(avatar);
 	if (!info)
 		return wrap;
-	const blob = new Blob([avatar], { type: info.type });
-	(info.animated ? animated(blob, 'avatar', 'avatar') : Promise.resolve(Object.assign(el('img.avatar'), { src: URL.createObjectURL(blob), alt: 'avatar' })))
+	(info.animated ? animated(new Blob([avatar], { type: info.type }), 'avatar', 'avatar') : drawable(avatar, info).then((blob) => Object.assign(el('img.avatar'), { src: URL.createObjectURL(blob), alt: 'avatar' })))
 		.then((pic) => icon.replaceWith(pic))
 		.catch(() => {});
 	return wrap;
+}
+
+// What an img element draws of a picture: its bytes as they are, or for a
+// PHOTO, which browsers can't decode, a PNG that photo.js makes of it.
+// Decoded PHOTOs are kept by their bytes, the last DRAWABLES_KEPT of them,
+// as the same avatar shows beside every post of its key.
+const DRAWABLES_KEPT = 64;
+const drawables = new Map();
+
+export function drawable(data, info) {
+	if (info.type !== PHOTO_TYPE)
+		return Promise.resolve(new Blob([data], { type: info.type }));
+	// FNV-1a over the bytes, with their length
+	let h = 0x811C9DC5;
+	for (const b of data)
+		h = Math.imul(h ^ b, 0x01000193);
+	const id = `${data.length}:${h >>> 0}`;
+	let made = drawables.get(id);
+	if (made) {
+		drawables.delete(id);
+	} else {
+		made = photoWorker.drawable(data).then((blob) => {
+			if (!blob)
+				throw new Error("PHOTO's decoder refuses it");
+			return blob;
+		});
+		made.catch(() => drawables.delete(id));
+	}
+	drawables.set(id, made);
+	while (drawables.size > DRAWABLES_KEPT)
+		drawables.delete(drawables.keys().next().value);
+	return made;
 }
 
 // a name learned from a post is a text record, one from the station's own
@@ -438,7 +470,7 @@ function voicePart(n, key) {
 	return el('div.part', what, play, ' ', saveButton(n, key));
 }
 
-// A picture part: PNG, JPEG, GIF, WebP, JPEG XL or AVIF by its bytes,
+// A picture part: PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO by its bytes,
 // whatever type it claims. In a thread, one up to 1024x1024 under a trusted
 // key's signature is drawn right away, scaled to fit; any other only when
 // asked for. An avatar under a trusted key's signature is drawn right away
@@ -473,7 +505,7 @@ function picture(n, data, label, key) {
 // played, or playing with plays; with opens, tapping it opens it at full
 // size
 async function drawn(data, info, label, cls, opens, plays = false) {
-	const blob = new Blob([data], { type: info.type });
+	const blob = await drawable(data, info);
 	let e;
 	if (info.animated && !plays) {
 		e = await animated(blob, label, cls);
@@ -518,7 +550,7 @@ const EXTENSIONS = Object.freeze({
 	'text/plain': 'txt', 'text/markdown': 'md', 'text/csv': 'csv',
 	'application/pdf': 'pdf', 'application/json': 'json', 'application/gpx+xml': 'gpx',
 	'application/zip': 'zip', 'application/gzip': 'gz',
-	'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/jxl': 'jxl', 'image/avif': 'avif', 'image/heic': 'heic', 'image/heif': 'heif',
+	'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/jxl': 'jxl', 'image/avif': 'avif', 'image/heic': 'heic', 'image/heif': 'heif', [PHOTO_TYPE]: 'photo',
 	'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/flac': 'flac',
 	'video/mp4': 'mp4', 'video/webm': 'webm',
 });

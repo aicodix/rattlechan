@@ -12,10 +12,12 @@
 // and moving.avif and photo.avif with Pillow from moving.png and photo.jpg.
 // The HEIC ones were made with pillow-heif 1.9.0 (libheif 1.23.7, x265)
 // from still.png and photo.jpg: HEVC codes them as 64x64 and 64x48 with a
-// clean aperture of 40x30 for still.heic.
+// clean aperture of 40x30 for still.heic. The PHOTO ones were made with
+// PHOTO v1's encoder, all bit planes, from photo.jpg and from photo.jpg in
+// gray (photo_test.mjs decodes them).
 
 import { readFile } from 'node:fs/promises';
-import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, WARN_MAX } from './pictures.js';
+import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, WARN_MAX, PHOTO_TYPE } from './pictures.js';
 
 let checks = 0, failed = 0;
 
@@ -187,6 +189,19 @@ check('AVIF turned a quarter, shown 30x40', await info('examples/pictures/turned
 check('AVIF grid, the size of the whole, not of a cell', await info('examples/pictures/grid.avif'), want('image/avif', 128, 128, false));
 check('format of an AVIF', formatOf(JSON.parse(await info('examples/pictures/still.avif'))), 'AVIF');
 check('format of a moving AVIF', formatOf(JSON.parse(await info('examples/pictures/moving.avif'))), 'animated AVIF');
+
+check('PHOTO from a JPEG', await info('examples/pictures/photo.photo'), want(PHOTO_TYPE, 64, 48, false));
+check('gray PHOTO', await info('examples/pictures/gray.photo'), want(PHOTO_TYPE, 64, 48, false));
+check('format of a PHOTO', formatOf(JSON.parse(await info('examples/pictures/photo.photo'))), 'PHOTO');
+// any first bytes of a PHOTO are one, as long as its header is there
+const photoBytes = await file('examples/pictures/photo.photo');
+check('PHOTO cut after its header', JSON.stringify(pictureInfo(photoBytes.subarray(0, 6))), want(PHOTO_TYPE, 64, 48, false));
+check('PHOTO cut inside its header', pictureInfo(photoBytes.subarray(0, 5)), null);
+check('a PHOTO is no HEIC', heicInfo(photoBytes), null);
+check('trimmed leaves a PHOTO as it is', trimmed(photoBytes), photoBytes);
+// none of the other formats is taken for a PHOTO
+for (const name of ['still.png', 'photo.jpg', 'still.gif', 'still.jxl', 'still.avif', 'photo.heic'])
+	check(`${name} is no PHOTO`, pictureInfo(await file(`examples/pictures/${name}`))?.type === PHOTO_TYPE, false);
 {
 	// AVIF files built here, boxes only: ftyp, then meta with pitm and iprp
 	const be = (v, n = 4) => Array.from({ length: n }, (_, i) => Math.floor(v / 256 ** (n - 1 - i)) & 255);

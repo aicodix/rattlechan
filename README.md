@@ -24,13 +24,13 @@ Rattlechan is for the day nothing else works. Get it ready while everything stil
 
 * Photo, in Compose, takes a picture and collects it as a post right away, signed with your key, with the subject you typed or the time. Collect does the same for a written post.
 * Collected posts wait in the Outbox, even across reloads. Whoever is at the radio sends them all at once with Send all. Take the pictures, then hand the phone over.
-* Photos are shrunk to about 30 KiB and lose their metadata and GPS position on the way. HEIC photos, as iPhones take them, become JPEG or WebP pictures where the browser reads HEIC (Safari); elsewhere Compose says it can't, and they would go as files most stations can't show.
+* Photos become [PHOTO](https://github.com/xdsopl/photo) pictures of 16 KiB, or of the size you pick from 2 to 64 KiB, and lose their metadata and GPS position on the way. A PHOTO fits its size exactly: fewer bytes give a blurrier or smaller picture, never none, and it looks the same from every phone. HEIC photos, as iPhones take them, become PHOTO pictures too where the browser reads HEIC (Safari); elsewhere Compose says it can't, and they would go as files most stations can't show.
 * Compose shows the size and airtime of a post before you send it.
 * Listen, in Station, receives. Posts show in Inbox and Boards. The screen stays on while the app is open, as most phones stop the microphone once it goes dark; under the receiver, Station says whether the phone lets it, and why not.
 * While listening, the app waits for a free channel before it sends: busy while it receives a Rattlechan frame, and while anything else is on the air, such as voice, tones or other data modes, louder than the quiet channel or less like noise. If someone is on the air, it says so and tries again a few seconds later, after a random wait that grows each time, so stations waiting together rarely start at once. Send now sends anyway; Stop gives up. Without listening it can't check, and sends at once.
 * The Inbox shows each conversation like a chat, your posts on the right. Type a reply below it and Collect puts it in the Outbox.
 * If the receiver says there is no audio, or the phone was in the background, tap Listen again: it always starts over. Stop stops listening and anything going out.
-* Pictures go as they are: PNG, JPEG, GIF, WebP, JPEG XL or AVIF. JPEG XL shows only where the browser decodes it (Safari 17, Chrome 155, Firefox 158 or later); elsewhere it can still be saved. AVIF shows in Safari 16, Chrome 85 and Firefox 93 or later. So do Codec2 (.c2) and Opus (.opus) recordings: Opus plays in the app when you tap Play, Codec2 is saved and played with Codec2's own tools or FFmpeg for now.
+* Pictures go as they are: PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO. The app decodes PHOTO itself, so it shows in every browser. JPEG XL shows only where the browser decodes it (Safari 17, Chrome 155, Firefox 158 or later); elsewhere it can still be saved. AVIF shows in Safari 16, Chrome 85 and Firefox 93 or later. So do Codec2 (.c2) and Opus (.opus) recordings: Opus plays in the app when you tap Play, Codec2 is saved and played with Codec2's own tools or FFmpeg for now.
 * Record voice, in Compose, records from the microphone, up to a minute, and attaches it coded with [VOICE](https://github.com/xdsopl/voice), at 1000 bit/s unless you pick another bitrate: 500 is still understood, 4000 sounds better. Listen plays what stations will hear. A voice plays in the app when you tap Play.
 * A station that missed part of a long post can still get it: Send again, on the post, sends new pieces of it, and any of them help. This works for anyone's post, so a station in range of both can pass it on.
 * Trust the keys of your team in the log, so their posts are kept and their pictures shown.
@@ -49,7 +49,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 
 ## Building blocks
 
-* ROBUSTO, HYDRA and CRYPTO as WebAssembly modules, [SCSU](https://github.com/xdsopl/scsu) as a JavaScript module
+* ROBUSTO, HYDRA, CRYPTO, VOICE and PHOTO as WebAssembly modules, [SCSU](https://github.com/xdsopl/scsu) as a JavaScript module
 * Everything else in plain JavaScript, without third-party libraries
 
 ## Files
@@ -72,6 +72,9 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [voice_44100.wasm](voice_44100.wasm), [voice_48000.wasm](voice_48000.wasm): the [VOICE](https://github.com/xdsopl/voice) modules, copied as they are from its root at commit d6d24b3 (v1)
 * [voice.js](voice.js), [voice_worker.js](voice_worker.js): glue for the VOICE modules: coding a recording at a bitrate, decoding a Voice, and a WAV file to play it, in a worker so the page never waits
 * [voice_test.mjs](voice_test.mjs): both modules code a voice and decode each other's, peeling, refusals, VOICE's own example and the worker's answers, run with `node voice_test.mjs`
+* [photo.wasm](photo.wasm): the [PHOTO](https://github.com/xdsopl/photo) module, copied as it is from its root at commit 2b94aa7 (v1)
+* [photo.js](photo.js), [photo_worker.js](photo_worker.js): glue for the PHOTO module: coding a picture into a number of bytes and decoding a PHOTO to a PNG an img element draws, in a worker so the page never waits
+* [photo_test.mjs](photo_test.mjs): coding at capacities, cuts that are what fewer bytes make, previews of the coarser levels, refusals, PHOTO's own examples and the worker's answers, run with `node photo_test.mjs`
 * [scsu.js](scsu.js): the [SCSU](https://github.com/xdsopl/scsu) JavaScript module, copied as it is from its `module/scsu.js` at commit c50f08c
 * [scsu_test.mjs](scsu_test.mjs): round trips in 15 scripts, U+FEFF, invalid input and SCSU in posts, run with `node scsu_test.mjs`
 * [encodings.js](encodings.js): encoders for GB 18030 and every Text-Table encoding, built from the browser's `TextDecoder`, and the smallest text record for a string
@@ -90,7 +93,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [examples/busy.mjs](examples/busy.mjs): a busy evening of ten stations as one seamless WAV, to fill the Inbox and the Boards: threads several levels deep on the board for everyone and on "contest", "weather" and "club", and direct conversations; import the private key 0808…08 ("08" 32 times) as Petr, OK1ABC, to see his inbox
 * [examples/busy_test.mjs](examples/busy_test.mjs): the busy evening through the decoder, a station and the tree, seen as Petr, run with `node examples/busy_test.mjs`
 * [examples/avatars/](examples/avatars/): the avatars of the busy evening, 128x128 WebP drawn with Pillow, four of them animated
-* [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow, and the same as JPEG XL, made from them with libjxl, and as AVIF, with libavif and Pillow; and two HEIC photos, made with pillow-heif
+* [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow, and the same as JPEG XL, made from them with libjxl, and as AVIF, with libavif and Pillow; two PHOTO pictures, made with PHOTO's encoder; and two HEIC photos, made with pillow-heif
 * [examples/audio/](examples/audio/): two seconds of a tone as Codec2 700C (.c2) and as Opus in Ogg (.opus), made with FFmpeg, and VOICE's example "test one two" at 4000 bit/s (test.voice), for the tests
 * [station.js](station.js): what the station does with a received frame: parse, check signatures, reassemble Fragments, learn about keys, store in the tier trust puts it in, and replay the stored frames at startup; and new blocks of a decoded post, to send it again
 * [station_test.mjs](station_test.mjs): frames through the station into a store in memory, run with `node station_test.mjs`
@@ -100,7 +103,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [lbt_test.mjs](lbt_test.mjs): silence, noise, a voice, a weak tone and voice only the flatness shows, and a Rattlechan frame, through the decoder, run with `node lbt_test.mjs`
 * [index.html](index.html), [app.js](app.js), [app.css](app.css), [render.js](render.js): the GUI: a log of everything received and sent, sending signed posts, the station's keys, and the station's settings, receiver and storage; serve the directory with `python3 -m http.server` and open it
 * [render_test.mjs](render_test.mjs): what render.js does without a document, such as telling animated WebP apart and identicons, run with `node render_test.mjs`
-* [pictures.js](pictures.js): PNG, JPEG, GIF, WebP, JPEG XL and AVIF told by their first bytes, with their size and whether they move, read from the headers without decoding; and HEIC photos, which are no pictures on the air, to draw anew
+* [pictures.js](pictures.js): PNG, JPEG, GIF, WebP, JPEG XL, AVIF and PHOTO told by their first bytes, with their size and whether they move, read from the headers without decoding; and HEIC photos, which are no pictures on the air, to draw anew
 * [pictures_test.mjs](pictures_test.mjs): the test pictures and hand-made headers, run with `node pictures_test.mjs`
 * [sender.js](sender.js): sending: a post as records, addressed or for everyone, with attached files (pictures and audio as they are, a recorded voice as Voice), in one frame or as Fragments with extra blocks at random indices, only in modes that decode at the chosen SNR, chained into one seamless transmission; the spare room of a frame filled with what's worth repeating
 * [sender_test.mjs](sender_test.mjs): posts composed, split, chained and decoded again with the real modem and HYDRA, run with `node sender_test.mjs`

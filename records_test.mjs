@@ -641,7 +641,18 @@ check('Request-Root is 19 or 35 bytes', R.requestRoot(1, fill(16, 0)).length + '
 	check('avatar: an AVIF', R.avatarProblem(new Uint8Array(await file('examples/pictures/grid.avif'))), null);
 	check('avatar: an AVIF too small', R.avatarProblem(new Uint8Array(await file('examples/pictures/still.avif'))), '40x30, 1200 pixels, not from 16384 to 262144');
 	check('avatar: a JPEG XL too small', R.avatarProblem(jxl(64)), '64x64, 4096 pixels, not from 16384 to 262144');
-	check('avatar: a PNG signature alone', R.avatarProblem(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10)), 'not a PNG, JPEG, GIF, WebP, JPEG XL or AVIF picture');
+	check('avatar: a PNG signature alone', R.avatarProblem(Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10)), 'not a PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO picture');
+	// a PHOTO's size is in its header: F6, width and height minus one, 16 bits little-endian
+	const photo = (w, h, bytes = 8) => {
+		const b = new Uint8Array(bytes);
+		b.set([0x46, 0x36, (w - 1) & 255, (w - 1) >> 8, (h - 1) & 255, (h - 1) >> 8]);
+		return b;
+	};
+	check('avatar: a PHOTO', R.avatarProblem(photo(256, 192)), null);
+	check('avatar: a PHOTO of 8 KiB', R.avatarProblem(photo(512, 512, 8192)), null);
+	check('avatar: a PHOTO too large a file', R.avatarProblem(photo(512, 512, 8193)), '8193 bytes, more than 8192');
+	check('avatar: a PHOTO too small', R.avatarProblem(photo(100, 100)), '100x100, 10000 pixels, not from 16384 to 262144');
+	check('avatar: a PHOTO too wide', R.avatarProblem(photo(600, 200)), '600x200, more than 2:1');
 
 	// a received Avatar outside the limits is ignored, not malformed
 	const small = R.parse(R.payload([R.avatar(vp8(64, 64))]));

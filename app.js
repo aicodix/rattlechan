@@ -15,11 +15,12 @@ import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
 import { channel as lbtChannel, backoff } from './lbt.js';
 import { posts as treePosts, conversations, boards, chat, replyKey, repeatable, REPEAT_DAYS } from './tree.js';
-import { pictureInfo, heicInfo, huge, trimmed, FORMATS } from './pictures.js';
+import { pictureInfo, heicInfo, huge, trimmed, FORMATS, PHOTO_TYPE } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
 import { voiceWorker, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
+import { photoWorker, photoSize, BUDGETS as PHOTO_BUDGETS, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
 
 const $ = (id) => document.getElementById(id);
 const MiB = 1024 * 1024;
@@ -1070,7 +1071,7 @@ function keyCard(k) {
 	const avatarInfo = view.el('p.dim');
 	const file = view.el('input');
 	file.type = 'file';
-	file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/jxl,image/avif,image/heic,image/heif';
+	file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/jxl,image/avif,image/heic,image/heif,.photo';
 	file.hidden = true;
 	file.onchange = async () => {
 		const f = file.files[0];
@@ -1082,7 +1083,7 @@ function keyCard(k) {
 			const heic = heicInfo(bytes);
 			const pic = pictureInfo(bytes) ?? heic;
 			if (!pic)
-				throw new RangeError('not a PNG, JPEG, GIF, WebP, JPEG XL, AVIF or HEIC picture');
+				throw new RangeError('not a PNG, JPEG, GIF, WebP, JPEG XL, AVIF, PHOTO or HEIC picture');
 			if (heic && !await decodes(bytes, heic.type))
 				throw new RangeError(`this browser can't read ${HEIC_NAME[heic.type]} photos: choose another picture, or save this one as JPEG first`);
 			if (pic.animated && avatarProblem(bytes))
@@ -1139,7 +1140,7 @@ function keyCard(k) {
 			avatarInfo.textContent = err.message;
 		});
 	else if (!k.avatar)
-		avatarInfo.textContent = 'No avatar: stations show the identicon. Choose any picture or photo and the part of it to use. A PNG, JPEG, GIF, WebP, JPEG XL or AVIF picture or animation of 16K to 256K pixels (128x128 to 512x512), at most 2:1 either way, in at most 8 KiB goes as it is.';
+		avatarInfo.textContent = 'No avatar: stations show the identicon. Choose any picture or photo and the part of it to use: it goes as a PHOTO of 8 KiB. A PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO picture or animation of 16K to 256K pixels (128x128 to 512x512), at most 2:1 either way, in at most 8 KiB goes as it is.';
 	const revoke = view.el('button.small', 'Revoke…');
 	revoke.hidden = reason.options.length === 0;
 	revoke.onclick = () => {
@@ -1811,7 +1812,7 @@ $('include-name').onchange = estimate;
 $('include-avatar').onchange = estimate;
 $('subject').oninput = typed;
 
-// Files attached to the post: PNG, JPEG, GIF, WebP, JPEG XL and AVIF files
+// Files attached to the post: PNG, JPEG, GIF, WebP, JPEG XL, AVIF and PHOTO files
 // go as Pictures, Codec2 (.c2) and Ogg Opus files as Audio, both as they
 // are, recorded voices and .voice files as Voice, anything else as a MIME
 // escape with its type and a file name the operator can change or clear.
@@ -1846,30 +1847,25 @@ function describeFile(a) {
 	return `${a.type || 'a file of unknown type'}, ${size}`;
 }
 
-// A still picture made smaller to save airtime: width and height halved
-// until it has at most a budget of pixels, as in Assempix, then a WebP or
-// JPEG (madeType) of quality 0.7, a white background replacing
-// transparency. Halving keeps it sharp. Drawing it anew leaves the
-// camera's metadata (and any GPS position in it) behind.
-const BUDGETS = [14, 15, 16, 17, 18, 19, 20].map((b) => 1 << b);
-// what a larger still picture is shrunk to when attached
-const BUDGET_DEFAULT = 1 << 18;
-const pixelCount = (n) => n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)}M` : `${Math.round(n / 1024)}K`;
-
-// width and height halved until they fit the budget
-function halved(width, height, budget) {
-	while (width * height > budget) {
-		width = Math.floor(width / 2);
-		height = Math.floor(height / 2);
-	}
-	return [Math.max(1, width), Math.max(1, height)];
-}
+// A still picture made smaller to save airtime: a PHOTO (photo.js) of a
+// budget of bytes, coded once, as PHOTO fits a budget exactly. It is made
+// of the picture halved until it has at most a megapixel and 1024 pixels
+// on a side (photoSize), so stations draw it in a thread right away;
+// halving keeps it sharp. The budget then says how much of it arrives:
+// the coarser levels first, so a smaller budget gives a blurrier picture
+// or one of fewer pixels, never none. Drawn anew on white, so the
+// camera's metadata (and any GPS position in it) stays behind. The budget
+// last chosen is remembered per device.
+const photoBudget = () => {
+	const b = Number(recall('photo-budget'));
+	return PHOTO_BUDGETS.includes(b) ? b : PHOTO_BUDGET_DEFAULT;
+};
 
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-// the part of img from x, y of w by h, halved until it fits the budget,
-// then drawn on a white canvas of side x side, or width by height of the
-// halved part (as halved() tells)
+// the part of img from x, y of w by h, halved until it has at most budget
+// pixels, then drawn on a white canvas of side x side, or width by height
+// of the halved part
 function halving(img, x, y, w, h, budget, side = null) {
 	let src = img;
 	while (w * h > budget) {
@@ -1885,21 +1881,29 @@ function halving(img, x, y, w, h, budget, side = null) {
 	return out;
 }
 
-const blobOf = (canvas, type, quality) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+// a picture of any type decoded for drawing, a PHOTO by photo.js
+async function bitmapOf(bytes, type) {
+	const blob = type === PHOTO_TYPE ? await photoWorker.drawable(bytes) : new Blob([bytes], { type });
+	if (!blob)
+		throw new Error("PHOTO's decoder refuses it");
+	return createImageBitmap(blob);
+}
 
-// What pictures are made as: WebP where the browser encodes it, about a
-// third smaller than JPEG at the same quality, JPEG elsewhere (Safari).
-// A canvas that can't encode a type gives a PNG instead. Every browser
-// that runs Rattlechan decodes WebP.
-let madeAs = null;
-const madeType = async () => madeAs ??= (await blobOf(canvasOf(1, 1), 'image/webp', 0.7))?.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
-const encodedOf = async (canvas, quality) => new Uint8Array(await (await blobOf(canvas, await madeType(), quality)).arrayBuffer());
+// a canvas as a PHOTO of at most budget bytes
+async function photoOf(canvas, budget) {
+	const { width, height } = canvas;
+	const made = await photoWorker.encode({ width, height, data: canvas.getContext('2d').getImageData(0, 0, width, height).data }, budget);
+	if (!made)
+		throw new Error(`PHOTO's encoder refuses ${width}x${height} in ${budget} bytes`);
+	return made;
+}
 
-async function shrink(bytes, type, budget = Infinity) {
-	const img = await createImageBitmap(new Blob([bytes], { type }));
-	const out = halving(img, 0, 0, img.width, img.height, budget);
+async function shrink(bytes, type, budget) {
+	const img = await bitmapOf(bytes, type);
+	const [w, h] = photoSize(img.width, img.height);
+	const out = halving(img, 0, 0, img.width, img.height, w * h);
 	img.close();
-	return encodedOf(out, 0.7);
+	return photoOf(out, budget);
 }
 
 // the part of img from x, y of w by h drawn at ow by oh on white, halved
@@ -1941,21 +1945,14 @@ function avatarSizes(w, h) {
 }
 
 // An avatar from the w by h part at x, y of a decoded picture, at the
-// sizes avatarSizes() gives, as a WebP or JPEG (madeType) of falling
-// quality until it fits 8 KiB
+// largest size avatarSizes() gives, as a PHOTO of 8 KiB, which always fits
 async function avatarOf(img, x, y, w, h) {
-	const sizes = avatarSizes(w, h);
-	for (const [i, [ow, oh]] of sizes.entries()) {
-		const out = drawnAt(img, x, y, w, h, ow, oh);
-		const last = i === sizes.length - 1;
-		for (const quality of last ? [0.8, 0.7, 0.6, 0.5, 0.4, 0.3] : [0.8, 0.7, 0.6, 0.5]) {
-			const made = await encodedOf(out, quality);
-			if (made.length <= AVATAR_MAX_BYTES && !avatarProblem(made))
-				return made;
-		}
-	}
-	const [ow, oh] = sizes.at(-1);
-	throw new RangeError(`it doesn't fit in 8 KiB even at ${ow}x${oh}`);
+	const [ow, oh] = avatarSizes(w, h)[0];
+	const made = await photoOf(drawnAt(img, x, y, w, h, ow, oh), AVATAR_MAX_BYTES);
+	const problem = avatarProblem(made);
+	if (problem)
+		throw new RangeError(`stations would ignore it: ${problem}`);
+	return made;
 }
 
 // the fewest pixels of the picture the cropper's frame keeps on a side
@@ -1971,7 +1968,7 @@ const CROP_GRIP = 24;
 // already within the limits goes as it is. Resolves to the avatar's
 // bytes, or null if cancelled.
 async function cropAvatar(bytes, pic) {
-	const img = await createImageBitmap(new Blob([bytes], { type: pic.type }));
+	const img = await bitmapOf(bytes, pic.type);
 	const W = img.width, H = img.height, S = Math.min(W, H);
 	const k = Math.min(1, (Math.min(window.innerWidth, 560) - 50) / W, window.innerHeight * 0.6 / H);
 	const preview = canvasOf(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k)));
@@ -2129,50 +2126,58 @@ async function cropAvatar(bytes, pic) {
 	}
 }
 
-// the size picker of a still picture with more pixels than the smallest
-// budget: each size it can be halved to once, with its number of pixels,
-// then the original, which for a HEIC photo is its full size, drawn anew
+// the size picker of a still picture: each budget of bytes smaller than
+// the picture, then the original as it is; a HEIC photo, which never goes
+// as it is, gets every budget and no original
 function shrinkPicker(a) {
-	if (a.voice || (a.heic && a.bytes === a.original.bytes))
+	if (a.voice)
 		return null;
 	const pic = pictureInfo(a.original.bytes) ?? a.heic;
 	if (!pic || pic.animated)
 		return null;
-	const sizes = new Map();
-	for (const b of BUDGETS.filter((b) => b < pic.width * pic.height))
-		sizes.set(halved(pic.width, pic.height, b).join('x'), b);
-	if (!sizes.size)
+	const budgets = PHOTO_BUDGETS.filter((b) => a.heic || b < a.original.bytes.length);
+	if (!budgets.length)
 		return null;
-	const select = view.el('select', ...[...sizes].map(([size, b]) => {
-		const [w, h] = size.split('x');
-		const o = view.el('option', `${size}, ${pixelCount(w * h)} pixels`);
+	const select = view.el('select', ...budgets.map((b) => {
+		const o = view.el('option', view.bytes(b));
 		o.value = b;
 		return o;
-	}), view.el('option', `${a.heic ? 'full size' : 'original'}, ${pic.width}x${pic.height}, ${pixelCount(pic.width * pic.height)} pixels`));
-	select.options[select.options.length - 1].value = '';
-	select.value = a.budget ? sizes.get(halved(pic.width, pic.height, a.budget).join('x')) : '';
+	}));
+	if (!a.heic) {
+		const o = view.el('option', `original, ${FORMATS[pic.type]}, ${view.bytes(a.original.bytes.length)}`);
+		o.value = '';
+		select.append(o);
+	}
+	select.value = a.budget ?? '';
 	select.onchange = async () => {
 		select.disabled = true;
+		const b = Number(select.value) || null;
+		if (b)
+			remember('photo-budget', b);
 		try {
-			await resize(a, Number(select.value) || null);
+			await resize(a, b);
 		} catch (err) {
-			$('attach-info').textContent = `Can't shrink it: ${err.message}`;
+			$('attach-info').textContent = `Can't make it smaller: ${err.message}`;
 		}
 		showAttachments();
 	};
 	return view.el('label.field', 'Size ', select);
 }
 
-// an attachment halved to a budget of pixels, or the original with null;
-// a HEIC photo is drawn anew even then, at its full size
+// whether a picture has no more pixels than a photo is made of
+const photoSized = (pic) => photoSize(pic.width, pic.height).join('x') === `${pic.width}x${pic.height}`;
+
+// An attachment as a PHOTO of a budget of bytes, or the original with
+// null. A PHOTO of no more pixels than a photo is made of is only cut, as
+// its first bytes are what its encoder writes for fewer.
 async function resize(a, budget) {
-	if (!budget && !a.heic) {
+	if (!budget) {
 		Object.assign(a, a.original, { budget });
 		return;
 	}
-	const bytes = await shrink(a.original.bytes, a.heic?.type ?? a.original.type, budget ?? undefined);
-	const type = pictureInfo(bytes).type;
-	Object.assign(a, { bytes, type, name: a.original.name && fileName(a.original.name.replace(/\.[a-z0-9]+$/, '') + (type === 'image/webp' ? '.webp' : '.jpg')), budget });
+	const pic = pictureInfo(a.original.bytes);
+	const bytes = pic?.type === PHOTO_TYPE && photoSized(pic) ? a.original.bytes.slice(0, budget) : await shrink(a.original.bytes, a.heic?.type ?? pic.type, budget);
+	Object.assign(a, { bytes, type: PHOTO_TYPE, name: a.original.name && fileName(a.original.name.replace(/\.[a-z0-9]+$/, '') + '.photo'), budget });
 }
 
 function showAttachments() {
@@ -2340,12 +2345,13 @@ function voiceListen(a) {
 	return b;
 }
 
-// A file as an attachment. A still picture of more than BUDGET_DEFAULT
-// pixels is halved to fit it right away; the Size picker brings the
-// original back. A HEIC photo always becomes a picture, halved the same
-// way, where the browser decodes it (heicInfo); elsewhere it stays a file,
-// and describeFile() says so. A coded voice can't be told by its bytes:
-// a file named .voice that the decoder takes goes as a Voice.
+// A file as an attachment. A still picture larger than the budget last
+// chosen (photoBudget), or of more pixels than a photo is made of
+// (photoSize), becomes a PHOTO of that budget right away; the Size picker
+// brings the original back. A HEIC photo always becomes one, where the
+// browser decodes it (heicInfo); elsewhere it stays a file, and
+// describeFile() says so. A coded voice can't be told by its bytes: a
+// file named .voice that the decoder takes goes as a Voice.
 async function attachFile(f) {
 	if (/\.voice$/i.test(f.name)) {
 		const bytes = new Uint8Array(await f.arrayBuffer());
@@ -2356,12 +2362,13 @@ async function attachFile(f) {
 	const file = { bytes: trimmed(new Uint8Array(await f.arrayBuffer())), type: f.type, name: fileName(f.name) };
 	const a = { ...file, original: file, budget: null };
 	const pic = pictureInfo(file.bytes);
-	if (pic && !pic.animated && pic.width * pic.height > BUDGET_DEFAULT)
-		await resize(a, BUDGET_DEFAULT).catch(() => {});
+	const budget = photoBudget();
+	if (pic && !pic.animated && (file.bytes.length > budget || !photoSized(pic)))
+		await resize(a, budget).catch(() => {});
 	const heic = !pic && heicInfo(file.bytes);
 	if (heic) {
 		a.heic = heic;
-		await resize(a, heic.width * heic.height > BUDGET_DEFAULT ? BUDGET_DEFAULT : null).catch(() => {});
+		await resize(a, budget).catch(() => {});
 	}
 	return a;
 }
