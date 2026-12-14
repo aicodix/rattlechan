@@ -15,6 +15,7 @@ export const LANGUAGES = {
 	fr: 'Français',
 	pl: 'Polski',
 	'pt-BR': 'Português (Brasil)',
+	ru: 'Русский',
 	tr: 'Türkçe',
 };
 
@@ -25,6 +26,7 @@ const LOADERS = {
 	fr: () => import('./lang/fr.js'),
 	pl: () => import('./lang/pl.js'),
 	'pt-BR': () => import('./lang/pt-BR.js'),
+	ru: () => import('./lang/ru.js'),
 	tr: () => import('./lang/tr.js'),
 };
 
