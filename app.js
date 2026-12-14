@@ -49,6 +49,20 @@ document.documentElement.lang = currentLanguage();
 document.documentElement.dir = direction();
 translate(document.body);
 
+// a text with elements (or strings) in its {places}, as a list for
+// append(); what goes in is never read for places itself
+const tParts = (key, params) => t(key, 'n' in params ? { n: params.n } : {}).split(/\{(\w+)\}/)
+	.map((s, i) => i % 2 ? (s in params ? (params[s] instanceof Node ? params[s] : String(params[s])) : `{${s}}`) : s)
+	.filter((s) => s !== '');
+
+// what the Compose tab and the inbox box said last when a post was
+// collected, so a later change keeps it true only while it still shows
+const notes = { send: null, inbox: null };
+const note = (where, id, text) => {
+	notes[where] = text;
+	$(id).textContent = text;
+};
+
 const status = (text, cls = 'dim') => {
 	$('status').textContent = text;
 	$('status').className = cls;
@@ -88,7 +102,7 @@ try {
 	store = await openStore(await opfsBackend());
 } catch {
 	store = await openStore(memoryBackend());
-	status('this browser offers no file storage: nothing is kept', 'warn');
+	status(t('app.no_storage'), 'warn');
 }
 try {
 	persistent = await navigator.storage.persisted();
@@ -135,7 +149,7 @@ function add(draw) {
 		items.shift();
 		$('entries').lastElementChild.remove();
 		$('log-more').hidden = false;
-		$('log-more').textContent = `Only the newest ${SHOWN} are shown.`;
+		$('log-more').textContent = t('log.only_newest', { n: SHOWN });
 	}
 }
 
@@ -182,10 +196,10 @@ function readingChanged() {
 }
 
 const INBOX_WHY = {
-	key: 'to your fingerprint',
-	mine: 'you are in it',
-	call: (c) => `to ${c.root.to.handle}, call signs get reassigned`,
-	name: 'maybe for you, by name',
+	key: () => t('inbox.why_key'),
+	mine: () => t('inbox.why_mine'),
+	call: (c) => t('inbox.why_call', { call: c.root.to.handle }),
+	name: () => t('inbox.why_name'),
 };
 
 // a post's author in one line: call sign and name once trusted or own,
@@ -210,16 +224,16 @@ function recentKeys(conversationList, most = 5) {
 
 function subject(c) {
 	const n = c.root.node;
-	return n.type === T.TOPIC ? view.textOf(n.subject, 'subject') : view.el('span.dim', `↩ to a post not received, ${c.root.parent.slice(0, 8)}`);
+	return n.type === T.TOPIC ? view.textOf(n.subject, 'subject') : view.el('span.dim', `↩ ${t('reading.not_received', { id: c.root.parent.slice(0, 8) })}`);
 }
 
 // one conversation in a list; in the inbox with its last post in one line
 function conversationRow(c, open, last = false) {
 	const shown = c.posts.length - c.hidden.size;
-	const why = c.inbox && (typeof INBOX_WHY[c.inbox] === 'function' ? INBOX_WHY[c.inbox](c) : INBOX_WHY[c.inbox]);
+	const why = c.inbox && INBOX_WHY[c.inbox](c);
 	const row = view.el('button.row-card', view.face(c.root.key), view.el('span.row-text',
 		view.el('strong', subject(c)),
-		view.el('span.dim', author(c.root), ` · ${shown} post${shown === 1 ? '' : 's'}${c.hidden.size ? ` (+${c.hidden.size} from others)` : ''} · ${view.when(c.last)}`),
+		view.el('span.dim', author(c.root), ` · ${t('reading.posts', { n: shown })}${c.hidden.size ? ` ${t('reading.plus_others', { n: c.hidden.size })}` : ''} · ${view.when(c.last)}`),
 		why ? view.el(c.inbox === 'name' || c.inbox === 'call' ? 'span.warn' : 'span.ok', why) : '',
 		last ? lastLine(c) : ''));
 	row.onclick = open;
@@ -229,7 +243,7 @@ function conversationRow(c, open, last = false) {
 // the last post of a conversation as written, who and what in one line
 function lastLine(c) {
 	const p = chat(c, strangersShown.has(c.root.id)).at(-1);
-	const e = view.el('span.last', `${ownKeys.has(p.key) ? 'You' : view.whoOf(p.key)}: ${view.gist(p)}`);
+	const e = view.el('span.last', t('reading.last_line', { who: ownKeys.has(p.key) ? t('reading.you') : view.whoOf(p.key), what: view.gist(p) }));
 	e.dir = 'auto';
 	return e;
 }
@@ -256,12 +270,12 @@ function thread(c, back, backLabel, asChat = false) {
 	top.onclick = back;
 	const out = [view.el('div.thread-bar', top), view.el('h2.thread-subject', subject(c))];
 	if (c.place.kind === 'direct')
-		out.push(view.el('p.dim', 'A direct conversation: only the posts of its two fingerprints show. Everyone in range receives it all the same.'));
+		out.push(view.el('p.dim', t('reading.direct')));
 	if (c.place.kind === 'elsewhere')
-		out.push(view.el('p.dim', 'The post this answers hasn\'t arrived. It joins its conversation once it does.'));
+		out.push(view.el('p.dim', t('reading.elsewhere')));
 	out.push(asChat ? view.el('div.chat', ...chat(c, showAll).map((p) => chatPost(c, p))) : branch(c.root, 0));
 	if (c.hidden.size) {
-		const b = view.el('button.small', showAll ? `Hide the ${c.hidden.size} from others` : `${c.hidden.size} more from others`);
+		const b = view.el('button.small', showAll ? t('reading.hide_others', { n: c.hidden.size }) : t('reading.more_others', { n: c.hidden.size }));
 		b.onclick = () => {
 			if (showAll)
 				strangersShown.delete(c.root.id);
@@ -277,7 +291,7 @@ function thread(c, back, backLabel, asChat = false) {
 // one post of a chat, the station's own on the right
 const chatPost = (c, p) => view.el(`div.chat-post${ownKeys.has(p.key) ? '.mine' : ''}`, view.postBox(p));
 
-const boardName = (b) => b.board === 'everyone' ? 'Everyone' : b.board === 'elsewhere' ? 'Elsewhere' : view.textOf(b.name, 'board-name');
+const boardName = (b) => b.board === 'everyone' ? t('boards.everyone') : b.board === 'elsewhere' ? t('boards.elsewhere') : view.textOf(b.name, 'board-name');
 
 function showReading() {
 	if (!station)
@@ -292,15 +306,15 @@ function showReading() {
 		$('inbox-view').replaceChildren(...thread(ic, () => {
 			reading.inbox.conversation = null;
 			showReading();
-		}, 'Inbox', true));
+		}, t('tab.inbox'), true));
 	} else {
 		reading.inbox.conversation = null;
-		$('inbox-view').replaceChildren(view.el('h2', 'Inbox'),
+		$('inbox-view').replaceChildren(view.el('h2', t('tab.inbox')),
 			inbox.length ? view.el('div.rows', ...inbox.map((c) => conversationRow(c, () => {
 				reading.inbox.conversation = c.root.id;
 				showReading();
 				window.scrollTo(0, 0);
-			}, true))) : view.el('p.dim', 'Nothing for you yet: Topics to your fingerprints, call signs or names, and conversations you are in, land here.'));
+			}, true))) : view.el('p.dim', t('inbox.empty')));
 	}
 	// the boards
 	const all = boards(list);
@@ -310,34 +324,34 @@ function showReading() {
 		$('boards').replaceChildren(...thread(bc, () => {
 			reading.boards.conversation = null;
 			showReading();
-		}, board.board === 'everyone' ? 'Everyone' : board.board === 'elsewhere' ? 'Elsewhere' : 'Board'));
+		}, board.board === 'everyone' ? t('boards.everyone') : board.board === 'elsewhere' ? t('boards.elsewhere') : t('boards.board')));
 	} else if (board) {
 		reading.boards.conversation = null;
-		const top = view.el('button.small', '← Boards');
+		const top = view.el('button.small', `← ${t('tab.boards')}`);
 		top.onclick = () => {
 			reading.boards.board = null;
 			showReading();
 		};
-		const again = view.el('button.small', 'Send its Topics again');
+		const again = view.el('button.small', t('boards.send_again'));
 		const said = view.el('p.dim');
 		again.onclick = async () => {
 			again.disabled = true;
-			said.textContent = await collectBoard(board.board).catch((err) => `Can't collect: ${err.message}`);
+			said.textContent = await collectBoard(board.board).catch((err) => t('boards.cant_collect', { why: err.message }));
 			again.disabled = false;
 		};
 		$('boards').replaceChildren(view.el('div.thread-bar', top), view.el('h2', boardName(board)),
-			board.board === 'elsewhere' ? '' : view.el('div.row', again, view.el('span.dim', 'for stations that tuned in later: into the Outbox')), said,
+			board.board === 'elsewhere' ? '' : view.el('div.row', again, view.el('span.dim', t('boards.send_again_about'))), said,
 			board.conversations.length ? view.el('div.rows', ...board.conversations.map((c) => conversationRow(c, () => {
 				reading.boards.conversation = c.root.id;
 				showReading();
 				window.scrollTo(0, 0);
-			}))) : view.el('p.dim', 'No Topics here yet.'));
+			}))) : view.el('p.dim', t('boards.empty')));
 	} else {
 		reading.boards.board = null;
-		$('boards').replaceChildren(view.el('h2', 'Boards'), view.el('div.rows', ...all.map((b) => {
+		$('boards').replaceChildren(view.el('h2', t('tab.boards')), view.el('div.rows', ...all.map((b) => {
 			const faces = recentKeys(b.conversations);
 			const row = view.el('button.row-card', view.el('span.row-text', view.el('strong', boardName(b)),
-				view.el('span.dim', `${b.conversations.length} conversation${b.conversations.length === 1 ? '' : 's'}${b.last ? ` · ${view.when(b.last)}` : ''}`),
+				view.el('span.dim', `${t('boards.conversations', { n: b.conversations.length })}${b.last ? ` · ${view.when(b.last)}` : ''}`),
 				faces.length ? view.el('span.faces', ...faces.map((k) => view.face(k))) : ''));
 			row.onclick = () => {
 				reading.boards.board = b.board;
@@ -345,7 +359,7 @@ function showReading() {
 				window.scrollTo(0, 0);
 			};
 			return row;
-		})), view.el('p.dim', 'Signed Topics to everyone and to boards (group names). Posts from fingerprints you don\'t trust show without names or pictures; the Log has every frame.'));
+		})), view.el('p.dim', t('boards.about')));
 	}
 }
 
@@ -412,11 +426,11 @@ view.configure({
 await restart();
 
 if (!simd)
-	status('this browser lacks WebAssembly SIMD: Rattlechan can\'t run here', 'warn');
+	status(t('app.no_simd'), 'warn');
 else if (!crypto || !hydra)
-	status(`${!crypto ? 'CRYPTO' : 'HYDRA'} failed to load: ${!crypto ? 'signatures stay unchecked' : 'fragments stay apart'}`, 'warn');
-else if ($('status').textContent === 'starting …')
-	status(`${items.length} frames`);
+	status(!crypto ? t('app.no_crypto') : t('app.no_hydra'), 'warn');
+else if ($('status').textContent === t('app.starting'))
+	status(t('app.frames', { n: items.length }));
 
 // ------------------------------------------------------------- receiving
 
@@ -430,9 +444,9 @@ async function handle(events) {
 	for (const ev of events) {
 		if (ev.type === 'sync') {
 			receiving = true;
-			status('receiving …', 'ok');
+			status(t('rx.receiving'), 'ok');
 		} else if (ev.type === 'meta') {
-			status(`receiving from ${ev.callSign || '—'}, mode ${ev.mode} …`, 'ok');
+			status(t('rx.receiving_from', { call: ev.callSign || '—', mode: ev.mode }), 'ok');
 		} else if (ev.type === 'frame') {
 			receiving = false;
 			try {
@@ -442,16 +456,16 @@ async function handle(events) {
 				add(() => view.entry(e));
 				if (revokes(e))
 					await revoked();
-				status(`frame from ${ev.callSign || '—'}`);
+				status(t('rx.frame_from', { call: ev.callSign || '—' }));
 			} catch (err) {
 				const message = err.message;
-				add(() => view.el('article.entry', view.head(arrival, ev.callSign), view.el('div.bad', `not kept: ${message}`)));
+				add(() => view.el('article.entry', view.head(arrival, ev.callSign), view.el('div.bad', t('rx.not_kept', { why: message }))));
 			}
 		} else {
 			receiving = false;
 			add(() => view.event(ev, arrival));
 			if (ev.type === 'error')
-				status(`${ev.what} error`, 'warn');
+				status(t('rx.error', { what: ev.what }), 'warn');
 		}
 	}
 	if (events.some((e) => e.type === 'frame') && Date.now() - lastStorageRefresh > 2000)
@@ -478,13 +492,21 @@ function showChannel() {
 	if (!receiver)
 		return;
 	const why = sending ? 'sending' : chan.why(Date.now());
-	const [text, cls] = why === 'sending' ? ['This station is sending.', 'dim']
-		: why === 'listening first' ? ['Checking the channel …', 'dim']
-		: why === null ? ['Channel clear.', 'ok']
-		: [`Channel busy: ${why}.`, 'warn'];
+	const [text, cls] = why === 'sending' ? [t('lbt.sending'), 'dim']
+		: why === 'listening first' ? [t('lbt.checking'), 'dim']
+		: why === null ? [t('lbt.clear'), 'ok']
+		: [t('lbt.busy', { why: busyWhy(why) }), 'warn'];
 	e.textContent = text;
 	e.className = cls;
 }
+
+// what keeps the channel busy, as lbt.js says it, for people
+const busyWhy = (why) => ({
+	'listening first': t('lbt.listening_first'),
+	'a Rattlechan frame': t('lbt.frame'),
+	'a signal': t('lbt.signal'),
+	'a signal just now': t('lbt.signal_just_now'),
+})[why] ?? why;
 
 const level = (peak) => {
 	// -60..0 dBFS over the width of the meter
@@ -512,7 +534,7 @@ let waking = false;
 let retried = 0;
 async function keepAwake() {
 	if (!('wakeLock' in navigator)) {
-		showScreen("The screen may turn off: this browser can't keep it on.");
+		showScreen(t('screen.cant'));
 		return;
 	}
 	if (waking || (wakeLock && !wakeLock.released) || document.visibilityState !== 'visible')
@@ -521,21 +543,21 @@ async function keepAwake() {
 	try {
 		const lock = await navigator.wakeLock.request('screen');
 		wakeLock = lock;
-		showScreen('The screen stays on while the app is open.', true);
+		showScreen(t('screen.on'), true);
 		lock.addEventListener('release', () => {
 			if (wakeLock !== lock)
 				return;
 			wakeLock = null;
 			if (document.visibilityState !== 'visible')
 				return;
-			showScreen('The screen may turn off: the system let go of it. Tap anywhere to keep it on.');
+			showScreen(t('screen.let_go'));
 			if (Date.now() - retried >= 10000) {
 				retried = Date.now();
 				setTimeout(keepAwake, 1000);
 			}
 		});
 	} catch (err) {
-		showScreen(`The screen may turn off: refused (${err.name}${err.message ? `: ${err.message}` : ''}). Tap anywhere to try again.`);
+		showScreen(t('screen.refused', { why: `${err.name}${err.message ? `: ${err.message}` : ''}` }));
 	}
 	waking = false;
 }
@@ -546,12 +568,12 @@ keepAwake();
 async function fillInputs(current) {
 	const sel = $('input');
 	const list = await inputs().catch(() => []);
-	sel.replaceChildren(view.el('option', 'default input'));
+	sel.replaceChildren(view.el('option', t('station.default_input')));
 	sel.firstChild.value = '';
 	for (const d of list) {
 		if (!d.deviceId || d.deviceId === 'default')
 			continue;
-		const o = view.el('option', d.label || `input ${sel.length}`);
+		const o = view.el('option', d.label || t('rx.input_n', { n: sel.length }));
 		o.value = d.deviceId;
 		sel.append(o);
 	}
@@ -575,17 +597,17 @@ function startListening() {
 	stopListening();
 	const attempt = listening;
 	chan = lbtChannel();
-	$('receiver').textContent = 'Starting …';
-	status('starting the microphone');
+	$('receiver').textContent = t('rx.starting');
+	status(t('rx.starting_microphone'));
 	listen({
 		deviceId: $('input').value || recall('input') || null,
 		onEnded: () => {
 			if (attempt !== listening)
 				return;
 			stopListening();
-			$('receiver').textContent = 'The microphone ended (the app was in the background?). Tap Listen to start again.';
+			$('receiver').textContent = t('rx.microphone_ended');
 			$('receiver').classList.add('warn');
-			status('not listening', 'warn');
+			status(t('rx.not_listening'), 'warn');
 		},
 		onReport: (r) => {
 			if (attempt !== listening)
@@ -610,7 +632,7 @@ function startListening() {
 				enqueue(r.events);
 			} else if (!r.busy && receiving) {
 				receiving = false;
-				status('listening');
+				status(t('rx.listening'));
 			}
 		},
 	}).then((r) => {
@@ -622,16 +644,16 @@ function startListening() {
 		heard = Date.now();
 		// the microphone prompt may have let go of the screen
 		keepAwake();
-		listeningText = `Listening at ${r.rate} Hz${r.label ? ` on ${r.label}` : ''}.`;
+		listeningText = r.label ? t('rx.listening_at_on', { rate: r.rate, input: r.label }) : t('rx.listening_at', { rate: r.rate });
 		$('receiver').textContent = listeningText;
-		status('listening');
+		status(t('rx.listening'));
 		fillInputs(r.deviceId);
 	}, (err) => {
 		if (attempt !== listening)
 			return;
-		$('receiver').textContent = `Can't listen: ${err.message}`;
+		$('receiver').textContent = t('rx.cant_listen', { why: err.message });
 		$('receiver').classList.add('warn');
-		status('not listening', 'warn');
+		status(t('rx.not_listening'), 'warn');
 	});
 }
 
@@ -648,9 +670,9 @@ function stopListening() {
 	silentUntil = 0;
 	level(0);
 	showChannel();
-	$('receiver').textContent = 'Not listening.';
+	$('receiver').textContent = t('station.not_listening');
 	$('receiver').classList.remove('warn');
-	status('not listening');
+	status(t('rx.not_listening'));
 }
 
 $('listen').onclick = startListening;
@@ -668,14 +690,14 @@ setInterval(() => {
 		silentUntil = now + 2000;
 		level(0);
 		const h = receiver.health();
-		$('receiver').textContent = `No audio from the microphone (audio ${h.context}, microphone ${h.track}${h.muted ? ', muted' : ''}). Tap Listen to start over.`;
+		$('receiver').textContent = (h.muted ? t('rx.no_audio_muted', { audio: h.context, microphone: h.track }) : t('rx.no_audio', { audio: h.context, microphone: h.track }));
 		$('receiver').classList.add('warn');
-		status('no audio', 'warn');
+		status(t('rx.no_audio_short'), 'warn');
 	} else if (silentUntil && now >= silentUntil) {
 		silentUntil = 0;
 		$('receiver').textContent = listeningText;
 		$('receiver').classList.remove('warn');
-		status('listening');
+		status(t('rx.listening'));
 	}
 }, 500);
 
@@ -690,15 +712,15 @@ $('recording').onchange = async () => {
 	$('recording').value = '';
 	if (!file)
 		return;
-	$('receiver').textContent = `Decoding ${file.name} …`;
+	$('receiver').textContent = t('rx.decoding', { file: file.name });
 	try {
 		const events = await decodeRecording(new Uint8Array(await file.arrayBuffer()));
 		await enqueue(events);
 		const n = events.filter((e) => e.type === 'frame').length;
-		$('receiver').textContent = `${file.name}: ${n} frame${n === 1 ? '' : 's'}.`;
+		$('receiver').textContent = t('rx.decoded', { file: file.name, n });
 		$('log').scrollIntoView();
 	} catch (err) {
-		$('receiver').textContent = `Can't decode ${file.name}: ${err.message}`;
+		$('receiver').textContent = t('rx.cant_decode', { file: file.name, why: err.message });
 	}
 };
 
@@ -724,10 +746,10 @@ async function refreshStorage() {
 	} catch {}
 	const p = $('persist');
 	p.replaceChildren(
-		persistent ? view.el('span.ok', 'Persistent: the browser keeps this data.') : view.el('span.warn', 'Not persistent.'),
-		est ? ` ${view.bytes(est.usage)} of ${view.bytes(est.quota)} used.` : '');
+		persistent ? view.el('span.ok', t('storage.persistent')) : view.el('span.warn', t('storage.not_persistent')),
+		est ? ` ${t('storage.used', { used: view.bytes(est.usage), quota: view.bytes(est.quota) })}` : '');
 	$('install-hint').hidden = persistent;
-	$('last-export').textContent = settings.lastExport ? `Last export ${view.when(settings.lastExport)}.` : 'Never exported.';
+	$('last-export').textContent = settings.lastExport ? t('storage.last_export', { when: view.when(settings.lastExport) }) : t('storage.never_exported');
 }
 
 for (const tier of TIERS)
@@ -736,7 +758,7 @@ for (const tier of TIERS)
 		if (!Number.isFinite(mib) || mib < 0)
 			return refreshStorage();
 		const gone = await store.setSettings({ budgets: { [tier]: Math.round(mib * MiB) } });
-		$('import-result').textContent = gone.length ? `${gone.length} frames evicted.` : '';
+		$('import-result').textContent = gone.length ? t('storage.evicted', { n: gone.length }) : '';
 		refreshStorage();
 	};
 
@@ -770,7 +792,7 @@ $('import').onchange = async () => {
 	try {
 		const r = await importArchive(store.backend, new Uint8Array(await file.arrayBuffer()));
 		const gone = await store.reload();
-		$('import-result').textContent = `${file.name}: ${r.added.length} added, ${r.kept.length} already there, ${r.skipped.length} skipped${gone.length ? `, ${gone.length} evicted` : ''}.`;
+		$('import-result').textContent = gone.length ? t('storage.imported_evicted', { file: file.name, added: r.added.length, kept: r.kept.length, skipped: r.skipped.length, evicted: gone.length }) : t('storage.imported', { file: file.name, added: r.added.length, kept: r.kept.length, skipped: r.skipped.length });
 		// rebuild the log from the store
 		await restart();
 		await trustOwn();
@@ -778,7 +800,7 @@ $('import').onchange = async () => {
 		await showRelay();
 		showDrafts();
 	} catch (err) {
-		$('import-result').textContent = `Can't import ${file.name}: ${err.message}`;
+		$('import-result').textContent = t('storage.cant_import', { file: file.name, why: err.message });
 	}
 	refreshStorage();
 };
@@ -837,10 +859,10 @@ $('delete-all').onclick = async () => {
 		await showRelay();
 		showDrafts();
 		$('import-result').textContent = '';
-		$('delete-result').textContent = `Deleted ${n} file${n === 1 ? '' : 's'}.`;
-		status('all data deleted');
+		$('delete-result').textContent = t('danger.deleted', { n });
+		status(t('danger.all_deleted'));
 	} catch (err) {
-		$('delete-result').textContent = `Can't delete: ${err.message}`;
+		$('delete-result').textContent = t('danger.cant_delete', { why: err.message });
 	}
 	refreshStorage();
 };
@@ -893,7 +915,7 @@ async function saveOwn() {
 	const call = $('call-sign').value.trim().toUpperCase();
 	$('call-sign').value = call;
 	const ok = !call || validCall(call);
-	$('call-sign').setCustomValidity(ok ? '' : 'up to 9 of A-Z, 0-9, - and /');
+	$('call-sign').setCustomValidity(ok ? '' : t('keys.call_rule'));
 	$('call-sign').reportValidity();
 	const seconds = Math.min(60, Math.max(1, Math.round(Number($('frame-seconds').value) || SECONDS_DEFAULT)));
 	const redundancy = Math.min(1, Math.max(0, (Number($('redundancy').value) || 0) / 100));
@@ -929,7 +951,7 @@ function callField(input) {
 	const call = input.value.trim().toUpperCase();
 	input.value = call;
 	const ok = !call || validCall(call);
-	input.setCustomValidity(ok ? '' : 'up to 9 of A-Z, 0-9, - and /');
+	input.setCustomValidity(ok ? '' : t('keys.call_rule'));
 	input.reportValidity();
 	return ok ? call : null;
 }
@@ -941,7 +963,7 @@ function printRevocations(k) {
 	if (!w)
 		return false;
 	const d = w.document;
-	d.title = `Revocations of ${k.label}`;
+	d.title = t('print.title', { label: k.label });
 	const el = (tag, text, style) => {
 		const e = d.createElement(tag);
 		if (text)
@@ -958,19 +980,23 @@ function printRevocations(k) {
 	}, []).map((l) => l.join(' ')).join('\n');
 	d.body.style.cssText = 'font: 12pt/1.4 system-ui, sans-serif; color: #000; background: #fff; margin: 1.5cm;';
 	const notes = {
-		retired: 'This revokes the key with the fingerprint below as retired: its owner no longer uses it, for instance after becoming a silent key. If the owner can\'t send it anymore, please send this code over Rattlechan: stations then mark later posts by this key as signed by a retired key.',
-		compromised: 'This revokes the key with the fingerprint below as compromised: lost or stolen. Send this code over Rattlechan as soon as the key may be in someone else\'s hands: stations then stop trusting every post by this key.',
+		retired: t('print.retired_note'),
+		compromised: t('print.compromised_note'),
+	};
+	const heads = {
+		retired: t('print.retired_head'),
+		compromised: t('print.compromised_head'),
 	};
 	for (const reason of ['retired', 'compromised']) {
 		const page = el('section', null, 'page-break-after: always; break-after: page;');
 		page.append(
-			el('h1', `Rattlechan revocation: ${reason}`, 'font-size: 18pt;'),
+			el('h1', heads[reason], 'font-size: 18pt;'),
 			el('p', notes[reason]),
-			el('p', `Fingerprint of ${k.label}${k.callSign ? `, ${k.callSign}` : ''}${k.name ? `, ${k.name}` : ''}:`),
+			el('p', t('print.fingerprint_of', { who: [k.label, k.callSign, k.name].filter(Boolean).join(', ') })),
 			el('pre', groups(k.key, 8), 'font: 11pt ui-monospace, monospace;'),
-			el('p', 'Revocation, 99 bytes, to send as it is:'),
+			el('p', t('print.revocation')),
 			el('pre', groups(k.revocations[reason], 8), 'display: inline-block; font: 13pt ui-monospace, monospace; border: 1px solid #000; padding: 8pt;'),
-			el('p', 'Anyone holding this sheet can revoke the key, so keep it safe, as you would the key itself.', 'font-size: 10pt;'));
+			el('p', t('print.keep_safe'), 'font-size: 10pt;'));
 		d.body.append(page);
 	}
 	w.focus();
@@ -985,9 +1011,9 @@ function keyCard(k) {
 		Object.assign(input, attrs);
 		return [view.el('label.field', label, input), input];
 	};
-	const [labelField, label] = field('Label', k.label, { dir: 'auto' });
-	const [callFieldEl, call] = field('From-Call', k.callSign, { autocapitalize: 'characters', spellcheck: false, maxLength: 9, placeholder: 'none' });
-	const [nameField, name] = field('From-Name', k.name, { dir: 'auto', placeholder: 'none' });
+	const [labelField, label] = field(t('station.label'), k.label, { dir: 'auto' });
+	const [callFieldEl, call] = field('From-Call', k.callSign, { autocapitalize: 'characters', spellcheck: false, maxLength: 9, placeholder: t('station.none') });
+	const [nameField, name] = field('From-Name', k.name, { dir: 'auto', placeholder: t('station.none') });
 	const save = async () => {
 		const c = callField(call);
 		try {
@@ -998,16 +1024,16 @@ function keyCard(k) {
 		fillKeys();
 	};
 	label.onchange = call.onchange = name.onchange = save;
-	const print = view.el('button.small', 'Print revocations');
+	const print = view.el('button.small', t('keys.print'));
 	print.onclick = () => {
 		if (!printRevocations(k))
-			$('new-key-result').textContent = 'The browser blocked the window to print in.';
+			$('new-key-result').textContent = t('keys.print_blocked');
 	};
 	const confirm = view.el('input');
 	confirm.placeholder = 'DELETE';
-	confirm.setAttribute('aria-label', 'type DELETE to remove this key');
+	confirm.setAttribute('aria-label', t('keys.delete_label'));
 	confirm.autocomplete = 'off';
-	const removeNow = view.el('button.small.danger', 'Remove key');
+	const removeNow = view.el('button.small.danger', t('keys.remove_key'));
 	removeNow.disabled = true;
 	confirm.oninput = () => {
 		removeNow.disabled = confirm.value !== 'DELETE';
@@ -1017,23 +1043,23 @@ function keyCard(k) {
 		fillKeys();
 	};
 	const removeArea = view.el('div.remove-confirm',
-		view.el('p.warn', 'Export secrets and keep the printed revocations first: without them, a removed key can never be revoked. Type DELETE to remove it.'),
+		view.el('p.warn', t('keys.remove_warning')),
 		view.el('div.row', confirm, removeNow));
 	removeArea.hidden = true;
-	const remove = view.el('button.small', 'Remove…');
+	const remove = view.el('button.small', t('keys.remove'));
 	remove.onclick = () => {
 		removeArea.hidden = !removeArea.hidden;
 	};
 	// what the station knows of its revocations
 	const { revoked } = station.keyInfo(k.key);
-	const state = revoked.compromised !== null ? view.el('p.bad', `Compromised since ${view.when(revoked.compromised)}: it no longer signs, and stations that trust it stop trusting all its posts.`)
-		: revoked.retired !== null ? view.el('p.warn', `Retired since ${view.when(revoked.retired)}: it no longer signs.`)
-		: view.el('p.ok', 'Active');
+	const state = revoked.compromised !== null ? view.el('p.bad', t('keys.compromised_since', { when: view.when(revoked.compromised) }))
+		: revoked.retired !== null ? view.el('p.warn', t('keys.retired_since', { when: view.when(revoked.retired) }))
+		: view.el('p.ok', t('keys.active'));
 	// sending one of its revocations, permanent, so behind typing REVOKE;
 	// compromised overrides retired, never the other way round
 	const reason = view.el('select');
-	reason.setAttribute('aria-label', 'reason');
-	for (const [value, text] of [['retired', 'retired: no longer used'], ['compromised', 'compromised: lost or stolen']])
+	reason.setAttribute('aria-label', t('keys.reason'));
+	for (const [value, text] of [['retired', t('keys.reason_retired')], ['compromised', t('keys.reason_compromised')]])
 		if (revoked[value] === null && revoked.compromised === null) {
 			const o = view.el('option', text);
 			o.value = value;
@@ -1042,33 +1068,33 @@ function keyCard(k) {
 	reason.value = 'compromised';
 	const word = view.el('input');
 	word.placeholder = 'REVOKE';
-	word.setAttribute('aria-label', 'type REVOKE to send the revocation');
+	word.setAttribute('aria-label', t('keys.revoke_label'));
 	word.autocomplete = 'off';
-	const revokeNow = view.el('button.small.danger', 'Send revocation');
+	const revokeNow = view.el('button.small.danger', t('keys.send_revocation'));
 	revokeNow.disabled = true;
 	word.oninput = () => {
 		revokeNow.disabled = word.value !== 'REVOKE';
 	};
-	const revokeStop = view.el('button.small', 'Stop');
+	const revokeStop = view.el('button.small', t('app.stop'));
 	revokeStop.hidden = true;
 	const revokeStatus = view.el('p.dim');
 	revokeNow.onclick = async () => {
 		const ctx = audioOut();
 		revokeNow.disabled = true;
-		const say = (t) => {
-			revokeStatus.textContent = t;
+		const say = (s) => {
+			revokeStatus.textContent = s;
 		};
 		try {
 			const d = { payload: fromHex(k.revocations[reason.value]), o: await own(), raw: true };
 			if (await transmit(ctx, d, 'longer', say, revokeStop))
 				word.value = '';
 		} catch (err) {
-			say(`Can't send: ${err.message}`);
+			say(t('tx.cant_send', { why: err.message }));
 		}
 		revokeNow.disabled = word.value !== 'REVOKE';
 	};
 	const revokeArea = view.el('div.revoke-confirm',
-		view.el('p.warn', 'A revocation can never be taken back: stations that trust this key mark it retired, or stop trusting every post by it if compromised. Type REVOKE to send it.'),
+		view.el('p.warn', t('keys.revoke_warning')),
 		reason,
 		view.el('div.row', word, revokeNow, revokeStop),
 		revokeStatus);
@@ -1091,11 +1117,11 @@ function keyCard(k) {
 			const heic = heicInfo(bytes);
 			const pic = pictureInfo(bytes) ?? heic;
 			if (!pic)
-				throw new RangeError('not a PNG, JPEG, GIF, WebP, JPEG XL, AVIF, PHOTO or HEIC picture');
+				throw new RangeError(t('keys.not_a_picture'));
 			if (heic && !await decodes(bytes, heic.type))
-				throw new RangeError(`this browser can't read ${HEIC_NAME[heic.type]} photos: choose another picture, or save this one as JPEG first`);
+				throw new RangeError(t('keys.cant_read_heic', { format: HEIC_NAME[heic.type] }));
 			if (pic.animated && avatarProblem(bytes))
-				throw new RangeError(`an animation goes only as it is, and stations ignore this one: ${avatarProblem(bytes)}`);
+				throw new RangeError(t('keys.animation_ignored', { why: view.avatarWhy(bytes) }));
 			if (!pic.animated)
 				bytes = await cropAvatar(bytes, pic);
 			if (!bytes)
@@ -1103,39 +1129,39 @@ function keyCard(k) {
 			await keys.update(k.key, { avatar: bytes });
 			fillKeys();
 		} catch (err) {
-			avatarInfo.textContent = `${f.name}: ${err.message}.`;
+			avatarInfo.textContent = t('keys.file_problem', { file: f.name, why: err.message });
 		}
 	};
-	const choose = view.el('button.small', k.avatar ? 'Change avatar…' : 'Choose avatar…');
+	const choose = view.el('button.small', k.avatar ? t('keys.change_avatar') : t('keys.choose_avatar'));
 	choose.onclick = () => file.click();
-	const dropAvatar = view.el('button.small', 'Remove avatar');
+	const dropAvatar = view.el('button.small', t('keys.remove_avatar'));
 	dropAvatar.hidden = !k.avatar;
 	dropAvatar.onclick = async () => {
 		await keys.update(k.key, { avatar: null });
 		fillKeys();
 	};
-	const sendAvatar = view.el('button.small', 'Send avatar');
+	const sendAvatar = view.el('button.small', t('keys.send_avatar'));
 	sendAvatar.hidden = !k.avatar || revoked.retired !== null || revoked.compromised !== null;
-	const avatarStop = view.el('button.small', 'Stop');
+	const avatarStop = view.el('button.small', t('app.stop'));
 	avatarStop.hidden = true;
-	const avatarFinish = view.el('button.small', 'Finish');
+	const avatarFinish = view.el('button.small', t('compose.finish'));
 	avatarFinish.hidden = true;
 	const stepBox = view.el('input');
 	stepBox.type = 'checkbox';
 	stepBox.checked = oneAtATime();
 	stepBox.onchange = () => setOneAtATime(stepBox.checked);
-	const stepField = view.el('label.check', stepBox, view.el('span', 'fragments one at a time, pressing Send for each'));
+	const stepField = view.el('label.check', stepBox, view.el('span', t('outbox.parked_one_at_a_time')));
 	stepField.hidden = sendAvatar.hidden;
 	sendAvatar.onclick = async () => {
 		const ctx = audioOut();
 		sendAvatar.disabled = true;
-		const say = (t) => {
-			avatarInfo.textContent = t;
+		const say = (s) => {
+			avatarInfo.textContent = s;
 		};
 		try {
 			await transmit(ctx, await avatarDraft(k), 'fragments', say, avatarStop, stepBox.checked ? { next: sendAvatar, finish: avatarFinish } : null);
 		} catch (err) {
-			say(`Can't send: ${err.message}`);
+			say(t('tx.cant_send', { why: err.message }));
 		}
 		sendAvatar.disabled = false;
 	};
@@ -1143,13 +1169,15 @@ function keyCard(k) {
 		avatarDraft(k).then(async (d) => {
 			const p = plan(await encoderFor(48000), d, 'fragments', true);
 			const pic = pictureInfo(k.avatar);
-			avatarInfo.textContent = `${pic.width}x${pic.height} ${FORMATS[pic.type]}${pic.animated ? ' animation' : ''} of ${view.bytes(k.avatar.length)}, on the air as ${p.count === 1 ? 'one frame' : `${p.count} fragments, any ${p.K} of them enough`}, ${p.airtime.toFixed(1)} s. Stations that trust this key show it beside its posts.`;
+			const what = { size: `${pic.width}x${pic.height}`, format: FORMATS[pic.type], bytes: view.bytes(k.avatar.length), n: p.count, k: p.K, seconds: p.airtime.toFixed(1) };
+			avatarInfo.textContent = p.count === 1 ? (pic.animated ? t('keys.avatar_animation_one_frame', what) : t('keys.avatar_one_frame', what))
+				: pic.animated ? t('keys.avatar_animation_fragments', what) : t('keys.avatar_fragments', what);
 		}).catch((err) => {
 			avatarInfo.textContent = err.message;
 		});
 	else if (!k.avatar)
-		avatarInfo.textContent = 'No avatar: stations show the identicon. Choose any picture or photo and the part of it to use: it goes as a PHOTO of 8 KiB. A PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO picture or animation of 16K to 256K pixels (128x128 to 512x512), at most 2:1 either way, in at most 8 KiB goes as it is.';
-	const revoke = view.el('button.small', 'Revoke…');
+		avatarInfo.textContent = t('keys.no_avatar');
+	const revoke = view.el('button.small', t('keys.revoke'));
 	revoke.hidden = reason.options.length === 0;
 	revoke.onclick = () => {
 		revokeArea.hidden = !revokeArea.hidden;
@@ -1179,13 +1207,13 @@ async function showRelay() {
 	$('relay-list').replaceChildren(...list.map((r) => {
 		const info = keyInfo(r.key);
 		const name = info.name && (typeof info.name === 'string' ? info.name : decodeText(info.name));
-		const who = [info.callSign, name].filter(Boolean).join(' ') || `fingerprint ${r.key.slice(0, 8)}`;
+		const who = [info.callSign, name].filter(Boolean).join(' ') || t('relay.fingerprint', { key: r.key.slice(0, 8) });
 		return view.el('div.relay-item', view.identicon(fromHex(r.key), 24),
-			view.el('span', view.el('strong', who), ' ', view.el(r.reason === 'compromised' ? 'span.bad' : 'span.warn', r.reason),
-				view.el('span.dim', ` since ${view.when(r.arrival)}, ${r.sent ? `last sent ${view.when(r.sent)}` : 'not sent yet'}`)));
+			view.el('span', view.el('strong', who), ' ', view.el(r.reason === 'compromised' ? 'span.bad' : 'span.warn', r.reason === 'compromised' ? t('relay.compromised') : t('relay.retired')),
+				view.el('span.dim', ` ${r.sent ? t('relay.since_sent', { since: view.when(r.arrival), sent: view.when(r.sent) }) : t('relay.since_not_sent', { since: view.when(r.arrival) })}`)));
 	}));
 	if (!list.length)
-		$('relay-list').replaceChildren(view.el('p.dim', 'None kept yet.'));
+		$('relay-list').replaceChildren(view.el('p.dim', t('relay.none')));
 	$('relay-send').disabled = !list.length;
 	$('relay-fill').checked = await station.relayFill();
 }
@@ -1196,19 +1224,19 @@ $('relay-fill').onchange = () => station.setRelayFill($('relay-fill').checked);
 $('relay-send').onclick = async () => {
 	const ctx = audioOut();
 	$('relay-send').disabled = true;
-	const say = (t) => {
-		$('relay-status').textContent = t;
+	const say = (s) => {
+		$('relay-status').textContent = s;
 	};
 	try {
 		const list = await station.relayable();
 		const o = await own();
 		if (!ctx)
-			throw new Error('already sending');
+			throw new Error(t('tx.already_sending'));
 		const E = await encoderFor(ctx.sampleRate);
 		const p = pack(E, list.map((r) => r.bytes), o);
 		await transmit(ctx, { frames: p.frames, o }, 'longer', say, $('relay-stop'));
 	} catch (err) {
-		say(`Can't send: ${err.message}`);
+		say(t('tx.cant_send', { why: err.message }));
 	}
 	showRelay();
 };
@@ -1233,16 +1261,16 @@ async function repeatTopics(board = null) {
 		if (!at)
 			continue;
 		const where = `${at.name}:${at.offset}`;
-		const t = byRecord.get(where) ?? { at, ids: [], sent: Infinity, rank };
-		t.ids.push(p.id);
-		t.sent = Math.min(t.sent, sent[p.id] ?? 0);
-		byRecord.set(where, t);
+		const r = byRecord.get(where) ?? { at, ids: [], sent: Infinity, rank };
+		r.ids.push(p.id);
+		r.sent = Math.min(r.sent, sent[p.id] ?? 0);
+		byRecord.set(where, r);
 	}
 	const out = [];
-	for (const t of byRecord.values()) {
-		const bytes = await store.readFrame(t.at.name);
+	for (const r of byRecord.values()) {
+		const bytes = await store.readFrame(r.at.name);
 		if (bytes)
-			out.push({ ids: t.ids, bytes: bytes.slice(t.at.offset, t.at.end), sent: t.sent, rank: t.rank });
+			out.push({ ids: r.ids, bytes: bytes.slice(r.at.offset, r.at.end), sent: r.sent, rank: r.rank });
 	}
 	return out.sort((a, b) => a.sent - b.sent || a.rank - b.rank);
 }
@@ -1253,9 +1281,9 @@ async function showTopics() {
 		return;
 	$('topic-fill').checked = await station.topicFill();
 	const list = await repeatTopics();
-	const n = list.reduce((k, t) => k + t.ids.length, 0);
-	const bytes = list.reduce((k, t) => k + t.bytes.length, 0);
-	$('topic-info').textContent = n ? `${n === 1 ? 'One Topic' : `${n} Topics`} to repeat, ${view.bytes(bytes)}.` : `None to repeat: no Topic by a trusted fingerprint on a board active in the last ${REPEAT_DAYS} days.`;
+	const n = list.reduce((k, x) => k + x.ids.length, 0);
+	const bytes = list.reduce((k, x) => k + x.bytes.length, 0);
+	$('topic-info').textContent = n ? t('topics.to_repeat', { n, size: view.bytes(bytes) }) : t('topics.none', { days: REPEAT_DAYS });
 }
 
 $('topic-fill').onchange = () => station.setTopicFill($('topic-fill').checked);
@@ -1273,8 +1301,8 @@ const autoMinutes = () => [10, 30, 60, 120].includes(Number(recall('topicAutoMin
 let autoBusy = false;
 
 async function autoRepeat() {
-	const say = (t) => {
-		$('topic-auto-status').textContent = t;
+	const say = (s) => {
+		$('topic-auto-status').textContent = s;
 	};
 	$('topic-auto-every').hidden = !autoOn();
 	if (!autoOn() || !station) {
@@ -1289,32 +1317,32 @@ async function autoRepeat() {
 	const last = Number(recall('topicAutoLast')) || 0;
 	const o = await own();
 	if (!o.callSign)
-		return say('Waits for the station\'s call sign, under Your station.');
+		return say(t('topics.wait_call'));
 	if (!receiver)
-		return say('Waits for Listen.');
+		return say(t('topics.wait_listen'));
 	if (document.hidden)
-		return say('Waits for the app to be shown.');
+		return say(t('topics.wait_shown'));
 	if (now - last < every)
-		return say(`Next at ${new Date(last + every).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} at the earliest.`);
+		return say(t('topics.next_at', { time: new Date(last + every).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }));
 	if (chan.quietFor(now) < AUTO_QUIET)
-		return say('Waits for a quiet channel.');
+		return say(t('topics.wait_quiet'));
 	autoBusy = true;
 	try {
-		const list = (await repeatTopics()).filter((t) => t.sent < now - every);
+		const list = (await repeatTopics()).filter((x) => x.sent < now - every);
 		if (!list.length)
-			return say('Nothing to repeat now.');
+			return say(t('topics.nothing_now'));
 		const ctx = audioOut();
 		if (!ctx)
 			return;
 		const E = await encoderFor(ctx.sampleRate);
-		const frames = pack(E, list.map((t) => t.bytes), o).frames.slice(0, 1);
+		const frames = pack(E, list.map((x) => x.bytes), o).frames.slice(0, 1);
 		if (!frames.length)
-			return say('Nothing that fits one frame.');
+			return say(t('topics.nothing_fits'));
 		remember('topicAutoLast', now);
 		const done = await transmit(ctx, { frames, o }, 'longer', say, $('topic-stop'));
-		say(done ? `Sent at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'Stopped.');
+		say(done ? t('tx.sent_at', { time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : t('tx.stopped'));
 	} catch (err) {
-		say(`Can't send: ${err.message}`);
+		say(t('tx.cant_send', { why: err.message }));
 	} finally {
 		autoBusy = false;
 	}
@@ -1335,17 +1363,18 @@ $('topic-auto-minutes').onchange = () => {
 async function collectBoard(board) {
 	const list = await repeatTopics(board);
 	if (!list.length)
-		return `Nothing to send again: no Topic here by a trusted fingerprint, active in the last ${REPEAT_DAYS} days, that came in one frame.`;
+		return t('boards.nothing_again', { days: REPEAT_DAYS });
 	const posts = await collected();
 	const waits = new Set(posts.filter((p) => p.again).map((p) => p.id));
-	const fresh = list.filter((t) => !t.ids.some((id) => waits.has(id)));
+	const fresh = list.filter((x) => !x.ids.some((id) => waits.has(id)));
 	if (fresh.length)
-		await setCollected([...posts, ...fresh.map((t) => ({ again: toBase64(t.bytes), id: t.ids[0], collected: Date.now() }))]);
-	const n = (l) => l.reduce((k, t) => k + t.ids.length, 0);
+		await setCollected([...posts, ...fresh.map((x) => ({ again: toBase64(x.bytes), id: x.ids[0], collected: Date.now() }))]);
+	const n = (l) => l.reduce((k, x) => k + x.ids.length, 0);
 	if (!fresh.length)
-		return n(list) === 1 ? 'Its Topic waits in the Outbox already.' : `Its ${n(list)} Topics wait in the Outbox already.`;
+		return t('boards.wait_already', { n: n(list) });
 	const already = n(list) - n(fresh);
-	return `${n(fresh) === 1 ? 'One Topic' : `${n(fresh)} Topics`} collected, ${view.bytes(fresh.reduce((k, t) => k + t.bytes.length, 0))}${already ? `, ${already} more waited already` : ''}: Send all in the Outbox sends ${n(fresh) === 1 ? 'it' : 'them'}.`;
+	const size = view.bytes(fresh.reduce((k, x) => k + x.bytes.length, 0));
+	return already ? t('boards.collected_already', { n: n(fresh), size, already }) : t('boards.collected', { n: n(fresh), size });
 }
 
 // an Avatar post of an own key, signed, with its From-Call and From-Name
@@ -1377,7 +1406,7 @@ async function fillKeys() {
 	}));
 	if (active.some((k) => k.key === was))
 		sel.value = was;
-	$('no-keys').textContent = list.length ? 'Every key here is revoked: add a new key in Station first.' : 'Every post is signed: add a key in Station first.';
+	$('no-keys').textContent = list.length ? t('compose.all_revoked') : t('compose.no_keys');
 	$('no-keys').hidden = active.length > 0;
 	$('signer-field').hidden = active.length === 0;
 	estimate();
@@ -1391,20 +1420,20 @@ $('signer').onchange = () => {
 
 $('new-key-button').onclick = async () => {
 	if (!keys) {
-		$('new-key-result').textContent = 'CRYPTO failed to load: no keys.';
+		$('new-key-result').textContent = t('keys.no_crypto');
 		return;
 	}
 	const call = callField($('new-call'));
 	if (call === null)
 		return;
-	const fields = { label: $('new-label').value.trim() || 'Personal', callSign: call, name: $('new-name').value.trim() };
+	const fields = { label: $('new-label').value.trim() || t('station.label_example'), callSign: call, name: $('new-name').value.trim() };
 	try {
 		const priv = $('new-private').value.trim();
 		const k = priv ? await keys.import(priv, fields) : await keys.create(fields);
 		for (const id of ['new-label', 'new-call', 'new-name', 'new-private'])
 			$(id).value = '';
 		$('new-key').open = false;
-		$('new-key-result').textContent = `Added ${k.label}. Print its revocations and export secrets now.`;
+		$('new-key-result').textContent = t('keys.added', { label: k.label });
 		remember('signer', k.key);
 		await trustOwn();
 		await fillKeys();
@@ -1442,7 +1471,7 @@ async function clearToSend(say, stop) {
 		return 'unchecked';
 	if (chan.free(Date.now()))
 		return true;
-	const now = view.el('button', 'Send now');
+	const now = view.el('button', t('lbt.send_now'));
 	let answer = null, resume = null;
 	const before = stop.onclick;
 	stop.onclick = () => {
@@ -1467,7 +1496,7 @@ async function clearToSend(say, stop) {
 			if (why === null)
 				return true;
 			const ms = backoff(attempt);
-			say(`Channel busy (${why}): trying again in ${Math.ceil(ms / 1000)} s …`);
+			say(t('lbt.trying_again', { why: busyWhy(why), seconds: Math.ceil(ms / 1000) }));
 			await new Promise((r) => {
 				resume = r;
 				wakeWait = r;
@@ -1476,7 +1505,7 @@ async function clearToSend(say, stop) {
 			if (answer !== null)
 				return answer;
 			if (!receiver) {
-				say('Stopped: listening ended.');
+				say(t('lbt.listening_ended'));
 				return false;
 			}
 		}
@@ -1509,7 +1538,7 @@ function setKind(k) {
 	$('reply-to').hidden = k !== 'reply' || !replyTo;
 	$('reply-hint').hidden = k !== 'reply' || !!replyTo;
 	if (replyTo)
-		$('reply-to').replaceChildren(view.postRef(replyTo, 'Reply to '));
+		$('reply-to').replaceChildren(view.postRef(replyTo, `${t('compose.reply_to')} `));
 	estimate();
 }
 
@@ -1518,10 +1547,10 @@ for (const b of document.querySelectorAll('.segmented [role=radio]'))
 
 // where a Topic goes: everyone, or a call sign, fingerprint, name or board
 const TO = {
-	call: ['Call sign', 'Anyone may answer; their fingerprint becomes known when they do. Call signs get reassigned, so prefer a fingerprint once you know it.'],
-	key: ['Fingerprint', 'The only reliable direct conversation: by default only replies signed with that fingerprint show. Pick a fingerprint from your log, or paste its 64 hex characters.'],
-	name: ['Name', 'Names aren\'t unique, so the recipient sees it as "maybe for you".'],
-	group: ['Board', 'A group name works like a channel: anyone can post to it.'],
+	call: () => [t('to.call'), t('to.call_hint'), t('to.call_missing')],
+	key: () => [t('to.key'), t('to.key_hint'), t('to.key_missing')],
+	name: () => [t('to.name'), t('to.name_hint'), t('to.name_missing')],
+	group: () => [t('to.group'), t('to.group_hint'), t('to.group_missing')],
 };
 
 // the keys seen in the log, to pick from
@@ -1530,7 +1559,7 @@ function fillKnownKeys() {
 		const info = keyInfo(k.key);
 		const name = info.name && (typeof info.name === 'string' ? info.name : decodeText(info.name));
 		const revoked = info.revoked.compromised !== null ? 'compromised' : info.revoked.retired !== null ? 'retired' : null;
-		const o = view.el('option', [info.own ? 'your key' : info.trusted ? 'trusted' : null, revoked, info.callSign, name, k.key.slice(0, 8)].filter(Boolean).join(' · '));
+		const o = view.el('option', [info.own ? t('to.your_key') : info.trusted ? t('to.trusted') : null, revoked === 'compromised' ? t('relay.compromised') : revoked === 'retired' ? t('relay.retired') : null, info.callSign, name, k.key.slice(0, 8)].filter(Boolean).join(' · '));
 		o.value = k.key;
 		return o;
 	}));
@@ -1541,8 +1570,8 @@ function setTo() {
 	$('to-value-field').hidden = !to;
 	$('to-hint').hidden = !to;
 	if (to) {
-		$('to-value-label').textContent = TO[to][0];
-		$('to-hint').textContent = TO[to][1];
+		$('to-value-label').textContent = TO[to]()[0];
+		$('to-hint').textContent = TO[to]()[1];
 	}
 	$('to-value').autocapitalize = to === 'call' ? 'characters' : 'off';
 	if (to === 'key') {
@@ -1568,17 +1597,17 @@ function address() {
 	if (!to)
 		return { to: null };
 	if (!v)
-		return { why: `Who is it for? Enter a ${TO[to][0].toLowerCase()}.` };
+		return { why: TO[to]()[2] };
 	if (to === 'call') {
 		const call = v.toUpperCase();
-		return validCall(call) ? { to: { call } } : { why: 'A call sign is up to 9 of A-Z, 0-9, - and /.' };
+		return validCall(call) ? { to: { call } } : { why: t('to.call_rule') };
 	}
 	if (to === 'key') {
 		const h = v.toLowerCase().replace(/\s+/g, '');
-		return /^[0-9a-f]{64}$/.test(h) ? { to: { key: fromHex(h) } } : { why: 'A fingerprint is 64 hex characters.' };
+		return /^[0-9a-f]{64}$/.test(h) ? { to: { key: fromHex(h) } } : { why: t('to.key_rule') };
 	}
 	if (!shortText(smallestText(v)))
-		return { why: `${TO[to][0]} of ${textBytes(v)} bytes: stations drop it beyond ${SHORT_TEXT_MAX}.` };
+		return { why: to === 'name' ? t('to.name_too_long', { n: textBytes(v), max: SHORT_TEXT_MAX }) : t('to.group_too_long', { n: textBytes(v), max: SHORT_TEXT_MAX }) };
 	return { to: to === 'name' ? { name: v } : { group: v } };
 }
 
@@ -1602,16 +1631,16 @@ async function draft(dry = false) {
 	if (kind === 'hex') {
 		const h = $('hex').value.replace(/\s+/g, '').toLowerCase();
 		if (!h)
-			return { why: 'Paste a payload in hex.' };
+			return { why: t('hex.paste') };
 		if (!/^[0-9a-f]+$/.test(h))
-			return { why: 'Only hex digits, spaces and line breaks.' };
+			return { why: t('hex.only_hex') };
 		if (h.length % 2)
-			return { why: 'An odd number of hex digits.' };
+			return { why: t('hex.odd') };
 		return { payload: fromHex(h), o, raw: true };
 	}
 	const k = keys && (await keys.list()).find((x) => x.key === $('signer').value);
 	if (!k)
-		return { why: keys ? $('no-keys').textContent : 'CRYPTO failed to load, so nothing can be signed.' };
+		return { why: keys ? $('no-keys').textContent : t('compose.no_crypto') };
 	// the choice to include call sign and name, for keys that have them
 	// the key's call sign and name, each on its own with what it costs
 	const offer = (what, value, bytes) => {
@@ -1631,16 +1660,16 @@ async function draft(dry = false) {
 	const withAvatar = !!k.avatar && $('include-avatar').checked;
 	const text = $('text').value.trim() ? $('text').value : '';
 	if (!text && !attachments.length)
-		return { why: 'Write something or attach a file.' };
+		return { why: t('compose.write_something') };
 	const bytesAttached = attachments.reduce((n, a) => n + a.bytes.length, 0);
 	if (attachments.length > FILES_MAX || bytesAttached > FILES_MAX_BYTES)
-		return { why: `At most ${FILES_MAX} files and ${view.bytes(FILES_MAX_BYTES)} in all per post.` };
+		return { why: t('compose.files_max', { n: FILES_MAX, size: view.bytes(FILES_MAX_BYTES) }) };
 	if (kind === 'topic' && !$('subject').value.trim())
-		return { why: 'A topic needs a subject.' };
+		return { why: t('compose.needs_subject') };
 	if (kind === 'topic' && !shortText(smallestText($('subject').value.trim())))
-		return { why: `A subject of ${textBytes($('subject').value.trim())} bytes: stations drop it beyond ${SHORT_TEXT_MAX}.` };
+		return { why: t('compose.subject_too_long', { n: textBytes($('subject').value.trim()), max: SHORT_TEXT_MAX }) };
 	if (kind === 'reply' && !replyTo)
-		return { why: 'Pick a post to reply to.' };
+		return { why: t('compose.pick_post') };
 	const where = kind === 'topic' ? address() : { to: null };
 	if (where.why)
 		return { why: where.why };
@@ -1676,7 +1705,7 @@ function subjectHint() {
 		&& decodeText(x.root.node.subject)?.trim().toLocaleLowerCase() === subject);
 	if (!c)
 		return;
-	const answer = view.el('button.small', 'Reply there instead');
+	const answer = view.el('button.small', t('compose.reply_there'));
 	answer.onclick = () => {
 		replyTo = fromHex(c.root.id);
 		$('subject').value = '';
@@ -1684,7 +1713,7 @@ function subjectHint() {
 		estimate();
 		$('text').focus();
 	};
-	hint.replaceChildren('A thread with this subject is on this board already: ', view.postRef(c.root.id), ' A new Topic starts another one. ', answer);
+	hint.replaceChildren(...tParts('compose.subject_taken', { thread: view.postRef(c.root.id), reply: answer }));
 	hint.hidden = false;
 }
 
@@ -1721,11 +1750,11 @@ async function estimate() {
 	if (d.raw) {
 		// what stations would make of it, sent all the same
 		const a = station.analyze(d.payload);
-		$('hex-preview').replaceChildren(a.error ? view.el('div.bad', `malformed: ${a.error}; stations drop it`) : a.nodes.length ? view.nodes(a.nodes) : view.el('div.dim', 'empty frame'));
+		$('hex-preview').replaceChildren(a.error ? view.el('div.bad', t('hex.malformed', { why: a.error })) : a.nodes.length ? view.nodes(a.nodes) : view.el('div.dim', t('hex.empty')));
 		$('send-choice').hidden = true;
 		try {
 			const p = plan(E, d, 'longer', true);
-			$('send-info').textContent = `${view.bytes(d.payload.length)} in one frame of ${p.airtime.toFixed(1)} s, ${describe(p)}.${anon}`;
+			$('send-info').textContent = `${t('plan.one_frame', { size: view.bytes(d.payload.length), seconds: p.airtime.toFixed(1), mode: describe(p) })}${anon}`;
 		} catch (err) {
 			$('send-info').textContent = err.message;
 			$('send-button').disabled = true;
@@ -1735,10 +1764,10 @@ async function estimate() {
 	showPlan(E, d, SEND_UI);
 }
 
-const anonymous = (d) => d.o.callSign ? '' : ' Sent as ANONYMOUS.';
+const anonymous = (d) => d.o.callSign ? '' : ` ${t('plan.anonymous')}`;
 const describeMode = (E, p) => {
 	const info = E.modeInfo(p.modes[0]);
-	return `${info.modulation} ${info.codeRate}, decodes from ${needs(p.modes[0])} dB`;
+	return t('plan.mode', { modulation: info.modulation, rate: info.codeRate, snr: needs(p.modes[0]) });
 };
 
 // where a draft's plan shows: the size and airtime, the choice of how
@@ -1757,7 +1786,7 @@ function showPlan(E, d, ui) {
 	$(ui.button).disabled = !!sending;
 	if (fits) {
 		const p = plan(E, d, 'fragments', true);
-		$(ui.info).textContent = `${view.bytes(d.payload.length)} in one frame of ${p.airtime.toFixed(1)} s, ${describe(p)}.${anon}`;
+		$(ui.info).textContent = `${t('plan.one_frame', { size: view.bytes(d.payload.length), seconds: p.airtime.toFixed(1), mode: describe(p) })}${anon}`;
 		return;
 	}
 	$(ui.info).textContent = `${view.bytes(d.payload.length)}.${anon}`;
@@ -1772,8 +1801,8 @@ function showPlan(E, d, ui) {
 			$(span).textContent = err.message;
 		}
 	};
-	choice('fragments', ui.fragments, (p) => `${p.count} fragments of ${E.modeInfo(p.modes[0]).seconds.toFixed(1)} s, any ${p.K} of them enough, ${p.airtime.toFixed(1)} s in all, ${describe(p)}`);
-	choice('longer', ui.longer, (p) => `one frame of ${p.airtime.toFixed(1)} s, ${describe(p)}`);
+	choice('fragments', ui.fragments, (p) => t('plan.fragments', { n: p.count, each: E.modeInfo(p.modes[0]).seconds.toFixed(1), k: p.K, seconds: p.airtime.toFixed(1), mode: describe(p) }));
+	choice('longer', ui.longer, (p) => t('plan.longer', { seconds: p.airtime.toFixed(1), mode: describe(p) }));
 	const radios = [...document.querySelectorAll(`input[name=${ui.how}]`)];
 	if (radios.find((r) => r.checked)?.disabled)
 		radios.find((r) => !r.disabled)?.click();
@@ -1792,7 +1821,7 @@ function plan(E, d, how, dry = false) {
 	if (how === 'longer' && pick(E, d.payload.length, { seconds, snr }) === null) {
 		seconds = secondsFor(E, d.payload.length, snr);
 		if (seconds === null)
-			throw new RangeError(`too long for one frame at ${snr} dB`);
+			throw new RangeError(t('plan.too_long', { snr }));
 	}
 	// an estimate only sizes the frames: encoding a large payload takes
 	// seconds
@@ -1843,16 +1872,17 @@ async function decodes(bytes, type) {
 function describeFile(a) {
 	const size = view.bytes(a.bytes.length);
 	if (a.voice)
-		return a.seconds ? `Voice, ${a.seconds.toFixed(1)} s at ${bitrateOf(a.bytes.length, a.seconds)} bit/s, ${size}` : `Voice, ${size}`;
+		return a.seconds ? t('file.voice_seconds', { seconds: a.seconds.toFixed(1), bitrate: bitrateOf(a.bytes.length, a.seconds), size }) : t('file.voice', { size });
 	const pic = pictureInfo(a.bytes);
 	if (pic)
-		return `${FORMATS[pic.type]} picture${pic.animated ? ', animated' : ''}${a.heic ? `, from a ${HEIC_NAME[a.heic.type]} photo` : ''}, ${pic.width}x${pic.height}, ${size}${huge(pic) ? ', so large that stations warn before drawing it' : ''}`;
+		return [pic.animated ? t('file.picture_animated', { format: FORMATS[pic.type] }) : t('file.picture', { format: FORMATS[pic.type] }), a.heic ? t('file.from_heic', { format: HEIC_NAME[a.heic.type] }) : null,
+			`${pic.width}x${pic.height}`, size, huge(pic) ? t('file.huge') : null].filter(Boolean).join(', ');
 	if (a.heic)
-		return `${HEIC_NAME[a.heic.type]} photo, ${a.heic.width}x${a.heic.height}, ${size}: this browser can't turn it into a picture, so it goes as a file that most stations can't show`;
+		return t('file.heic', { format: HEIC_NAME[a.heic.type], size: `${a.heic.width}x${a.heic.height}`, bytes: size });
 	const sound = audioInfo(a.bytes);
 	if (sound)
-		return sound.format === 'codec2' ? `Codec2 ${sound.name} voice, ${size}` : `Opus audio${sound.channels === 2 ? ', stereo' : ''}, ${size}`;
-	return `${a.type || 'a file of unknown type'}, ${size}`;
+		return sound.format === 'codec2' ? t('file.codec2', { mode: sound.name, size }) : sound.channels === 2 ? t('file.opus_stereo', { size }) : t('file.opus', { size });
+	return `${a.type || t('file.unknown')}, ${size}`;
 }
 
 // A still picture made smaller to save airtime: a PHOTO (photo.js) of a
@@ -1893,7 +1923,7 @@ function halving(img, x, y, w, h, budget, side = null) {
 async function bitmapOf(bytes, type) {
 	const blob = type === PHOTO_TYPE ? await photoWorker.drawable(bytes) : new Blob([bytes], { type });
 	if (!blob)
-		throw new Error("PHOTO's decoder refuses it");
+		throw new Error(t('photo.decoder_refuses'));
 	return createImageBitmap(blob);
 }
 
@@ -1902,7 +1932,7 @@ async function photoOf(canvas, budget) {
 	const { width, height } = canvas;
 	const made = await photoWorker.encode({ width, height, data: canvas.getContext('2d').getImageData(0, 0, width, height).data }, budget);
 	if (!made)
-		throw new Error(`PHOTO's encoder refuses ${width}x${height} in ${budget} bytes`);
+		throw new Error(t('photo.encoder_refuses', { size: `${width}x${height}`, n: budget }));
 	return made;
 }
 
@@ -1957,9 +1987,9 @@ function avatarSizes(w, h) {
 async function avatarOf(img, x, y, w, h) {
 	const [ow, oh] = avatarSizes(w, h)[0];
 	const made = await photoOf(drawnAt(img, x, y, w, h, ow, oh), AVATAR_MAX_BYTES);
-	const problem = avatarProblem(made);
+	const problem = view.avatarWhy(made);
 	if (problem)
-		throw new RangeError(`stations would ignore it: ${problem}`);
+		throw new RangeError(t('avatar.ignored', { why: problem }));
 	return made;
 }
 
@@ -1988,14 +2018,14 @@ async function cropAvatar(bytes, pic) {
 	let x = (W - S) / 2, y = (H - S) / 2, w = S, h = S;
 	const frame = view.el('div.crop-square', ...['nw', 'ne', 'sw', 'se'].map((c) => view.el(`span.crop-handle.${c}`)));
 	frame.tabIndex = 0;
-	frame.setAttribute('aria-label', 'the part to use: the arrow keys move it, with Shift they resize it');
+	frame.setAttribute('aria-label', t('crop.frame'));
 	const area = view.el('div.crop-area', preview, frame);
 	area.style.width = `${preview.width}px`;
 	const info = view.el('p.dim.crop-info', ' ');
-	const cancel = view.el('button', 'Cancel');
-	const use = view.el('button.primary', 'Use');
+	const cancel = view.el('button', t('app.cancel'));
+	const use = view.el('button.primary', t('crop.use'));
 	const dialog = view.el('dialog.picture-dialog.crop-dialog', area,
-		view.el('p.dim.crop-hint', 'Drag inside to move, drag an edge or a corner to change the size and shape, from 2:1 to 1:2.'),
+		view.el('p.dim.crop-hint', t('crop.hint')),
 		info, view.el('div.row', cancel, use));
 	const place = () => {
 		Object.assign(frame.style, { left: `${x * k}px`, top: `${y * k}px`, width: `${w * k}px`, height: `${h * k}px` });
@@ -2047,8 +2077,9 @@ async function cropAvatar(bytes, pic) {
 			try {
 				const b = await make();
 				const p = pictureInfo(b);
+				const what = { part: `${Math.round(w)}x${Math.round(h)}`, size: `${p.width}x${p.height}`, format: FORMATS[p.type], bytes: view.bytes(b.length) };
 				if (at === shown)
-					info.textContent = `${Math.round(w)}x${Math.round(h)} of the picture, sent as ${b === bytes ? 'it is, ' : ''}${p.width}x${p.height} ${FORMATS[p.type]} of ${view.bytes(b.length)}`;
+					info.textContent = b === bytes ? t('crop.as_it_is', what) : t('crop.sent_as', what);
 			} catch (err) {
 				if (at === shown)
 					info.textContent = err.message;
@@ -2152,7 +2183,7 @@ function shrinkPicker(a) {
 		return o;
 	}));
 	if (!a.heic) {
-		const o = view.el('option', `original, ${FORMATS[pic.type]}, ${view.bytes(a.original.bytes.length)}`);
+		const o = view.el('option', t('size.original', { format: FORMATS[pic.type], size: view.bytes(a.original.bytes.length) }));
 		o.value = '';
 		select.append(o);
 	}
@@ -2165,11 +2196,11 @@ function shrinkPicker(a) {
 		try {
 			await resize(a, b);
 		} catch (err) {
-			$('attach-info').textContent = `Can't make it smaller: ${err.message}`;
+			$('attach-info').textContent = t('size.cant', { why: err.message });
 		}
 		showAttachments();
 	};
-	return view.el('label.field', 'Size ', select);
+	return view.el('label.field', `${t('size.label')} `, select);
 }
 
 // whether a picture has no more pixels than a photo is made of
@@ -2191,7 +2222,7 @@ async function resize(a, budget) {
 function showAttachments() {
 	const total = attachments.reduce((n, a) => n + a.bytes.length, 0);
 	$('attachments').replaceChildren(...attachments.map((a) => {
-		const remove = view.el('button.small', 'Remove');
+		const remove = view.el('button.small', t('app.remove'));
 		remove.onclick = () => {
 			attachments = attachments.filter((x) => x !== a);
 			showAttachments();
@@ -2201,7 +2232,7 @@ function showAttachments() {
 		if (!a.voice && !pictureInfo(a.bytes) && !audioInfo(a.bytes)) {
 			const input = view.el('input');
 			input.value = a.name;
-			input.placeholder = 'none: named by its hash';
+			input.placeholder = t('file.name_none');
 			input.autocomplete = 'off';
 			input.spellcheck = false;
 			input.onchange = () => {
@@ -2209,12 +2240,12 @@ function showAttachments() {
 				input.value = a.name;
 				estimate();
 			};
-			box.append(view.el('label.field', 'File name ', input));
+			box.append(view.el('label.field', `${t('file.name')} `, input));
 		}
 		box.append(view.el('div.row', ...(a.voice ? [voiceListen(a)] : []), remove));
 		return box;
 	}));
-	$('attach-info').textContent = attachments.length ? `${attachments.length} of at most ${FILES_MAX} files, ${view.bytes(total)} of ${view.bytes(FILES_MAX_BYTES)}.` : '';
+	$('attach-info').textContent = attachments.length ? t('file.count', { count: attachments.length, n: FILES_MAX, size: view.bytes(total), most: view.bytes(FILES_MAX_BYTES) }) : '';
 	$('attach').closest('label').hidden = attachments.length >= FILES_MAX;
 	showRecording();
 	estimate();
@@ -2238,13 +2269,13 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function receiverReady(seconds = 10) {
 	if (!receiver)
 		startListening();
-	for (let t = 0; !receiver && t < seconds * 10; ++t)
+	for (let i = 0; !receiver && i < seconds * 10; ++i)
 		await pause(100);
 	return receiver;
 }
 
 function showRecording() {
-	$('record-voice').textContent = recording ? 'Stop recording' : 'Record voice';
+	$('record-voice').textContent = recording ? t('voice.stop') : t('compose.record_voice');
 	$('record-voice').classList.toggle('primary', !!recording);
 	$('record-voice').hidden = !recording && attachments.length >= FILES_MAX;
 }
@@ -2259,19 +2290,19 @@ $('record-voice').onclick = async () => {
 	const r = { stopped: false };
 	recording = r;
 	showRecording();
-	$('record-info').textContent = 'Starting the microphone …';
+	$('record-info').textContent = t('voice.starting');
 	const rec = await receiverReady();
 	if (!rec || r.stopped || !VOICE_RATES.includes(rec.rate)) {
 		recording = null;
 		showRecording();
-		$('record-info').textContent = rec && !r.stopped ? `Can't record at ${rec.rate} Hz.` : r.stopped ? '' : "Can't record: the microphone didn't start.";
+		$('record-info').textContent = rec && !r.stopped ? t('voice.cant_rate', { rate: rec.rate }) : r.stopped ? '' : t('voice.no_microphone');
 		return;
 	}
 	const tape = rec.record();
 	await new Promise((resolve) => {
 		const tick = setInterval(() => {
 			const s = tape.seconds();
-			$('record-info').textContent = `Recording ${s.toFixed(1)} s of at most ${VOICE_SECONDS_MAX} s …`;
+			$('record-info').textContent = t('voice.recording', { seconds: s.toFixed(1), max: VOICE_SECONDS_MAX });
 			if (r.stopped || s >= VOICE_SECONDS_MAX || receiver !== rec) {
 				clearInterval(tick);
 				resolve();
@@ -2282,19 +2313,19 @@ $('record-voice').onclick = async () => {
 	recording = null;
 	showRecording();
 	if (samples.length < rec.rate / 4) {
-		$('record-info').textContent = 'Too short to keep.';
+		$('record-info').textContent = t('voice.too_short');
 		return;
 	}
-	$('record-info').textContent = 'Coding the voice …';
+	$('record-info').textContent = t('voice.coding');
 	try {
 		const a = { type: '', name: '', voice: true, samples: samples.subarray(0, Math.min(samples.length, VOICE_SECONDS_MAX * rec.rate)), rate: rec.rate };
 		await encodeVoice(a, voiceBitrate());
 		if (attachments.length >= FILES_MAX)
-			throw new Error(`at most ${FILES_MAX} files per post`);
+			throw new Error(t('voice.files_max', { n: FILES_MAX }));
 		attachments.push(a);
 		$('record-info').textContent = '';
 	} catch (err) {
-		$('record-info').textContent = `Can't keep the recording: ${err.message}`;
+		$('record-info').textContent = t('voice.cant_keep', { why: err.message });
 	}
 	showAttachments();
 };
@@ -2303,7 +2334,7 @@ $('record-voice').onclick = async () => {
 async function encodeVoice(a, bitrate) {
 	const bytes = await voiceWorker.encode(a.samples, a.rate, bitrate);
 	if (!bytes)
-		throw new Error('no voice in it');
+		throw new Error(t('voice.none'));
 	Object.assign(a, { bytes, bitrate, seconds: a.samples.length / a.rate });
 	a.original = { bytes, type: '', name: '' };
 }
@@ -2313,7 +2344,7 @@ function bitratePicker(a) {
 	if (!a.voice || !a.samples)
 		return null;
 	const select = view.el('select', ...BITRATES.map((b) => {
-		const o = view.el('option', `${b} bit/s, ${view.bytes(Math.floor(b * a.seconds / 8))}`);
+		const o = view.el('option', t('voice.bitrate_option', { bitrate: b, size: view.bytes(Math.floor(b * a.seconds / 8)) }));
 		o.value = b;
 		return o;
 	}));
@@ -2325,29 +2356,29 @@ function bitratePicker(a) {
 		try {
 			await encodeVoice(a, b);
 		} catch (err) {
-			$('attach-info').textContent = `Can't code it: ${err.message}`;
+			$('attach-info').textContent = t('voice.cant_code', { why: err.message });
 		}
 		showAttachments();
 	};
-	return view.el('label.field', 'Bitrate ', select);
+	return view.el('label.field', `${t('voice.bitrate')} `, select);
 }
 
 // Listen plays what stations will hear: the coded voice, decoded
 function voiceListen(a) {
-	const b = view.el('button.small', 'Listen');
+	const b = view.el('button.small', t('station.listen'));
 	b.onclick = async () => {
 		b.disabled = true;
 		try {
 			const got = await voiceWorker.decode(a.bytes);
 			if (!got)
-				throw new Error("the decoder doesn't take it");
+				throw new Error(t('voice.decoder_refuses'));
 			const player = view.el('audio');
 			player.controls = true;
 			player.src = URL.createObjectURL(new Blob([got.wav], { type: 'audio/wav' }));
 			b.replaceWith(player);
 			player.play().catch(() => {});
 		} catch (err) {
-			b.replaceWith(view.el('span.dim', `Can't play it: ${err.message}`));
+			b.replaceWith(view.el('span.dim', t('voice.cant_play', { why: err.message })));
 		}
 	};
 	return b;
@@ -2396,7 +2427,7 @@ $('attach').onchange = async () => {
 	$('attach').value = '';
 	showAttachments();
 	if (files.length > FILES_MAX)
-		$('attach-info').textContent += ` Only the first ${FILES_MAX} were taken.`;
+		$('attach-info').textContent += ` ${t('file.only_first', { n: FILES_MAX })}`;
 };
 $('text').oninput = typed;
 $('hex').oninput = typed;
@@ -2413,11 +2444,11 @@ $('hex').oninput = typed;
 // the click handler; each next of step takes a new one.
 async function transmit(ctx, d, how, say, stop, step = null) {
 	if (!ctx || sending || stepping || waitingToSend)
-		throw new Error('already sending');
+		throw new Error(t('tx.already_sending'));
 	const E = await encoderFor(ctx.sampleRate);
 	const callSign = d.o.callSign || 'ANONYMOUS';
 	// splitting a large post takes seconds: say so before it starts
-	say('Preparing …');
+	say(t('tx.preparing'));
 	await new Promise((r) => setTimeout(r, 50));
 	// frames packed by the caller, or the draft's own
 	// K null: new blocks of a set sent before, whose receivers need any
@@ -2431,7 +2462,7 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 	if (!d.raw && !d.frames) {
 		const extras = [
 			...await station.relayFill() ? (await station.relayable()).map((r) => r.bytes) : [],
-			...await station.topicFill() ? (await repeatTopics()).map((t) => t.bytes) : [],
+			...await station.topicFill() ? (await repeatTopics()).map((x) => x.bytes) : [],
 		];
 		if (extras.length)
 			s.frames = fill(E, s.frames, extras, opts).frames;
@@ -2456,8 +2487,8 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 			b.disabled = true;
 		stop.onclick = () => sending?.stop();
 		stop.hidden = false;
-		say(`Sending ${what}, ${c.seconds.toFixed(1)} s …${clear === 'unchecked' ? ' The channel went unchecked: not listening.' : ''}`);
-		status('sending', 'ok');
+		say(`${t('tx.sending', { what, seconds: c.seconds.toFixed(1) })}${clear === 'unchecked' ? ` ${t('tx.unchecked')}` : ''}`);
+		status(t('tx.sending_status'), 'ok');
 		try {
 			const complete = await sending.done;
 			if (!complete)
@@ -2495,14 +2526,14 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 			deafUntil = Date.now() + 1500;
 			keepAwake();
 			stop.hidden = true;
-			status(receiver ? 'listening' : 'not listening');
+			status(receiver ? t('rx.listening') : t('rx.not_listening'));
 			refreshStorage();
 		}
 	};
 	if (!step || n === 1) {
 		try {
-			const complete = await air(s.frames, n === 1 ? 'one frame' : `${n} fragments`);
-			say(complete ? 'Sent.' : 'Stopped.');
+			const complete = await air(s.frames, n === 1 ? t('tx.what_one_frame') : t('tx.what_fragments', { n }));
+			say(complete ? t('tx.sent') : t('tx.stopped'));
 			return complete;
 		} finally {
 			estimate();
@@ -2517,9 +2548,9 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 	try {
 		for (let i = 0; i < n; ++i) {
 			if (i) {
-				say(`Fragment ${i} of ${n} sent${s.K === null ? '' : `, ${i >= s.K ? 'enough to decode' : `any ${s.K} needed`}`}. Ready for the next? Press Send.`);
+				say(s.K === null ? t('tx.fragment_sent', { i, n }) : i >= s.K ? t('tx.fragment_sent_enough', { i, n }) : t('tx.fragment_sent_needed', { i, n, k: s.K }));
 				const go = await new Promise((resolve) => {
-					step.next.textContent = `Send fragment ${i + 1} of ${n}`;
+					step.next.textContent = t('tx.send_fragment', { i: i + 1, n });
 					step.next.disabled = false;
 					// each fragment its own context, from its own tap
 					step.next.onclick = () => resolve(audioOut());
@@ -2530,16 +2561,16 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 				if (go)
 					ctx = go;
 				if (!go) {
-					say(`Finished after ${i} of ${n} fragments${s.K !== null && i < s.K ? `, fewer than the ${s.K} needed` : ''}.`);
+					say(s.K !== null && i < s.K ? t('tx.finished_short', { i, n, k: s.K }) : t('tx.finished', { i, n }));
 					return s.K === null || i >= s.K ? true : 'short';
 				}
 			}
-			if (!await air([s.frames[i]], `fragment ${i + 1} of ${n}`)) {
-				say(`Stopped at fragment ${i + 1} of ${n}.`);
+			if (!await air([s.frames[i]], t('tx.what_fragment', { i: i + 1, n }))) {
+				say(t('tx.stopped_at', { i: i + 1, n }));
 				return false;
 			}
 		}
-		say(`Sent all ${n} fragments.`);
+		say(t('tx.sent_all', { n }));
 		return true;
 	} finally {
 		stepping = false;
@@ -2593,28 +2624,28 @@ async function sendAgain(set) {
 	stepBox.onchange = () => setOneAtATime(stepBox.checked);
 	const info = view.el('p.dim');
 	const status = view.el('p.dim');
-	const send = view.el('button.primary', 'Send');
-	const stop = view.el('button', 'Stop');
-	const finish = view.el('button', 'Finish');
-	const close = view.el('button', 'Close');
+	const send = view.el('button.primary', t('compose.send'));
+	const stop = view.el('button', t('app.stop'));
+	const finish = view.el('button', t('compose.finish'));
+	const close = view.el('button', t('app.close'));
 	stop.hidden = finish.hidden = true;
 	const dialog = view.el('dialog.trust-dialog',
-		view.el('h3', 'Send again'),
-		view.el('p', `New blocks of this post, any ${K} of which decode it: a station still short of blocks completes it with any of them, one that heard none needs ${K}.`),
-		view.el('label.field', 'New blocks ', count),
-		view.el('label.check', stepBox, view.el('span', 'one at a time, pressing Send for each')),
+		view.el('h3', t('again.title')),
+		view.el('p', t('again.blocks_about', { k: K })),
+		view.el('label.field', `${t('again.new_blocks')} `, count),
+		view.el('label.check', stepBox, view.el('span', t('again.one_at_a_time'))),
 		info,
 		view.el('div.row', send, stop, finish, close),
 		status);
-	const say = (t) => {
-		status.textContent = t;
+	const say = (s) => {
+		status.textContent = s;
 	};
 	const blocks = () => Math.max(1, Math.min(N - 1, Math.floor(Number(count.value)) || 1));
 	// the seconds per frame, or the fewest that hold a block
 	const seconds = (E) => {
 		const s = secondsFor(E, frameLength, o.snr);
 		if (s === null)
-			throw new Error(`a block of ${blen} bytes doesn't fit any frame at ${o.snr} dB`);
+			throw new Error(t('again.block_too_long', { n: blen, snr: o.snr }));
 		return Math.max(o.seconds, s);
 	};
 	const show = async () => {
@@ -2622,7 +2653,8 @@ async function sendAgain(set) {
 			const E = await encoderFor(48000);
 			const opts = { seconds: seconds(E), snr: o.snr, lead: leadSymbols() };
 			const n = blocks();
-			info.textContent = `${n} ${n === 1 ? 'frame' : 'frames'} of ${frameLength} bytes, ${opts.seconds} s each${opts.seconds > o.seconds ? ' (longer, to hold a block)' : ''}, ${airtime(E, new Array(n).fill(frameLength), opts).toFixed(1)} s in all.`;
+			const what = { n, bytes: frameLength, each: opts.seconds, seconds: airtime(E, new Array(n).fill(frameLength), opts).toFixed(1) };
+			info.textContent = opts.seconds > o.seconds ? t('again.frames_longer', what) : t('again.frames', what);
 		} catch (err) {
 			info.textContent = err.message;
 		}
@@ -2634,17 +2666,17 @@ async function sendAgain(set) {
 		send.disabled = true;
 		try {
 			if (!ctx || stepping)
-				throw new Error('already sending');
+				throw new Error(t('tx.already_sending'));
 			const E = await encoderFor(48000);
-			say('Preparing …');
+			say(t('tx.preparing'));
 			const r = await station.resend(set, blocks());
 			if (!r)
-				throw new Error("this station no longer keeps all the blocks it decoded, or they don't rebuild the same root");
+				throw new Error(t('again.blocks_gone'));
 			if (!r.frames.length)
-				throw new Error('every block of this post was sent already');
+				throw new Error(t('again.all_sent'));
 			await transmit(ctx, { frames: r.frames, K: null, o: { ...o, seconds: seconds(E) } }, 'fragments', say, stop, stepBox.checked ? { next: send, finish } : null);
 		} catch (err) {
-			say(`Can't send: ${err.message}`);
+			say(t('tx.cant_send', { why: err.message }));
 		}
 		send.disabled = false;
 	};
@@ -2698,32 +2730,32 @@ async function sendPostAgain(id) {
 	const at = signedOfPost(id);
 	const info = view.el('p.dim');
 	const status = view.el('p.dim');
-	const send = view.el('button.primary', 'Send');
-	const collectIt = view.el('button', 'Collect');
-	const stop = view.el('button', 'Stop');
-	const close = view.el('button', 'Close');
+	const send = view.el('button.primary', t('compose.send'));
+	const collectIt = view.el('button', t('compose.collect'));
+	const stop = view.el('button', t('app.stop'));
+	const close = view.el('button', t('app.close'));
 	stop.hidden = true;
 	const dialog = view.el('dialog.trust-dialog',
-		view.el('h3', 'Send again'),
-		view.el('p', 'This post as it came, signature and post ID unchanged: in one frame of its own, or collected to go out with the Outbox.'),
+		view.el('h3', t('again.title')),
+		view.el('p', t('again.post_about')),
 		info,
 		view.el('div.row', send, collectIt, stop, close),
 		status);
-	const say = (t) => {
-		status.textContent = t;
+	const say = (s) => {
+		status.textContent = s;
 	};
 	let record = null;
 	try {
 		if (!at)
-			throw new Error('this station no longer keeps the frame it came in');
+			throw new Error(t('again.frame_gone'));
 		const bytes = await store.readFrame(at.name);
 		if (!bytes)
-			throw new Error('this station no longer keeps the frame it came in');
+			throw new Error(t('again.frame_gone'));
 		record = bytes.slice(at.offset, at.end);
 		const p = plan(await encoderFor(48000), { payload: record, raw: true, o: await own() }, 'longer', true);
-		info.textContent = `${view.bytes(record.length)} in one frame of ${p.airtime.toFixed(1)} s.`;
+		info.textContent = t('again.one_frame', { size: view.bytes(record.length), seconds: p.airtime.toFixed(1) });
 	} catch (err) {
-		info.textContent = `Can't send it again: ${err.message}`;
+		info.textContent = t('again.cant', { why: err.message });
 		send.disabled = collectIt.disabled = true;
 	}
 	collectIt.onclick = async () => {
@@ -2731,14 +2763,14 @@ async function sendPostAgain(id) {
 		try {
 			const posts = await collected();
 			if (posts.some((p) => p.again && p.id === id)) {
-				say('It already waits in the Outbox.');
+				say(t('again.waits_already'));
 				return;
 			}
 			await setCollected([...posts, { again: toBase64(record), id, collected: Date.now() }]);
 			say(waiting(posts.length + 1));
 			showOutbox();
 		} catch (err) {
-			say(`Can't collect: ${err.message}`);
+			say(t('boards.cant_collect', { why: err.message }));
 		} finally {
 			collectIt.disabled = false;
 		}
@@ -2749,7 +2781,7 @@ async function sendPostAgain(id) {
 		try {
 			await transmit(ctx, { payload: record, raw: true, o: await own() }, 'longer', say, stop);
 		} catch (err) {
-			say(`Can't send: ${err.message}`);
+			say(t('tx.cant_send', { why: err.message }));
 		}
 		send.disabled = false;
 	};
@@ -2809,16 +2841,16 @@ $('test-output').onclick = async () => {
 		const audio = (await encoderFor(ctx.sampleRate)).noise(leadSymbols());
 		deafUntil = Infinity;
 		sending = play(ctx, audio, outputLevel());
-		status('sending', 'ok');
+		status(t('tx.sending_status'), 'ok');
 		await sending.done;
 	} catch (err) {
-		status(`can't test: ${err.message}`, 'warn');
+		status(t('tx.cant_test', { why: err.message }), 'warn');
 	} finally {
 		sending = null;
 		deafUntil = Date.now() + 1500;
 		$('test-output').disabled = false;
-		if ($('status').textContent === 'sending')
-			status(receiver ? 'listening' : 'not listening');
+		if ($('status').textContent === t('tx.sending_status'))
+			status(receiver ? t('rx.listening') : t('rx.not_listening'));
 	}
 };
 
@@ -2840,8 +2872,8 @@ const setOneAtATime = (on) => {
 $('send-button').onclick = async () => {
 	const ctx = audioOut();
 	$('send-button').disabled = true;
-	const say = (t) => {
-		$('send-status').textContent = t;
+	const say = (s) => {
+		$('send-status').textContent = s;
 	};
 	try {
 		const d = await draft();
@@ -2852,7 +2884,7 @@ $('send-button').onclick = async () => {
 		if (await transmit(ctx, d, how, say, $('send-stop'), step))
 			clearForm();
 	} catch (err) {
-		say(`Can't send: ${err.message}`);
+		say(t('tx.cant_send', { why: err.message }));
 		estimate();
 	}
 };
@@ -2899,13 +2931,13 @@ const toBase64 = (b) => {
 };
 const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 // what the Compose tab says waits in the Outbox
-const waiting = (n) => n ? `Collected. ${n === 1 ? 'One post waits' : `${n} posts wait`} in the Outbox.` : '';
+const waiting = (n) => n ? t('outbox.collected', { n }) : '';
 const setCollected = async (posts) => {
 	await store.putData('outbox', { posts });
 	// a note on the Compose tab about what waits stays true once posts are
 	// sent or removed
-	if ($('send-status').textContent.startsWith('Collected.'))
-		$('send-status').textContent = waiting(posts.length);
+	if (notes.send !== null && $('send-status').textContent === notes.send)
+		note('send', 'send-status', waiting(posts.length));
 	inboxWaiting();
 };
 // whether each key's call sign, name and avatar go along, off again after
@@ -2927,11 +2959,11 @@ async function collect(keepTo = false) {
 		const posts = [...await collected(), { key: d.key, kind: p.kind, subject: p.subject, text: p.text, parts: p.parts.map(toBase64), parent: p.parent && view.hex(p.parent), to, timestamp: p.timestamp, collected: Date.now() }];
 		await setCollected(posts);
 		clearForm(keepTo);
-		$('send-status').textContent = waiting(posts.length);
+		note('send', 'send-status', waiting(posts.length));
 		showOutbox();
 		return true;
 	} catch (err) {
-		$('send-status').textContent = `Can't collect: ${err.message}`;
+		$('send-status').textContent = t('boards.cant_collect', { why: err.message });
 		estimate();
 		return false;
 	}
@@ -2963,9 +2995,9 @@ function showInboxReply(c) {
 		return;
 	const { key, target, label } = inboxAnswer(c);
 	const said = [...view.gist(target)];
-	const to = ['Replying to ', view.el('strong', author(target).textContent), `: ${said.length > 80 ? `${said.slice(0, 79).join('')}…` : said.join('')}`];
+	const to = tParts('inbox.replying_to', { who: view.el('strong', author(target).textContent), what: said.length > 80 ? `${said.slice(0, 79).join('')}…` : said.join('') });
 	if (inboxReply.target && target.id === inboxReply.target) {
-		const latest = view.el('button.small', 'the newest instead');
+		const latest = view.el('button.small', t('inbox.newest_instead'));
 		latest.onclick = () => {
 			inboxReply.target = null;
 			showInboxReply(c);
@@ -2975,9 +3007,9 @@ function showInboxReply(c) {
 	$('inbox-reply-to').replaceChildren(...to);
 	$('inbox-collect').disabled = !key;
 	if (!key)
-		$('inbox-status').textContent = 'No key to sign with: add one in Station.';
-	else if (!$('inbox-status').textContent.startsWith('Collected'))
-		$('inbox-status').textContent = `Signed as ${label}.`;
+		$('inbox-status').textContent = t('inbox.no_key');
+	else if (notes.inbox === null || $('inbox-status').textContent !== notes.inbox)
+		$('inbox-status').textContent = t('inbox.signed_as', { label });
 	inboxWaiting();
 }
 
@@ -2991,9 +3023,9 @@ async function inboxWaiting() {
 	if (c !== inboxReply.c)
 		return;
 	$('inbox-waiting').hidden = !n;
-	const go = view.el('button.small', 'Outbox');
+	const go = view.el('button.small', t('tab.outbox'));
 	go.onclick = () => showTab('outbox');
-	$('inbox-waiting').replaceChildren(`${n === 1 ? 'One reply waits' : `${n} replies wait`} in the `, go, '.');
+	$('inbox-waiting').replaceChildren(...tParts('inbox.waiting', { n, outbox: go }));
 }
 
 $('inbox-collect').onclick = async () => {
@@ -3002,7 +3034,7 @@ $('inbox-collect').onclick = async () => {
 	if (!c)
 		return;
 	if (!text.trim()) {
-		$('inbox-status').textContent = 'Write something first.';
+		$('inbox-status').textContent = t('inbox.write_first');
 		return;
 	}
 	const { key, target } = inboxAnswer(c);
@@ -3013,16 +3045,16 @@ $('inbox-collect').onclick = async () => {
 		await setCollected([...await collected(), { key, kind: 'reply', subject: '', text, parts: [], parent: target.id, to: null, timestamp: Math.floor(Date.now() / 1000), collected: Date.now() }]);
 		$('inbox-text').value = '';
 		inboxReply.target = null;
-		$('inbox-status').textContent = 'Collected: it goes out with Send all in the Outbox.';
+		note('inbox', 'inbox-status', t('inbox.collected'));
 		showInboxReply(c);
 	} catch (err) {
-		$('inbox-status').textContent = `Can't collect: ${err.message}`;
+		$('inbox-status').textContent = t('boards.cant_collect', { why: err.message });
 	}
 	$('inbox-collect').disabled = false;
 };
 
 $('inbox-text').oninput = () => {
-	if ($('inbox-status').textContent.startsWith('Collected')) {
+	if (notes.inbox !== null && $('inbox-status').textContent === notes.inbox) {
 		$('inbox-status').textContent = '';
 		showInboxReply(inboxReply.c);
 	}
@@ -3054,27 +3086,27 @@ $('photo').onchange = async () => {
 	if (!f)
 		return;
 	if (attachments.length >= FILES_MAX) {
-		$('send-status').textContent = `Can't add the photo: at most ${FILES_MAX} files per post.`;
+		$('send-status').textContent = t('photo.too_many', { n: FILES_MAX });
 		return;
 	}
-	$('send-status').textContent = 'Preparing the photo …';
+	$('send-status').textContent = t('photo.preparing');
 	try {
 		attachments.push(await attachFile(f));
 	} catch (err) {
-		$('send-status').textContent = `Can't add the photo: ${err.message}`;
+		$('send-status').textContent = t('photo.cant_add', { why: err.message });
 		return;
 	}
 	showAttachments();
 	const auto = kind === 'topic' && !$('subject').value.trim();
 	if (auto)
-		$('subject').value = `Photo ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+		$('subject').value = t('photo.subject', { time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
 	// a subject of the time goes again if not collected, so a later photo
 	// gets its own time
 	if (!await collect(true) && auto)
 		$('subject').value = '';
 };
 
-const TO_SHOWN = { call: 'to the call sign', name: 'to the name', group: 'to the board', key: 'to the fingerprint' };
+const TO_SHOWN = { call: () => t('outbox.to_call'), name: () => t('outbox.to_name'), group: () => t('outbox.to_group'), key: () => t('outbox.to_key') };
 // typed text, in its own direction
 const typedText = (spec, text) => {
 	const e = view.el(spec, text);
@@ -3114,15 +3146,16 @@ async function showOutbox() {
 				w[what] = box.checked;
 				outboxEstimate();
 			};
-			return view.el('label.check', box, ' ', view.el('span', `Include the ${what === 'call' ? 'call sign' : what}`, shown ? ' ' : '', shown, `, ${view.bytes(bytes)} more`));
+			const size = view.bytes(bytes);
+			return view.el('label.check', box, ' ', view.el('span', ...what === 'call' ? tParts('compose.include_call', { call: shown, size }) : what === 'name' ? tParts('compose.include_name', { name: shown, size }) : tParts('compose.include_avatar', { size })));
 		};
 		const icon = view.identicon(fromHex(key));
-		const head = view.el('div.key-card-head', k?.avatar ? view.withAvatar(icon, k.avatar) : icon, view.el('strong', k ? k.label : 'a key no longer held'), view.el('span.key', key.slice(0, 8)));
+		const head = view.el('div.key-card-head', k?.avatar ? view.withAvatar(icon, k.avatar) : icon, view.el('strong', k ? k.label : t('outbox.key_gone')), view.el('span.key', key.slice(0, 8)));
 		const out = [head];
 		if (!k)
-			out.push(view.el('p.warn', 'This key is gone from the station, so these posts can\'t be signed: remove them.'));
+			out.push(view.el('p.warn', t('outbox.key_gone_warning')));
 		else if (r.retired !== null || r.compromised !== null)
-			out.push(view.el('p.warn', 'This key is revoked and signs nothing new: remove these posts.'));
+			out.push(view.el('p.warn', t('outbox.key_revoked')));
 		else {
 			if (k.callSign)
 				out.push(include('call', view.el('span.call', k.callSign), fromCall(k.callSign).length));
@@ -3132,7 +3165,7 @@ async function showOutbox() {
 				out.push(include('avatar', '', k.avatar.length));
 		}
 		for (const p of mine) {
-			const remove = view.el('button.small.remove', 'Remove');
+			const remove = view.el('button.small.remove', t('app.remove'));
 			remove.disabled = stepping;
 			remove.onclick = async () => {
 				await setCollected((await collected()).filter((x) => !(x.key === p.key && x.collected === p.collected)));
@@ -3140,13 +3173,13 @@ async function showOutbox() {
 			};
 			const [to, handle] = p.to ? Object.entries(p.to)[0] : [];
 			const where = p.kind === 'reply' ? []
-				: to ? [`${TO_SHOWN[to]} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle), ' · ']
-				: ['to everyone · '];
+				: to ? [`${TO_SHOWN[to]()} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle), ' · ']
+				: [`${t('outbox.to_everyone')} · `];
 			out.push(view.el('div.outbox-post',
-				p.kind === 'topic' ? typedText('strong', p.subject) : view.postRef(p.parent, '↩ to '),
-				view.el('span.dim', ...where, `collected ${view.when(p.collected)}`),
+				p.kind === 'topic' ? typedText('strong', p.subject) : view.postRef(p.parent, `↩ ${t('outbox.reply_to')} `),
+				view.el('span.dim', ...where, t('outbox.collected_at', { when: view.when(p.collected) })),
 				p.text ? typedText('p.outbox-text', p.text.length > 300 ? `${p.text.slice(0, 300)} …` : p.text) : '',
-				p.parts?.length ? view.el('span.dim', `${p.parts.length === 1 ? 'one file' : `${p.parts.length} files`}, ${view.bytes(p.parts.reduce((n, x) => n + fromBase64(x).length, 0))}`) : '',
+				p.parts?.length ? view.el('span.dim', t('outbox.files', { n: p.parts.length, size: view.bytes(p.parts.reduce((n, x) => n + fromBase64(x).length, 0)) })) : '',
 				view.el('div.row', remove)));
 		}
 		return view.el('div.key-card', ...out);
@@ -3157,7 +3190,7 @@ async function showOutbox() {
 // the posts sent again, as they came: what each is, whose and when
 // collected, each with a Remove button
 function againCard(again) {
-	const out = [view.el('div.key-card-head', view.el('strong', 'Sent again, as they came'))];
+	const out = [view.el('div.key-card-head', view.el('strong', t('outbox.again_head')))];
 	for (const p of again) {
 		const a = station.analyze(fromBase64(p.again));
 		let post = null, key = null;
@@ -3166,15 +3199,15 @@ function againCard(again) {
 				post = n;
 				key = path.find((x) => x.type === T.SIGNED)?.key;
 			}
-		const remove = view.el('button.small.remove', 'Remove');
+		const remove = view.el('button.small.remove', t('app.remove'));
 		remove.disabled = stepping;
 		remove.onclick = async () => {
 			await setCollected((await collected()).filter((x) => !(x.again && x.collected === p.collected)));
 			showOutbox();
 		};
 		out.push(view.el('div.outbox-post',
-			post?.type === T.TOPIC ? view.el('strong', view.textOf(post.subject, 'subject')) : view.el('strong', 'Reply'),
-			view.el('span.dim', ...key ? ['by ', view.el('span.key', view.hex(key).slice(0, 8)), ' · '] : [], `${view.bytes(fromBase64(p.again).length)} · collected ${view.when(p.collected)}`),
+			post?.type === T.TOPIC ? view.el('strong', view.textOf(post.subject, 'subject')) : view.el('strong', t('compose.reply')),
+			view.el('span.dim', ...key ? [...tParts('outbox.by', { key: view.el('span.key', view.hex(key).slice(0, 8)) }), ' · '] : [], `${view.bytes(fromBase64(p.again).length)} · ${t('outbox.collected_at', { when: view.when(p.collected) })}`),
 			view.el('div.row', remove)));
 	}
 	return view.el('div.key-card', ...out);
@@ -3190,7 +3223,7 @@ async function outboxDraft(dry = false) {
 		return { why: '' };
 	const ownPosts = posts.filter((p) => !p.again);
 	if (ownPosts.length && !keys)
-		return { why: 'CRYPTO failed to load, so nothing can be signed.' };
+		return { why: t('compose.no_crypto') };
 	const list = ownPosts.length ? await keys.list() : [];
 	const byKey = new Map();
 	for (const p of ownPosts)
@@ -3200,7 +3233,7 @@ async function outboxDraft(dry = false) {
 		const k = list.find((x) => x.key === key);
 		const r = station.keyInfo(key).revoked;
 		if (!k || r.retired !== null || r.compromised !== null)
-			return { why: 'Remove the posts of keys that can\'t sign first.' };
+			return { why: t('outbox.remove_unsignable') };
 		const w = outboxWith.get(key) ?? {};
 		records.push(bundled({
 			posts: mine.map((p) => ({
@@ -3244,13 +3277,13 @@ async function outboxEstimate() {
 	}
 	const n = d.posts.length;
 	showPlan(await encoderFor(48000), d, OUTBOX_UI);
-	$('outbox-info').prepend(`${n === 1 ? 'One post' : `${n} posts`}, `);
+	$('outbox-info').prepend(`${t('outbox.posts', { n })}, `);
 	// every parking spot taken: Send all waits for one to be deleted
 	const full = (await parked()).length >= PARK_SPOTS;
 	if (mine !== outboxEstimating)
 		return;
 	$('outbox-full').hidden = !full;
-	$('outbox-full').textContent = full ? `All ${PARK_SPOTS} parking spots are taken: delete a parked one below to send.` : '';
+	$('outbox-full').textContent = full ? t('outbox.full', { n: PARK_SPOTS }) : '';
 	if (full)
 		$('outbox-send').disabled = true;
 }
@@ -3267,12 +3300,12 @@ $('outbox-send').onclick = () => sendAll(audioOut());
 
 async function sendAll(ctx) {
 	$('outbox-send').disabled = true;
-	const say = (t) => {
-		$('outbox-status').textContent = t;
+	const say = (s) => {
+		$('outbox-status').textContent = s;
 	};
 	try {
 		if ((await parked()).length >= PARK_SPOTS)
-			throw new Error(`all ${PARK_SPOTS} parking spots are taken: delete a parked one first`);
+			throw new Error(t('outbox.full_error', { n: PARK_SPOTS }));
 		const d = await outboxDraft();
 		if (!d.payload)
 			throw new Error(d.why);
@@ -3287,11 +3320,11 @@ async function sendAll(ctx) {
 			const sent = new Set(d.posts.map((x) => `${x.key}_${x.collected}`));
 			await setCollected((await collected()).filter((x) => !sent.has(`${x.key}_${x.collected}`)));
 			outboxWith.clear();
-			say(`${$('outbox-status').textContent} Parked below, to be sent again.`);
+			say(`${$('outbox-status').textContent} ${t('outbox.parked_below')}`);
 			showOutbox();
 		}
 	} catch (err) {
-		say(`Can't send: ${err.message}`);
+		say(t('tx.cant_send', { why: err.message }));
 		outboxEstimate();
 	}
 }
@@ -3319,14 +3352,14 @@ function postLine(p) {
 		let post = null;
 		for (const [n] of a.nodes ? walk(a.nodes) : [])
 			post ??= n.type === T.TOPIC || n.type === T.REPLY ? n : null;
-		return view.el('div.outbox-post', post?.type === T.TOPIC ? view.el('strong', view.textOf(post.subject, 'subject')) : view.el('strong', 'Reply'), view.el('span.dim', 'sent again, as it came'));
+		return view.el('div.outbox-post', post?.type === T.TOPIC ? view.el('strong', view.textOf(post.subject, 'subject')) : view.el('strong', t('compose.reply')), view.el('span.dim', t('parked.as_it_came')));
 	}
 	const [to, handle] = p.to ? Object.entries(p.to)[0] : [];
 	const where = p.kind === 'reply' ? []
-		: to ? [' · ', `${TO_SHOWN[to]} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle)]
-		: [' · to everyone'];
-	return view.el('div.outbox-post', p.kind === 'topic' ? typedText('strong', p.subject) : view.postRef(p.parent, '↩ to '),
-		view.el('span.dim', 'signed by ', view.el('span.key', p.key.slice(0, 8)), ...where));
+		: to ? [' · ', `${TO_SHOWN[to]()} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle)]
+		: [` · ${t('outbox.to_everyone')}`];
+	return view.el('div.outbox-post', p.kind === 'topic' ? typedText('strong', p.subject) : view.postRef(p.parent, `↩ ${t('outbox.reply_to')} `),
+		view.el('span.dim', ...tParts('parked.signed_by', { key: view.el('span.key', p.key.slice(0, 8)) }), ...where));
 }
 
 // one parked spot: its posts, frames and sendings, Send all again, Delete
@@ -3336,17 +3369,18 @@ async function parkedSpot(p, E) {
 	const info = view.el('p.dim');
 	try {
 		const seconds = airtime(E, lengths, { seconds: p.seconds, snr: p.snr, lead: leadSymbols() });
-		info.textContent = `${p.posts.length === 1 ? 'One post' : `${p.posts.length} posts`} in ${n === 1 ? 'one frame' : `${n} fragments${p.K < n ? `, any ${p.K} of which decode ${p.posts.length === 1 ? 'it' : 'them'}` : ''}`}, ${seconds.toFixed(1)} s. Sent ${p.sent.map((t) => view.when(t)).join(', ')}.`;
+		const frames = n === 1 ? t('tx.what_one_frame') : p.K >= n ? t('tx.what_fragments', { n }) : p.posts.length === 1 ? t('parked.fragments_any_it', { n, k: p.K }) : t('parked.fragments_any_them', { n, k: p.K });
+		info.textContent = t('parked.info', { posts: t('outbox.posts', { n: p.posts.length }), frames, seconds: seconds.toFixed(1), sent: p.sent.map((w) => view.when(w)).join(', ') });
 	} catch (err) {
 		info.textContent = err.message;
 	}
-	const send = view.el('button.primary', 'Send all again');
-	const stop = view.el('button', 'Stop');
-	const finish = view.el('button', 'Finish');
-	const remove = view.el('button.remove', 'Delete');
-	const yes = view.el('button.danger', 'Delete');
-	const no = view.el('button', 'Cancel');
-	const confirm = view.el('div.remove-confirm', view.el('p.warn', 'Delete these parked posts? They can\'t be sent again then.'), view.el('div.row', yes, no));
+	const send = view.el('button.primary', t('parked.send_again'));
+	const stop = view.el('button', t('app.stop'));
+	const finish = view.el('button', t('compose.finish'));
+	const remove = view.el('button.remove', t('parked.delete'));
+	const yes = view.el('button.danger', t('parked.delete'));
+	const no = view.el('button', t('app.cancel'));
+	const confirm = view.el('div.remove-confirm', view.el('p.warn', t('parked.delete_confirm')), view.el('div.row', yes, no));
 	const status = view.el('p.dim');
 	stop.hidden = finish.hidden = confirm.hidden = true;
 	send.disabled = !!sending || stepping;
@@ -3365,8 +3399,8 @@ async function parkedSpot(p, E) {
 		const ctx = audioOut();
 		send.disabled = true;
 		parkedBusy = p.parked;
-		const say = (t) => {
-			status.textContent = t;
+		const say = (s) => {
+			status.textContent = s;
 		};
 		try {
 			const frames = p.frames.map(fromBase64);
@@ -3375,7 +3409,7 @@ async function parkedSpot(p, E) {
 			if (done === true || done === 'short')
 				await setParked((await parked()).map((x) => x.parked === p.parked ? { ...x, sent: [...x.sent, Date.now()] } : x));
 		} catch (err) {
-			say(`Can't send: ${err.message}`);
+			say(t('tx.cant_send', { why: err.message }));
 		}
 		parkedBusy = null;
 		// the status stays with the spot drawn anew
@@ -3445,7 +3479,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 $('draft-button').onclick = async () => {
 	const f = formDraft();
 	if (blank(f)) {
-		$('send-status').textContent = 'Nothing to keep as a draft yet.';
+		$('send-status').textContent = t('drafts.nothing');
 		return;
 	}
 	$('draft-button').disabled = true;
@@ -3454,9 +3488,9 @@ $('draft-button').onclick = async () => {
 			await setDrafts([...await drafts(), { ...f, saved: Date.now() }]);
 		fromDraft = null;
 		clearForm();
-		$('send-status').textContent = 'Kept as a draft, below.';
+		$('send-status').textContent = t('drafts.kept');
 	} catch (err) {
-		$('send-status').textContent = `Can't keep the draft: ${err.message}`;
+		$('send-status').textContent = t('drafts.cant_keep', { why: err.message });
 	} finally {
 		$('draft-button').disabled = stepping;
 	}
@@ -3490,7 +3524,7 @@ async function openDraft(d) {
 	replyTo = d.parent && fromHex(d.parent);
 	setKind(d.kind);
 	fromDraft = formDraft();
-	$('send-status').textContent = `The draft from ${view.when(d.saved)} is in the form; it stays below until removed.`;
+	$('send-status').textContent = t('drafts.opened', { when: view.when(d.saved) });
 	showDrafts();
 	$('send').scrollIntoView({ block: 'start' });
 }
@@ -3507,12 +3541,12 @@ async function showDrafts() {
 		return;
 	$('drafts-head').hidden = !list.length;
 	$('drafts').replaceChildren(...list.map((d) => {
-		const what = d.kind === 'topic' ? (d.subject.trim() || 'Topic without a subject') : 'Reply';
+		const what = d.kind === 'topic' ? (d.subject.trim() || t('drafts.no_subject')) : t('compose.reply');
 		const start = d.text.trim().replace(/\s+/g, ' ');
-		const files = d.files.length ? `${d.files.length === 1 ? 'one file' : `${d.files.length} files`} · ` : '';
+		const files = d.files.length ? `${t('drafts.files', { n: d.files.length })} · ` : '';
 		const open = view.el('button.draft-line', typedText('strong', what), start ? typedText('span', start) : '', view.el('span.dim', `${files}${shortWhen(d.saved)}`));
 		open.onclick = () => openDraft(d);
-		const remove = view.el('button.small.remove', 'Remove');
+		const remove = view.el('button.small.remove', t('app.remove'));
 		remove.onclick = async () => {
 			await setDrafts((await drafts()).filter((x) => x.saved !== d.saved));
 			showDrafts();
@@ -3529,9 +3563,9 @@ showDrafts();
 // "unchanged" answers, the offline copy otherwise
 setTimeout(async () => {
 	try {
-		$('version').textContent = `Version ${await running()}`;
+		$('version').textContent = t('station.version', { version: await running() });
 	} catch (err) {
-		$('version').textContent = `Version unknown: ${err.message}`;
+		$('version').textContent = t('station.version_unknown', { why: err.message });
 	}
 }, 3000);
 

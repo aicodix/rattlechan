@@ -450,19 +450,36 @@ export const AVATAR_MIN_PIXELS = 128 * 128;
 export const AVATAR_MAX_PIXELS = 512 * 512;
 export const AVATAR_MAX_RATIO = 2;
 
-// why an avatar is ignored, or null if it is within the limits
-export function avatarProblem(b) {
+// which Avatar limit b breaks, or null if it is within them: { limit:
+// 'format' }, { limit: 'bytes', bytes }, { limit: 'pixels', width,
+// height } or { limit: 'ratio', width, height }, for clients to say in
+// their language
+export function avatarCheck(b) {
 	const size = pictureInfo(b);
 	if (!size)
-		return 'not a PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO picture';
+		return { limit: 'format' };
 	if (b.length > AVATAR_MAX_BYTES)
-		return `${b.length} bytes, more than ${AVATAR_MAX_BYTES}`;
-	const { width: w, height: h } = size;
-	if (w * h < AVATAR_MIN_PIXELS || w * h > AVATAR_MAX_PIXELS)
-		return `${w}x${h}, ${w * h} pixels, not from ${AVATAR_MIN_PIXELS} to ${AVATAR_MAX_PIXELS}`;
-	if (Math.max(w, h) > AVATAR_MAX_RATIO * Math.min(w, h))
-		return `${w}x${h}, more than ${AVATAR_MAX_RATIO}:1`;
+		return { limit: 'bytes', bytes: b.length };
+	const { width, height } = size;
+	if (width * height < AVATAR_MIN_PIXELS || width * height > AVATAR_MAX_PIXELS)
+		return { limit: 'pixels', width, height };
+	if (Math.max(width, height) > AVATAR_MAX_RATIO * Math.min(width, height))
+		return { limit: 'ratio', width, height };
 	return null;
+}
+
+// why an avatar is ignored, in English, or null if it is within the limits
+export function avatarProblem(b) {
+	const c = avatarCheck(b);
+	if (!c)
+		return null;
+	const { width: w, height: h } = c;
+	return {
+		format: () => 'not a PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO picture',
+		bytes: () => `${c.bytes} bytes, more than ${AVATAR_MAX_BYTES}`,
+		pixels: () => `${w}x${h}, ${w * h} pixels, not from ${AVATAR_MIN_PIXELS} to ${AVATAR_MAX_PIXELS}`,
+		ratio: () => `${w}x${h}, more than ${AVATAR_MAX_RATIO}:1`,
+	}[c.limit]();
 }
 
 const MIME_HALF = /^[a-z0-9!#$&\-^_.+]{1,127}$/;

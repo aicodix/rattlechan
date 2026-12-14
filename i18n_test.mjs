@@ -186,6 +186,18 @@ for (const e of all(page)) {
 }
 check('index.html marks texts', used.size > 100, true);
 
+// every key the modules ask for is an English one, and every English one
+// is asked for
+for (const name of ['app.js', 'render.js', 'records.js']) {
+	const js = await readFile(new URL(name, import.meta.url), 'utf8');
+	for (const m of js.matchAll(/\b(?:t|tParts)\('([^']+)'/g)) {
+		used.add(m[1]);
+		check(`${name} asks for ${m[1]}`, m[1] in en, true);
+	}
+}
+for (const key of english)
+	check(`${key} is used`, used.has(key), true);
+
 // translating to English changes nothing
 const before = JSON.stringify(page, (k, v) => k === 'parent' ? undefined : v);
 translate(page);

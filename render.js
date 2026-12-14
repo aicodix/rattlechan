@@ -1,11 +1,12 @@
 // Turning parsed records (records.js nodes) and station entries into DOM.
 // Received content only ever goes in as text, never as markup.
 
-import { T, decodeText, isText, TEXT_TABLE, audioInfo } from './records.js';
+import { T, decodeText, isText, TEXT_TABLE, audioInfo, avatarCheck, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO } from './records.js';
 import { blake2s } from './blake2s.js';
-import { pictureInfo, small, huge, decodedBytes, formatOf, WARN_MAX, PHOTO_TYPE } from './pictures.js';
+import { pictureInfo, small, huge, decodedBytes, FORMATS, WARN_MAX, PHOTO_TYPE } from './pictures.js';
 import { voiceWorker, bitrateOf } from './voice.js';
 import { photoWorker } from './photo.js';
+import { t } from './i18n.js';
 
 export const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
 export const short = (a) => hex(a.subarray(0, 4));
@@ -27,6 +28,29 @@ export const bytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).to
 export const when = (ms) => new Date(ms).toLocaleString(undefined, {
 	year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
 });
+
+// a text with elements in its {places}, for append(); what goes in is
+// never read for places itself
+const parts = (s, nodes) => s.split(/\{(\w+)\}/).map((x, i) => i % 2 ? nodes[x] ?? `{${x}}` : x).filter((x) => x !== '');
+
+// why an avatar is ignored (records.js, avatarCheck), or null if it is
+// within the limits
+export function avatarWhy(b) {
+	const c = avatarCheck(b);
+	if (!c)
+		return null;
+	const size = `${c.width}x${c.height}`;
+	return c.limit === 'format' ? t('avatar.not_a_picture')
+		: c.limit === 'bytes' ? t('avatar.too_many_bytes', { n: c.bytes, max: AVATAR_MAX_BYTES })
+		: c.limit === 'pixels' ? t('avatar.pixels', { size, n: c.width * c.height, min: AVATAR_MIN_PIXELS, max: AVATAR_MAX_PIXELS })
+		: t('avatar.ratio', { size, max: AVATAR_MAX_RATIO });
+}
+
+// a picture format's name, with whether it moves
+const formatName = (info) => info.animated ? t('post.animated_format', { format: FORMATS[info.type] }) : FORMATS[info.type];
+
+// "fingerprint" and a short one, the hex in its own span
+const fingerprintParts = (key) => parts(t('relay.fingerprint'), { key: el('span.key', key) });
 
 // a text record as text, or a short hash where this client can't decode it
 function text(node, cls = 'text') {
@@ -66,8 +90,8 @@ const trusted = (key) => key !== null && station.keyInfo(key).trusted;
 // can claim a call sign or name, so otherwise they are marked
 function prefix(p, believed) {
 	const what = {
-		[T.FROM_CALL]: 'from', [T.FROM_NAME]: 'from', [T.TO_KEY]: 'to', [T.TO_CALL]: 'to',
-		[T.TO_NAME]: 'to', [T.TO_GROUP_NAME]: 'to group', [T.TO_GROUP_KEY]: 'to group',
+		[T.FROM_CALL]: t('chip.from'), [T.FROM_NAME]: t('chip.from'), [T.TO_KEY]: t('chip.to'), [T.TO_CALL]: t('chip.to'),
+		[T.TO_NAME]: t('chip.to'), [T.TO_GROUP_NAME]: t('chip.to_group'), [T.TO_GROUP_KEY]: t('chip.to_group'),
 	}[p.type];
 	let handle;
 	if (p.type === T.FROM_CALL || p.type === T.TO_CALL)
@@ -79,7 +103,7 @@ function prefix(p, believed) {
 	if (p.type !== T.FROM_CALL && p.type !== T.FROM_NAME || believed)
 		return el('span.chip', `${what} `, handle);
 	const chip = el('span.chip.unverified', `${what} `, handle, '?');
-	chip.title = 'unverified: anyone can claim this';
+	chip.title = t('chip.unverified');
 	return chip;
 }
 
@@ -96,11 +120,11 @@ function recipient(keyBytes, what) {
 		if (info.name)
 			chip.append(info.callSign ? ' ' : '', nameOf(info.name));
 	} else {
-		chip.append('fingerprint ', el('span.key', short(keyBytes)));
+		chip.append(...fingerprintParts(short(keyBytes)));
 	}
 	const status = revokedAs(info);
 	if (status)
-		chip.append(' ', el(status === 'compromised' ? 'span.bad' : 'span.warn', status));
+		chip.append(' ', el(status === 'compromised' ? 'span.bad' : 'span.warn', status === 'compromised' ? t('relay.compromised') : t('relay.retired')));
 	chip.title = key.match(/.{4}/g).join(' ');
 	return chip;
 }
@@ -130,7 +154,7 @@ export function identicon(key, size = 32) {
 	svg.setAttribute('height', size);
 	svg.setAttribute('class', `identicon id-${colour}`);
 	svg.setAttribute('role', 'img');
-	svg.setAttribute('aria-label', `identicon of fingerprint ${short(key)}`);
+	svg.setAttribute('aria-label', t('chip.identicon', { key: short(key) }));
 	for (const [x, y] of cells) {
 		const r = document.createElementNS(SVG, 'rect');
 		r.setAttribute('x', x);
@@ -161,7 +185,7 @@ export function withAvatar(icon, avatar) {
 	const info = pictureInfo(avatar);
 	if (!info)
 		return wrap;
-	(info.animated ? animated(new Blob([avatar], { type: info.type }), 'avatar', 'avatar') : drawable(avatar, info).then((blob) => Object.assign(el('img.avatar'), { src: URL.createObjectURL(blob), alt: 'avatar' })))
+	(info.animated ? animated(new Blob([avatar], { type: info.type }), t('chip.avatar'), 'avatar') : drawable(avatar, info).then((blob) => Object.assign(el('img.avatar'), { src: URL.createObjectURL(blob), alt: t('chip.avatar') })))
 		.then((pic) => icon.replaceWith(pic))
 		.catch(() => {});
 	return wrap;
@@ -188,7 +212,7 @@ export function drawable(data, info) {
 	} else {
 		made = photoWorker.drawable(data).then((blob) => {
 			if (!blob)
-				throw new Error("PHOTO's decoder refuses it");
+				throw new Error(t('photo.decoder_refuses'));
 			return blob;
 		});
 		made.catch(() => drawables.delete(id));
@@ -223,23 +247,23 @@ let inThread = false;
 export function whoOf(key) {
 	const info = station.keyInfo(key);
 	const name = info.name && (typeof info.name === 'string' ? info.name : decodeText(info.name));
-	return (info.trusted || info.own) && (info.callSign || name) ? [info.callSign, name].filter(Boolean).join(' ') : `fingerprint ${key.slice(0, 8)}`;
+	return (info.trusted || info.own) && (info.callSign || name) ? [info.callSign, name].filter(Boolean).join(' ') : t('relay.fingerprint', { key: key.slice(0, 8) });
 }
 
 // what a post (as tree.js has it) says, in one line: its subject or text
 export function gist(p) {
 	const n = p.node;
-	const t = n.type === T.TOPIC ? n.subject : n.parts.find((x) => isText(x.type));
-	const s = t ? decodeText(t) : null;
-	return s === null ? 'a post without text' : s.replace(/\s+/g, ' ').trim();
+	const tx = n.type === T.TOPIC ? n.subject : n.parts.find((x) => isText(x.type));
+	const s = tx ? decodeText(tx) : null;
+	return s === null ? t('post.without_text') : s.replace(/\s+/g, ' ').trim();
 }
 
 // all it says, for hovering: a Topic's subject over its text, line
 // breaks kept
 export function said(p) {
 	const n = p.node;
-	const t = n.parts.find((x) => isText(x.type));
-	const text = t ? decodeText(t) : null;
+	const tx = n.parts.find((x) => isText(x.type));
+	const text = tx ? decodeText(tx) : null;
 	const lines = [n.type === T.TOPIC ? decodeText(n.subject) : null, text].filter((x) => x !== null && x.trim());
 	return lines.length ? lines.join('\n') : gist(p);
 }
@@ -253,9 +277,9 @@ export function postRef(id, lead = '') {
 	const p = station.post(h);
 	if (!p)
 		return el('span', lead, el('span.key', h.slice(0, 8)));
-	const b = el('button.replied', lead, `${whoOf(p.key)}: ${gist(p)}`);
+	const b = el('button.replied', lead, t('reading.last_line', { who: whoOf(p.key), what: gist(p) }));
 	b.dir = 'auto';
-	b.title = `${whoOf(p.key)}: ${said(p)}`;
+	b.title = t('reading.last_line', { who: whoOf(p.key), what: said(p) });
 	b.onclick = () => {
 		const to = [...document.querySelectorAll(`[data-post="${h}"]`)].find((e) => e.offsetParent !== null);
 		if (to) {
@@ -280,20 +304,20 @@ function signer(n) {
 			who.append(info.callSign ? ' ' : '', nameOf(info.name));
 		who.append(' ', el('span.key', short(n.key)));
 	} else {
-		who.append('fingerprint ', el('span.key', short(n.key)));
+		who.append(...fingerprintParts(short(n.key)));
 	}
 	const status = revokedAs(info);
-	const mark = status === 'compromised' ? el('span.bad', 'compromised')
-		: status === 'retired' && drawing !== null && drawing >= info.revoked.retired ? el('span.warn', 'retired key') : null;
+	const mark = status === 'compromised' ? el('span.bad', t('relay.compromised'))
+		: status === 'retired' && drawing !== null && drawing >= info.revoked.retired ? el('span.warn', t('post.retired_key')) : null;
 	if (mark)
 		who.append(' ', mark);
 	if (info.own)
-		return [face(key), who, el('span.ok', 'your key')];
+		return [face(key), who, el('span.ok', t('to.your_key'))];
 	if (status === 'compromised')
 		return [face(key), who];
 	if (info.trusted)
-		who.append(' ', el('span.ok', 'trusted'));
-	const button = el('button.small.trust', info.trusted ? 'Untrust' : 'Trust');
+		who.append(' ', el('span.ok', t('to.trusted')));
+	const button = el('button.small.trust', info.trusted ? t('trust.untrust') : t('trust.trust'));
 	button.onclick = () => station.trust(key, !info.trusted);
 	return [face(key), who, button];
 }
@@ -311,15 +335,15 @@ export function confirmTrust(key) {
 		says.push(el('span.call', info.callSign));
 	if (info.name)
 		says.push(says.length ? ' ' : '', nameOf(info.name));
-	const cancel = el('button', 'Cancel');
-	const ok = el('button.primary', 'Trust');
+	const cancel = el('button', t('app.cancel'));
+	const ok = el('button.primary', t('trust.trust'));
 	const dialog = el('dialog.trust-dialog',
-		el('h3', 'Trust this key?'),
+		el('h3', t('trust.title')),
 		identicon(fromHex(key), 64),
 		fp,
-		says.length ? el('p', 'It says it is ', ...says, '.') : el('p.dim', 'It has not said who it is.'),
-		info.unkept?.length ? el('p.warn', `It was revoked as ${info.unkept.includes('compromised') ? 'compromised: trusting it keeps the revocation, and its posts stay untrusted' : 'retired: trusting it keeps the revocation, and marks its posts from then on'}.`) : null,
-		el('p.dim', 'Compare the fingerprint with its owner, in person or over a channel you trust. Posts signed by a trusted key show its call sign, name and avatar, and are kept in the precious tier.'),
+		says.length ? el('p', ...parts(t('trust.says'), { who: el('span', ...says) })) : el('p.dim', t('trust.not_said')),
+		info.unkept?.length ? el('p.warn', info.unkept.includes('compromised') ? t('trust.revoked_compromised') : t('trust.revoked_retired')) : null,
+		el('p.dim', t('trust.about')),
 		el('div.row', cancel, ok));
 	document.body.append(dialog);
 	return new Promise((resolve) => {
@@ -342,7 +366,7 @@ function position(n) {
 	const lat = fixed(n.lat, 1e7, 7), lon = fixed(n.lon, 1e7, 7);
 	const a = el('a', `${lat}, ${lon}`);
 	a.href = `geo:${lat},${lon}`;
-	return el('div.part', '📍 ', a, el('span.dim', ` fix ${when(n.time * 1000)}`));
+	return el('div.part', '📍 ', a, el('span.dim', ` ${t('post.fix', { when: when(n.time * 1000) })}`));
 }
 
 // the first frame of a picture, on a canvas
@@ -385,7 +409,7 @@ async function animated(blob, label, cls = 'picture') {
 	const frame = await still(blob);
 	frame.className = cls;
 	frame.setAttribute('role', 'img');
-	frame.setAttribute('aria-label', `${label}, animated`);
+	frame.setAttribute('aria-label', t('post.animated_label', { what: label }));
 	const wrap = el('span.animated', frame);
 	let img = null;
 	const play = () => {
@@ -426,30 +450,30 @@ export function touchToPlay(box) {
 function audioPart(n, key) {
 	const info = audioInfo(n.body);
 	if (!info)
-		return el('div.part.dim', `🔊 audio that can't be read, ${bytes(n.body.length)} `, saveButton(n, key));
+		return el('div.part.dim', `🔊 ${t('post.audio_unreadable', { size: bytes(n.body.length) })} `, saveButton(n, key));
 	if (info.format === 'codec2')
-		return el('div.part', `🔊 Codec2 ${info.name}, ${bytes(info.frames)} of voice `, saveButton(n, key));
-	const play = el('button.small', 'Play');
+		return el('div.part', `🔊 ${t('post.codec2', { mode: info.name, size: bytes(info.frames) })} `, saveButton(n, key));
+	const play = el('button.small', t('post.play'));
 	play.onclick = () => {
 		const a = el('audio');
 		a.controls = true;
 		a.src = URL.createObjectURL(new Blob([n.body], { type: 'audio/ogg; codecs=opus' }));
-		a.onerror = () => a.replaceWith(el('span.dim', "this browser can't play Opus; save it instead"));
+		a.onerror = () => a.replaceWith(el('span.dim', t('post.cant_play_opus')));
 		play.replaceWith(a);
 		a.play().catch(() => {});
 	};
-	return el('div.part', `🔊 Opus${info.channels === 2 ? ', stereo' : ''}, ${bytes(n.body.length)} `, play, ' ', saveButton(n, key));
+	return el('div.part', `🔊 ${info.channels === 2 ? t('post.opus_stereo', { size: bytes(n.body.length) }) : t('post.opus', { size: bytes(n.body.length) })} `, play, ' ', saveButton(n, key));
 }
 
 // A Voice part: VOICE v1, decoded (in the voice worker) only when Play is
 // pressed and then played as a WAV file, nothing plays by itself; one its decoder refuses
 // can still be saved
 function voicePart(n, key) {
-	const play = el('button.small', 'Play');
-	const what = el('span', `🎙 Voice, ${bytes(n.body.length)} `);
+	const play = el('button.small', t('post.play'));
+	const what = el('span', `🎙 ${t('file.voice', { size: bytes(n.body.length) })} `);
 	play.onclick = async () => {
 		play.disabled = true;
-		play.textContent = 'Decoding …';
+		play.textContent = t('post.decoding');
 		let got = null;
 		try {
 			got = await voiceWorker.decode(n.body);
@@ -457,10 +481,10 @@ function voicePart(n, key) {
 			console.log('voice', err.message);
 		}
 		if (!got) {
-			play.replaceWith(el('span.dim', "a voice that can't be decoded; save it instead"));
+			play.replaceWith(el('span.dim', t('post.voice_undecodable')));
 			return;
 		}
-		what.textContent = `🎙 Voice, ${got.seconds.toFixed(1)} s, ${bitrateOf(n.body.length, got.seconds)} bit/s, ${bytes(n.body.length)} `;
+		what.textContent = `🎙 ${t('post.voice_decoded', { seconds: got.seconds.toFixed(1), bitrate: bitrateOf(n.body.length, got.seconds), size: bytes(n.body.length) })} `;
 		const a = el('audio');
 		a.controls = true;
 		a.src = URL.createObjectURL(new Blob([got.wav], { type: 'audio/wav' }));
@@ -482,23 +506,26 @@ function picture(n, data, label, key) {
 		return null;
 	// beyond 4096 on a side only after a warning, never right away
 	const warn = huge(info);
-	const b = el(warn ? 'button.small.warn' : 'button.small', `show ${warn ? 'very large ' : ''}${label}, ${formatOf(info)}, ${info.width}x${info.height}, ${bytes(data.length)}`);
+	const shown = label === 'avatar' ? t('chip.avatar') : t('post.picture');
+	const what = { what: shown, format: formatName(info), size: `${info.width}x${info.height}`, bytes: bytes(data.length) };
+	const b = el(warn ? 'button.small.warn' : 'button.small', warn ? t('post.show_large', what) : t('post.show', what));
 	const draw = async () => {
-		if (warn && !await ask('Show a very large picture?', [
-			`It is ${info.width}x${info.height} pixels in a file of ${bytes(data.length)}. Drawing it takes at least ${bytes(decodedBytes(info))} of memory${info.animated ? ' for each of its frames' : ''}, and may freeze or crash the app.`,
-			`Pictures larger than ${WARN_MAX} pixels on a side are rare on the air; a small file holding a huge picture is a known trick to bring a station down.`,
-		], 'Show it'))
+		const memory = { size: `${info.width}x${info.height}`, bytes: bytes(data.length), memory: bytes(decodedBytes(info)) };
+		if (warn && !await ask(t('post.large_title'), [
+			info.animated ? t('post.large_memory_frames', memory) : t('post.large_memory', memory),
+			t('post.large_rare', { max: WARN_MAX }),
+		], t('post.show_it')))
 			return;
 		try {
-			b.replaceWith(await drawn(data, info, label, 'picture', true));
+			b.replaceWith(await drawn(data, info, shown, 'picture', true));
 		} catch {
-			b.replaceWith(el('span.bad', `${label} can't be shown`));
+			b.replaceWith(el('span.bad', t('post.cant_show', { what: shown })));
 		}
 	};
 	b.onclick = draw;
 	if (trusted(key) && (label === 'avatar' || (inThread && small(info))))
 		queueMicrotask(draw);
-	return el('div.part', b, label === 'avatar' && key ? el('span.dim', ` for fingerprint ${key.slice(0, 8)}`) : '', ' ', saveButton(n, key));
+	return el('div.part', b, label === 'avatar' && key ? el('span.dim', ` ${t('post.avatar_for', { key: key.slice(0, 8) })}`) : '', ' ', saveButton(n, key));
 }
 
 // a picture as an element of class cls, an animated one still until
@@ -526,8 +553,8 @@ async function drawn(data, info, label, cls, opens, plays = false) {
 // button, Escape or a tap beside it; an animated one plays at once, as the
 // tap that opened it asked to watch it
 async function fullSize(data, info, label) {
-	const close = el('button.small', 'Close');
-	const dialog = el('dialog.picture-dialog', el('div.row', el('span.dim', `${formatOf(info)}, ${info.width}x${info.height}, ${bytes(data.length)}`), close),
+	const close = el('button.small', t('app.close'));
+	const dialog = el('dialog.picture-dialog', el('div.row', el('span.dim', `${formatName(info)}, ${info.width}x${info.height}, ${bytes(data.length)}`), close),
 		el('div.picture-full', await drawn(data, info, label, 'picture-natural', false, true)));
 	document.body.append(dialog);
 	const done = () => {
@@ -600,7 +627,7 @@ function download(f) {
 // A question in a dialog, Cancel first and focused. Resolves to true or
 // false.
 function ask(title, lines, yes) {
-	const cancel = el('button', 'Cancel');
+	const cancel = el('button', t('app.cancel'));
 	const ok = el('button.danger', yes);
 	const dialog = el('dialog.trust-dialog', el('h3', title), ...lines.map((l) => el('p', l)), el('div.row', cancel, ok));
 	document.body.append(dialog);
@@ -626,19 +653,19 @@ function ask(title, lines, yes) {
 function saveButton(n, key) {
 	const f = fileOf(n);
 	const sure = trusted(key);
-	const b = el('button.small', sure ? 'Save' : 'Save…');
+	const b = el('button.small', sure ? t('save.save') : t('save.ask'));
 	b.title = f.name;
 	b.onclick = async () => {
 		if (!sure) {
-			if (!await ask('Save a file from a stranger?', [
-				key ? 'It is signed by a key you don\'t trust.' : 'No key you trust signed it.',
-				'A file can harm your computer when opened.',
-			], 'Continue'))
+			if (!await ask(t('save.stranger_title'), [
+				key ? t('save.untrusted_key') : t('save.no_key'),
+				t('save.harm'),
+			], t('save.continue')))
 				return;
-			if (!await ask('Are you really sure?', [
+			if (!await ask(t('save.sure_title'), [
 				`${f.name}, ${bytes(f.data.length)}`,
-				'Its name and type prove nothing about what it really contains. Open it only with a program you trust.',
-			], 'Save the file'))
+				t('save.proves_nothing'),
+			], t('save.save_file')))
 				return;
 		}
 		download(f);
@@ -650,12 +677,12 @@ function saveButton(n, key) {
 // to be trusted
 function revocationNote(n, key) {
 	if (!n.effective)
-		return ' (no effect here)';
+		return ` (${t('revoke.no_effect')})`;
 	const info = key ? station.keyInfo(key) : null;
 	if (info?.revoked?.[n.reason] != null)
-		return el('span.dim', ' (kept)');
+		return el('span.dim', ` (${t('revoke.kept')})`);
 	if (info?.unkept?.includes(n.reason))
-		return el('span.dim', ' (counts once you trust the key)');
+		return el('span.dim', ` (${t('revoke.counts_once_trusted')})`);
 	return '';
 }
 
@@ -678,7 +705,7 @@ function leaf(n, key = null) {
 	case T.PRESSURE:
 		return el('div.part', `${fixed(n.value, 100, 2)} hPa`);
 	case T.WIND:
-		return el('div.part', `🌬 from ${fixed(n.direction, 100, 2)}°, ${fixed(n.speed, 100, 2)} m/s`);
+		return el('div.part', `🌬 ${t('post.wind', { direction: fixed(n.direction, 100, 2), speed: fixed(n.speed, 100, 2) })}`);
 	case T.ALTITUDE:
 		return el('div.part', `⛰ ${fixed(n.value, 1000, 1)} m`);
 	case T.VOLTAGE:
@@ -686,10 +713,10 @@ function leaf(n, key = null) {
 	case T.MENTION:
 		return el('div.part', postRef(n.id, '↗ '));
 	case T.PICTURE:
-		return picture(n, n.body, 'picture', key) ?? el('div.part.dim', 'a picture that can\'t be read, ', bytes(n.body.length), ' ', saveButton(n, key));
+		return picture(n, n.body, 'picture', key) ?? el('div.part.dim', t('post.picture_unreadable', { size: bytes(n.body.length) }), ' ', saveButton(n, key));
 	case T.AVATAR:
 		if (n.ignored)
-			return el('div.part.dim', `avatar ignored: ${n.ignored}`);
+			return el('div.part.dim', t('post.avatar_ignored', { why: avatarWhy(n.body) ?? n.ignored }));
 		return picture(n, n.body, 'avatar', key);
 	case T.AUDIO:
 		return audioPart(n, key);
@@ -697,18 +724,18 @@ function leaf(n, key = null) {
 		return voicePart(n, key);
 	case T.MIME:
 		// a picture is drawn whatever type it claims, anything else is a file
-		return picture(n, n.content, 'picture', key) ?? el('div.part', '📄 ', n.fileName || 'unnamed', el('span.dim', ` ${n.mime}, ${bytes(n.content.length)} `), saveButton(n, key));
+		return picture(n, n.content, 'picture', key) ?? el('div.part', '📄 ', n.fileName || t('post.unnamed'), el('span.dim', ` ${n.mime}, ${bytes(n.content.length)} `), saveButton(n, key));
 	case T.FRAGMENT:
-		return el('div.part.dim', `Fragment ${n.index} of ${n.N}, ${n.K} needed, root ${short(n.root)}`, n.verified ? '' : ' (unchecked)');
+		return el('div.part.dim', t('post.fragment', { i: n.index, n: n.N, k: n.K, root: short(n.root) }), n.verified ? '' : ` (${t('post.unchecked')})`);
 	case T.REQUEST_POST:
-		return el('div.part.dim', postRef(n.id, 'asks for post '));
+		return el('div.part.dim', postRef(n.id, `${t('post.asks_for_post')} `));
 	case T.REQUEST_ROOT:
-		return el('div.part.dim', `asks for ${n.needed} more blocks of root ${short(n.root)}`);
+		return el('div.part.dim', t('post.asks_for_blocks', { n: n.needed, root: short(n.root) }));
 	case T.REVOKE_RETIRED:
 	case T.REVOKE_COMPROMISED:
-		return el('div.part.warn', `revokes the key: ${n.reason}`, revocationNote(n, key));
+		return el('div.part.warn', n.reason === 'compromised' ? t('revoke.compromised') : t('revoke.retired'), revocationNote(n, key));
 	}
-	return el('div.part.dim', `unknown record 0x${n.type.toString(16).padStart(2, '0')}, ${bytes(n.body?.length ?? 0)}`);
+	return el('div.part.dim', t('post.unknown_record', { type: `0x${n.type.toString(16).padStart(2, '0')}`, size: bytes(n.body?.length ?? 0) }));
 }
 
 function post(n, key) {
@@ -726,19 +753,19 @@ function post(n, key) {
 		e.tabIndex = -1;
 	}
 	if (n.id && !n.dropped) {
-		const b = el('button.small.reply', 'Reply');
+		const b = el('button.small.reply', t('compose.reply'));
 		b.onclick = () => station.reply(n.id);
 		const actions = el('div.post-actions', b);
 		// in a thread, a post that came in fragments can go out again; the
 		// log has the button on its reassembled payload instead
 		const set = inThread ? station.setOf(n.id) : null;
 		if (set) {
-			const again = el('button.small', 'Send again');
+			const again = el('button.small', t('again.title'));
 			again.onclick = () => station.resend(set);
 			actions.append(again);
 		} else if (station.postAgain(n.id)) {
 			// one that came in one frame, its Signed record as it is
-			const again = el('button.small', 'Send again');
+			const again = el('button.small', t('again.title'));
 			again.onclick = () => station.resendPost(n.id);
 			actions.append(again);
 		}
@@ -748,15 +775,15 @@ function post(n, key) {
 }
 
 const DROPPED = {
-	'must-understand': 'needs a newer client, dropped',
-	empty: 'empty post, dropped',
+	'must-understand': () => t('post.needs_newer'),
+	empty: () => t('post.empty_dropped'),
 };
 
 // only a verified signature puts a face and a trust button on it
 function signed(n) {
 	if (n.verified !== true) {
-		const state = n.verified === false ? el('span.bad', '✗ signed') : el('span.dim', '? signed (unchecked)');
-		return el('div.box', el('div.box-head', state, ' by fingerprint ', el('span.key', short(n.key))), n.dropped ? null : nodes(n.children));
+		const state = n.verified === false ? el('span.bad', `✗ ${t('post.signed_bad')}`) : el('span.dim', `? ${t('post.signed_unchecked')}`);
+		return el('div.box', el('div.box-head', state, ' ', ...parts(t('post.by_fingerprint'), { key: el('span.key', short(n.key)) })), n.dropped ? null : nodes(n.children));
 	}
 	return el('div.box', el('div.box-head.signer', el('span.ok', '✓'), ...signer(n)), n.dropped ? null : nodes(n.children, hex(n.key)));
 }
@@ -767,9 +794,9 @@ export function node(n, key = null) {
 	if (n.type === T.SIGNED)
 		e = signed(n);
 	else if (n.type === T.KEYED)
-		e = el('div.box', el('div.box-head', el('span.dim', '🔑 keyed, tag '), el('span.key', short(n.tag))), nodes(n.children));
+		e = el('div.box', el('div.box-head', el('span.dim', `🔑 ${t('post.keyed')} `), el('span.key', short(n.tag))), nodes(n.children));
 	else if (n.type === T.BUNDLE)
-		e = el('div.box', el('div.box-head.dim', 'bundle'), nodes(n.children, key));
+		e = el('div.box', el('div.box-head.dim', t('post.bundle')), nodes(n.children, key));
 	else if (n.type === T.TOPIC || n.type === T.REPLY)
 		e = post(n, key);
 	else
@@ -778,7 +805,7 @@ export function node(n, key = null) {
 		e.prepend(el('div.chips', ...n.prefixes.map((p) => prefix(p, trusted(key)))));
 	if (n.dropped) {
 		e.classList.add('dropped');
-		e.prepend(el('div.bad', DROPPED[n.dropped] ?? n.dropped));
+		e.prepend(el('div.bad', DROPPED[n.dropped]?.() ?? n.dropped));
 	}
 	return e;
 }
@@ -821,33 +848,34 @@ export function entry(e) {
 function entryBox(e) {
 	const info = [];
 	if (e.mode !== null && e.mode !== undefined)
-		info.push(`mode ${e.mode}`);
-	info.push(e.used !== undefined ? `${bytes(e.used)} of ${bytes(e.size)}` : bytes(e.size));
+		info.push(t('entry.mode', { mode: e.mode }));
+	info.push(e.used !== undefined ? t('entry.used', { used: bytes(e.used), size: bytes(e.size) }) : bytes(e.size));
 	if (e.snr)
-		info.push(`SNR ${e.snr.median.toFixed(1)} dB`);
+		info.push(t('entry.snr', { snr: e.snr.median.toFixed(1) }));
 	if (e.bitFlips)
-		info.push(`${e.bitFlips} bit flips`);
+		info.push(t('entry.bit_flips', { n: e.bitFlips }));
+	const tier = e.tier === 'precious' ? t('station.precious') : t('station.logged');
 	const box = el('article.entry', head(e.arrival, e.callSign, el('span.dim', ` ${info.join(' · ')}`),
-		e.error ? el('span.badge.bad', 'dropped') : e.tier ? el('span.badge', e.sent ? `sent · ${e.tier}` : e.tier) : el('span.badge.dim', 'not kept')));
+		e.error ? el('span.badge.bad', t('entry.dropped')) : e.tier ? el('span.badge', e.sent ? `${t('entry.sent')} · ${tier}` : tier) : el('span.badge.dim', t('entry.not_kept'))));
 	if (e.error) {
-		box.append(el('div.bad', `malformed: ${e.error}`));
+		box.append(el('div.bad', t('entry.malformed', { why: e.error })));
 	} else {
 		if (!e.nodes.length)
-			box.append(el('div.dim', 'empty frame'));
+			box.append(el('div.dim', t('hex.empty')));
 		box.append(nodes(e.nodes));
 	}
 	for (const f of e.fragments) {
 		if (f.nodes) {
-			const again = el('button.small', 'Send again');
+			const again = el('button.small', t('again.title'));
 			again.onclick = () => station.resend(f.key);
-			box.append(el('div.box', el('div.box-head.ok.row-between', el('span', `reassembled, ${bytes(f.used)}`), again), nodes(f.nodes)));
+			box.append(el('div.box', el('div.box-head.ok.row-between', el('span', t('entry.reassembled', { size: bytes(f.used) })), again), nodes(f.nodes)));
 		}
 		else if (f.error)
-			box.append(el('div.bad', `reassembled payload malformed: ${f.error}`));
+			box.append(el('div.bad', t('entry.reassembled_malformed', { why: f.error })));
 		else if (f.failed)
-			box.append(el('div.bad', 'blocks did not decode'));
+			box.append(el('div.bad', t('entry.blocks_failed')));
 		else if (f.have)
-			box.append(el('div.dim', `${f.have} of ${f.K} blocks`));
+			box.append(el('div.dim', t('entry.blocks', { have: f.have, n: f.K })));
 	}
 	touchToPlay(box);
 	return box;
@@ -856,7 +884,7 @@ function entryBox(e) {
 // a decoder event that isn't a frame: pings and errors
 export function event(ev, arrival) {
 	if (ev.type === 'ping')
-		return el('article.entry.event', head(arrival, ev.callSign, el('span.dim', ` ping ${ev.value}`)));
-	const what = { preamble: 'preamble damaged', 'call sign': 'call sign not supported', mode: `unknown mode ${ev.mode}`, payload: 'payload did not decode' }[ev.what] ?? ev.what;
+		return el('article.entry.event', head(arrival, ev.callSign, el('span.dim', ` ${t('entry.ping', { value: ev.value })}`)));
+	const what = { preamble: () => t('entry.preamble'), 'call sign': () => t('entry.call_sign'), mode: () => t('entry.unknown_mode', { mode: ev.mode }), payload: () => t('entry.payload') }[ev.what]?.() ?? ev.what;
 	return el('article.entry.event', head(arrival, ev.callSign, el('span.bad', ` ${what}`)));
 }
