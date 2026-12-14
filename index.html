@@ -23,7 +23,7 @@
 
 <header>
 	<h1>Rattlechan</h1>
-	<span id="status" class="dim">starting …</span>
+	<span id="status" class="dim" data-t="app.starting">starting …</span>
 </header>
 
 <main>
@@ -31,10 +31,10 @@
 		<div id="inbox-view"></div>
 		<div id="inbox-reply" hidden>
 			<p id="inbox-reply-to" class="dim"></p>
-			<label class="field">Reply <textarea id="inbox-text" rows="3" dir="auto"></textarea></label>
+			<label class="field" data-t="inbox.reply">Reply <textarea id="inbox-text" rows="3" dir="auto"></textarea></label>
 			<div class="row">
-				<button id="inbox-collect" class="primary">Collect</button>
-				<button id="inbox-more">More in Compose</button>
+				<button id="inbox-collect" class="primary" data-t="compose.collect">Collect</button>
+				<button id="inbox-more" data-t="inbox.more">More in Compose</button>
 			</div>
 			<p id="inbox-status" class="dim"></p>
 			<p id="inbox-waiting" class="dim" hidden></p>
@@ -45,215 +45,215 @@
 
 	<section id="send" class="tab" hidden>
 		<div id="signing">
-			<p id="no-keys" class="warn" hidden>Every post is signed: add a key in Station first.</p>
-			<label class="field" id="signer-field">Sign as <select id="signer"></select></label>
-			<label class="check" id="include-call-field" hidden><input type="checkbox" id="include-call"> <span>Include the call sign <span id="include-call-what" class="call"></span>, <span id="include-call-size"></span> more</span></label>
-			<label class="check" id="include-name-field" hidden><input type="checkbox" id="include-name"> <span>Include the name <span id="include-name-what" dir="auto"></span>, <span id="include-name-size"></span> more</span></label>
-			<label class="check" id="include-avatar-field" hidden><input type="checkbox" id="include-avatar"> <span>Include the avatar, <span id="include-avatar-size"></span> more</span></label>
+			<p id="no-keys" class="warn" hidden data-t="compose.no_keys">Every post is signed: add a key in Station first.</p>
+			<label class="field" id="signer-field" data-t="compose.sign_as">Sign as <select id="signer"></select></label>
+			<label class="check" id="include-call-field" hidden><input type="checkbox" id="include-call"> <span data-t="compose.include_call">Include the call sign <span id="include-call-what" class="call" data-slot="call"></span>, <span id="include-call-size" data-slot="size"></span> more</span></label>
+			<label class="check" id="include-name-field" hidden><input type="checkbox" id="include-name"> <span data-t="compose.include_name">Include the name <span id="include-name-what" dir="auto" data-slot="name"></span>, <span id="include-name-size" data-slot="size"></span> more</span></label>
+			<label class="check" id="include-avatar-field" hidden><input type="checkbox" id="include-avatar"> <span data-t="compose.include_avatar">Include the avatar, <span id="include-avatar-size" data-slot="size"></span> more</span></label>
 		</div>
-		<div class="segmented" role="radiogroup" aria-label="kind of post">
-			<button role="radio" data-kind="topic" aria-checked="true">Topic</button>
-			<button role="radio" data-kind="reply" aria-checked="false">Reply</button>
-			<button role="radio" data-kind="hex" aria-checked="false">Hex</button>
+		<div class="segmented" role="radiogroup" aria-label="kind of post" data-t-aria-label="compose.kind">
+			<button role="radio" data-kind="topic" aria-checked="true" data-t="compose.topic">Topic</button>
+			<button role="radio" data-kind="reply" aria-checked="false" data-t="compose.reply">Reply</button>
+			<button role="radio" data-kind="hex" aria-checked="false" data-t="compose.hex">Hex</button>
 		</div>
 		<p id="reply-to" hidden></p>
-		<p id="reply-hint" class="dim" hidden>Tap Reply on a post in the log to answer it.</p>
+		<p id="reply-hint" class="dim" hidden data-t="compose.reply_hint">Tap Reply on a post in the log to answer it.</p>
 		<div id="to-field">
-			<label class="field">To
+			<label class="field" data-t="compose.to">To
 				<select id="to-kind">
-					<option value="">everyone</option>
-					<option value="call">a call sign</option>
-					<option value="key">a fingerprint</option>
-					<option value="name">a name</option>
-					<option value="group">a board (group name)</option>
+					<option value="" data-t="compose.to_everyone">everyone</option>
+					<option value="call" data-t="compose.to_call">a call sign</option>
+					<option value="key" data-t="compose.to_key">a fingerprint</option>
+					<option value="name" data-t="compose.to_name">a name</option>
+					<option value="group" data-t="compose.to_group">a board (group name)</option>
 				</select>
 			</label>
 			<label class="field" id="to-value-field" hidden><span id="to-value-label"></span> <input id="to-value" autocomplete="off" spellcheck="false" dir="auto"></label>
 			<datalist id="known-keys"></datalist>
 			<p id="to-hint" class="dim" hidden></p>
 		</div>
-		<label class="field" id="subject-field">Subject <input id="subject" autocomplete="off" dir="auto"></label>
+		<label class="field" id="subject-field" data-t="compose.subject">Subject <input id="subject" autocomplete="off" dir="auto"></label>
 		<p id="subject-hint" class="warn" hidden></p>
-		<label class="field" id="text-field">Text <textarea id="text" rows="6" dir="auto"></textarea></label>
+		<label class="field" id="text-field" data-t="compose.text">Text <textarea id="text" rows="6" dir="auto"></textarea></label>
 		<div id="files-field">
-			<div class="row"><label class="file">Attach files … <input id="attach" type="file" multiple></label> <button id="record-voice">Record voice</button></div>
+			<div class="row"><label class="file" data-t="compose.attach">Attach files … <input id="attach" type="file" multiple></label> <button id="record-voice" data-t="compose.record_voice">Record voice</button></div>
 			<p id="record-info" class="dim"></p>
 			<div id="attachments"></div>
 			<p id="attach-info" class="dim"></p>
 		</div>
-		<p id="hex-hint" class="dim" hidden>A payload sent as it is, in one frame, made longer if it has to be: a printed revocation, for instance. Spaces and line breaks don't count.</p>
-		<label class="field" id="hex-field" hidden>Payload in hex <textarea id="hex" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+		<p id="hex-hint" class="dim" hidden data-t="compose.hex_hint">A payload sent as it is, in one frame, made longer if it has to be: a printed revocation, for instance. Spaces and line breaks don't count.</p>
+		<label class="field" id="hex-field" hidden data-t="compose.hex_payload">Payload in hex <textarea id="hex" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
 		<div id="hex-preview" hidden></div>
 		<p id="send-info" class="dim"></p>
 		<fieldset id="send-choice" class="choice" hidden>
-			<legend>It doesn't fit in one frame at these settings. Send it as</legend>
+			<legend data-t="compose.no_fit">It doesn't fit in one frame at these settings. Send it as</legend>
 			<label><input type="radio" name="how" value="fragments" checked> <span id="choice-fragments"></span></label>
-			<label class="sub"><input type="checkbox" id="one-at-a-time"> <span>one fragment at a time, pressing Send for each</span></label>
+			<label class="sub"><input type="checkbox" id="one-at-a-time"> <span data-t="compose.one_at_a_time">one fragment at a time, pressing Send for each</span></label>
 			<label><input type="radio" name="how" value="longer"> <span id="choice-longer"></span></label>
 		</fieldset>
 		<div class="row">
-			<button id="send-button" class="primary" disabled>Send</button>
-			<button id="collect-button" disabled>Collect</button>
-			<button id="draft-button">Draft</button>
-			<label class="file button" id="photo-field">Photo <input id="photo" type="file" accept="image/*" capture="environment"></label>
-			<button id="send-stop" hidden>Stop</button>
-			<button id="send-finish" hidden>Finish</button>
+			<button id="send-button" class="primary" disabled data-t="compose.send">Send</button>
+			<button id="collect-button" disabled data-t="compose.collect">Collect</button>
+			<button id="draft-button" data-t="compose.draft">Draft</button>
+			<label class="file button" id="photo-field" data-t="compose.photo">Photo <input id="photo" type="file" accept="image/*" capture="environment"></label>
+			<button id="send-stop" hidden data-t="app.stop">Stop</button>
+			<button id="send-finish" hidden data-t="compose.finish">Finish</button>
 		</div>
 		<p id="send-status" class="dim"></p>
-		<h2 id="drafts-head" hidden>Drafts</h2>
+		<h2 id="drafts-head" hidden data-t="compose.drafts">Drafts</h2>
 		<div id="drafts"></div>
 	</section>
 
 	<section id="outbox" class="tab" hidden>
-		<h2>Outbox</h2>
-		<p id="outbox-empty" class="dim">Nothing collected. Write posts in Compose and press Collect: they wait here and go out together, signed once per key, with its call sign, name and avatar once for all of them.</p>
+		<h2 data-t="tab.outbox">Outbox</h2>
+		<p id="outbox-empty" class="dim" data-t="outbox.empty">Nothing collected. Write posts in Compose and press Collect: they wait here and go out together, signed once per key, with its call sign, name and avatar once for all of them.</p>
 		<div id="outbox-groups"></div>
 		<p id="outbox-info" class="dim"></p>
 		<fieldset id="outbox-choice" class="choice" hidden>
-			<legend>They don't fit in one frame at these settings. Send them as</legend>
+			<legend data-t="outbox.no_fit">They don't fit in one frame at these settings. Send them as</legend>
 			<label><input type="radio" name="outbox-how" value="fragments" checked> <span id="outbox-fragments"></span></label>
-			<label class="sub"><input type="checkbox" id="outbox-one-at-a-time"> <span>one fragment at a time, pressing Send for each</span></label>
+			<label class="sub"><input type="checkbox" id="outbox-one-at-a-time"> <span data-t="compose.one_at_a_time">one fragment at a time, pressing Send for each</span></label>
 			<label><input type="radio" name="outbox-how" value="longer"> <span id="outbox-longer"></span></label>
 		</fieldset>
 		<div class="row">
-			<button id="outbox-send" class="primary" disabled>Send all</button>
-			<button id="outbox-stop" hidden>Stop</button>
-			<button id="outbox-finish" hidden>Finish</button>
+			<button id="outbox-send" class="primary" disabled data-t="outbox.send_all">Send all</button>
+			<button id="outbox-stop" hidden data-t="app.stop">Stop</button>
+			<button id="outbox-finish" hidden data-t="compose.finish">Finish</button>
 			<span id="outbox-full" class="dim" hidden></span>
 		</div>
 		<p id="outbox-status" class="dim"></p>
 		<div id="parked" hidden>
-			<h2>Parked</h2>
-			<p class="dim">What Send all sent, frozen, in up to five spots, newest first: Send all again sends the very same frames, so every post keeps its ID. Delete one once it is through.</p>
-			<label class="check" id="parked-step-field"><input type="checkbox" id="parked-one-at-a-time"> <span>fragments one at a time, pressing Send for each</span></label>
+			<h2 data-t="outbox.parked">Parked</h2>
+			<p class="dim" data-t="outbox.parked_about">What Send all sent, frozen, in up to five spots, newest first: Send all again sends the very same frames, so every post keeps its ID. Delete one once it is through.</p>
+			<label class="check" id="parked-step-field"><input type="checkbox" id="parked-one-at-a-time"> <span data-t="outbox.parked_one_at_a_time">fragments one at a time, pressing Send for each</span></label>
 			<div id="parked-spots"></div>
 		</div>
 	</section>
 
 	<section id="station" class="tab" hidden>
-		<h2>Receiver</h2>
+		<h2 data-t="station.receiver">Receiver</h2>
 		<div class="row">
-			<button id="listen" class="primary">Listen</button>
-			<button id="stop-listening">Stop</button>
-			<select id="input" aria-label="audio input"><option value="">default input</option></select>
+			<button id="listen" class="primary" data-t="station.listen">Listen</button>
+			<button id="stop-listening" data-t="app.stop">Stop</button>
+			<select id="input" aria-label="audio input" data-t-aria-label="station.input"><option value="" data-t="station.default_input">default input</option></select>
 		</div>
 		<div class="meter" aria-hidden="true"><div id="level"></div></div>
 		<p id="channel-state" class="dim" hidden></p>
-		<p id="receiver" class="dim">Not listening.</p>
+		<p id="receiver" class="dim" data-t="station.not_listening">Not listening.</p>
 		<p id="screen" class="dim"></p>
-		<label class="file">Decode a recording <input id="recording" type="file" accept="audio/*,.wav"></label>
+		<label class="file" data-t="station.decode_recording">Decode a recording <input id="recording" type="file" accept="audio/*,.wav"></label>
 
-		<h2>Your station</h2>
-		<label class="field">Call sign <input id="call-sign" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="none"></label>
-		<p class="dim">Sent in the preamble of every frame, for the regulators. Without one, frames go out as ANONYMOUS. Each key below carries its own From-Call and From-Name.</p>
+		<h2 data-t="station.yours">Your station</h2>
+		<label class="field" data-t="station.call_sign">Call sign <input id="call-sign" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="none" data-t-placeholder="station.none"></label>
+		<p class="dim" data-t="station.call_sign_about">Sent in the preamble of every frame, for the regulators. Without one, frames go out as ANONYMOUS. Each key below carries its own From-Call and From-Name.</p>
 		<div class="row">
-			<label class="field inline">Seconds per frame <input id="frame-seconds" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
-			<label class="field inline">SNR threshold (dB) <input id="snr" type="number" min="1" max="30" step="0.5" inputmode="decimal"></label>
-			<label class="field inline">Extra blocks (%) <input id="redundancy" type="number" min="0" max="100" step="5" inputmode="numeric"></label>
+			<label class="field inline" data-t="station.seconds">Seconds per frame <input id="frame-seconds" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
+			<label class="field inline" data-t="station.snr">SNR threshold (dB) <input id="snr" type="number" min="1" max="30" step="0.5" inputmode="decimal"></label>
+			<label class="field inline" data-t="station.redundancy">Extra blocks (%) <input id="redundancy" type="number" min="0" max="100" step="5" inputmode="numeric"></label>
 		</div>
-		<p class="dim">Frames only use modes that decode at the SNR threshold. A post that doesn't fit in one frame goes out either as one longer frame or as fragments with that many extra blocks, in one seamless transmission. The radio is keyed by VOX.</p>
+		<p class="dim" data-t="station.modes_about">Frames only use modes that decode at the SNR threshold. A post that doesn't fit in one frame goes out either as one longer frame or as fragments with that many extra blocks, in one seamless transmission. The radio is keyed by VOX.</p>
 		<div class="row level-row">
-			<label class="field inline">Output level <input id="output-level" type="range" min="-40" max="0" step="1"></label>
+			<label class="field inline" data-t="station.output_level">Output level <input id="output-level" type="range" min="-40" max="0" step="1"></label>
 			<output id="output-level-value" for="output-level"></output>
 		</div>
 		<div class="row level-row">
-			<label class="field inline">Leading noise <input id="lead" type="range" min="1" max="15" step="1"></label>
+			<label class="field inline" data-t="station.lead">Leading noise <input id="lead" type="range" min="1" max="15" step="1"></label>
 			<output id="lead-value" for="lead"></output>
 		</div>
-		<div class="row"><button id="test-output">Test</button></div>
-		<p class="dim">Both kept on this device. The leading noise goes before each transmission, so the radio's VOX keys and squelches open before the first frame starts. Test sends exactly that noise at the output level, with no call sign and nothing to decode: start low and raise the level until the radio's ALC barely moves, and the leading noise until the radio keys before the noise ends.</p>
+		<div class="row"><button id="test-output" data-t="station.test">Test</button></div>
+		<p class="dim" data-t="station.levels_about">Both kept on this device. The leading noise goes before each transmission, so the radio's VOX keys and squelches open before the first frame starts. Test sends exactly that noise at the output level, with no call sign and nothing to decode: start low and raise the level until the radio's ALC barely moves, and the leading noise until the radio keys before the noise ends.</p>
 
-		<h2>Keys</h2>
-		<p class="dim">Every post is signed with one of these keys, and keys held here count as trusted. Export secrets to keep them, and print the revocations of each key.</p>
+		<h2 data-t="station.keys">Keys</h2>
+		<p class="dim" data-t="station.keys_about">Every post is signed with one of these keys, and keys held here count as trusted. Export secrets to keep them, and print the revocations of each key.</p>
 		<div id="key-list"></div>
 		<details id="new-key">
-			<summary>Add a key</summary>
-			<label class="field">Label <input id="new-label" autocomplete="off" dir="auto" placeholder="Personal"></label>
-			<label class="field">From-Call <input id="new-call" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="none"></label>
-			<label class="field">From-Name <input id="new-name" autocomplete="off" dir="auto" placeholder="none"></label>
-			<label class="field">Private key to import, 64 hex characters <input id="new-private" autocomplete="off" spellcheck="false" placeholder="empty: generate a new key"></label>
-			<div class="row"><button id="new-key-button" class="primary">Add key</button></div>
+			<summary data-t="station.add_key">Add a key</summary>
+			<label class="field" data-t="station.label">Label <input id="new-label" autocomplete="off" dir="auto" placeholder="Personal" data-t-placeholder="station.label_example"></label>
+			<label class="field">From-Call <input id="new-call" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="none" data-t-placeholder="station.none"></label>
+			<label class="field">From-Name <input id="new-name" autocomplete="off" dir="auto" placeholder="none" data-t-placeholder="station.none"></label>
+			<label class="field" data-t="station.import_key">Private key to import, 64 hex characters <input id="new-private" autocomplete="off" spellcheck="false" placeholder="empty: generate a new key" data-t-placeholder="station.import_key_empty"></label>
+			<div class="row"><button id="new-key-button" class="primary" data-t="station.add_key_button">Add key</button></div>
 			<p id="new-key-result" class="dim"></p>
 		</details>
 
-		<h2>Kept revocations</h2>
-		<p class="dim">Revocations of keys you trust, your own included, kept forever. The station repeats them, so stations that missed one hear it later.</p>
+		<h2 data-t="station.revocations">Kept revocations</h2>
+		<p class="dim" data-t="station.revocations_about">Revocations of keys you trust, your own included, kept forever. The station repeats them, so stations that missed one hear it later.</p>
 		<div id="relay-list" class="rows"></div>
-		<label class="check"><input type="checkbox" id="relay-fill"> <span>Fill the spare room of every transmission with them, the one sent longest ago first: no frame gets longer</span></label>
+		<label class="check"><input type="checkbox" id="relay-fill"> <span data-t="station.relay_fill">Fill the spare room of every transmission with them, the one sent longest ago first: no frame gets longer</span></label>
 		<div class="row">
-			<button id="relay-send">Send all</button>
-			<button id="relay-stop" hidden>Stop</button>
+			<button id="relay-send" data-t="outbox.send_all">Send all</button>
+			<button id="relay-stop" hidden data-t="app.stop">Stop</button>
 		</div>
 		<p id="relay-status" class="dim"></p>
 
-		<h2>Board Topics</h2>
-		<p class="dim">A station that tunes in later misses the Topics that started the threads on a board, and replies to them land under Elsewhere. Repeating the Topics, as they came, rebuilds the boards there. Only Topics signed by fingerprints you trust, of threads active in the last week, that came in one frame.</p>
-		<label class="check"><input type="checkbox" id="topic-fill"> <span>Fill the spare room of every transmission with them, after the revocations, the one sent longest ago first: no frame gets longer</span></label>
+		<h2 data-t="station.topics">Board Topics</h2>
+		<p class="dim" data-t="station.topics_about">A station that tunes in later misses the Topics that started the threads on a board, and replies to them land under Elsewhere. Repeating the Topics, as they came, rebuilds the boards there. Only Topics signed by fingerprints you trust, of threads active in the last week, that came in one frame.</p>
+		<label class="check"><input type="checkbox" id="topic-fill"> <span data-t="station.topic_fill">Fill the spare room of every transmission with them, after the revocations, the one sent longest ago first: no frame gets longer</span></label>
 		<p id="topic-info" class="dim"></p>
-		<label class="check"><input type="checkbox" id="topic-auto"> <span>Also send them by themselves from this device, at most one frame at a time, once the channel has been quiet for a minute: only while listening, with the app open and a call sign set. You answer for these transmissions as for any other.</span></label>
-		<label class="field" id="topic-auto-every">At most every
+		<label class="check"><input type="checkbox" id="topic-auto"> <span data-t="station.topic_auto">Also send them by themselves from this device, at most one frame at a time, once the channel has been quiet for a minute: only while listening, with the app open and a call sign set. You answer for these transmissions as for any other.</span></label>
+		<label class="field" id="topic-auto-every" data-t="station.at_most_every">At most every
 			<select id="topic-auto-minutes">
-				<option value="10">10 minutes</option>
-				<option value="30">30 minutes</option>
-				<option value="60">hour</option>
-				<option value="120">2 hours</option>
+				<option value="10" data-t="station.every_10">10 minutes</option>
+				<option value="30" data-t="station.every_30">30 minutes</option>
+				<option value="60" data-t="station.every_60">hour</option>
+				<option value="120" data-t="station.every_120">2 hours</option>
 			</select>
 		</label>
-		<div class="row"><button id="topic-stop" hidden>Stop</button></div>
+		<div class="row"><button id="topic-stop" hidden data-t="app.stop">Stop</button></div>
 		<p id="topic-auto-status" class="dim"></p>
 
-		<h2>Storage</h2>
+		<h2 data-t="station.storage">Storage</h2>
 		<p id="persist"></p>
-		<p id="install-hint" class="warn" hidden>The browser may delete this station's data after a week without use. Install Rattlechan (Safari: File or Share, Add to Dock or Add to Home Screen; Chrome: Install) and export now and then.</p>
-		<button id="install" hidden>Install</button>
+		<p id="install-hint" class="warn" hidden data-t="station.install_hint">The browser may delete this station's data after a week without use. Install Rattlechan (Safari: File or Share, Add to Dock or Add to Home Screen; Chrome: Install) and export now and then.</p>
+		<button id="install" hidden data-t="station.install">Install</button>
 		<table id="tiers">
-			<tr><th>Tier</th><th>Used</th><th>Budget (MiB)</th></tr>
-			<tr><td>precious</td><td id="used-precious"></td><td><input id="budget-precious" type="number" min="0" step="1" inputmode="numeric"></td></tr>
-			<tr><td>logged</td><td id="used-logged"></td><td><input id="budget-logged" type="number" min="0" step="1" inputmode="numeric"></td></tr>
+			<tr><th data-t="station.tier">Tier</th><th data-t="station.used">Used</th><th data-t="station.budget">Budget (MiB)</th></tr>
+			<tr><td data-t="station.precious">precious</td><td id="used-precious"></td><td><input id="budget-precious" type="number" min="0" step="1" inputmode="numeric"></td></tr>
+			<tr><td data-t="station.logged">logged</td><td id="used-logged"></td><td><input id="budget-logged" type="number" min="0" step="1" inputmode="numeric"></td></tr>
 		</table>
 		<p id="last-export" class="dim"></p>
 		<div class="row">
-			<button id="export">Export data</button>
-			<button id="export-secrets">Export secrets</button>
-			<label class="file button">Import <input id="import" type="file" accept=".gz,.tgz,application/gzip"></label>
+			<button id="export" data-t="station.export">Export data</button>
+			<button id="export-secrets" data-t="station.export_secrets">Export secrets</button>
+			<label class="file button" data-t="station.import">Import <input id="import" type="file" accept=".gz,.tgz,application/gzip"></label>
 		</div>
 		<p id="import-result" class="dim"></p>
 
-		<h2>Appearance</h2>
+		<h2 data-t="station.appearance">Appearance</h2>
 		<div class="row">
-			<select id="theme" aria-label="appearance">
-				<option value="">System</option>
-				<option value="light">Light</option>
-				<option value="dark">Dark</option>
+			<select id="theme" aria-label="appearance" data-t-aria-label="station.appearance_label">
+				<option value="" data-t="station.theme_system">System</option>
+				<option value="light" data-t="station.theme_light">Light</option>
+				<option value="dark" data-t="station.theme_dark">Dark</option>
 			</select>
 		</div>
 
-		<h2>About</h2>
+		<h2 data-t="station.about">About</h2>
 		<div class="about">
-			<img src="icon.svg" alt="Rattlechan logo: a rattlesnake coiled round a board of notes">
-			<p id="version">Version: working it out …</p>
-			<p class="dim">The version is a fingerprint of the files the app runs from, its offline copy included. In a copy of the source code, <code>node version.mjs</code> prints the same and, given a fingerprint, the commit that has it.</p>
+			<img src="icon.svg" alt="Rattlechan logo: a rattlesnake coiled round a board of notes" data-t-alt="station.logo">
+			<p id="version" data-t="station.version_working">Version: working it out …</p>
+			<p class="dim" data-t="station.version_about">The version is a fingerprint of the files the app runs from, its offline copy included. In a copy of the source code, <code>node version.mjs</code> prints the same and, given a fingerprint, the commit that has it.</p>
 			<p>Copyright (C) 2026 by Ahmet Inan</p>
 			<p>Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted.</p>
-			<p>Source code: <a href="https://github.com/aicodix/rattlechan" target="_blank" rel="noopener">github.com/aicodix/rattlechan</a></p>
-			<h3>Disclaimer</h3>
-			<p>Messages travel over the air and may arrive late, in part or not at all. Nothing is encrypted: anyone listening can read what is sent. You are responsible for operating within your radio licence and local regulations. Rattlechan is no replacement for official emergency services or their channels.</p>
+			<p data-t="station.source">Source code: <a href="https://github.com/aicodix/rattlechan" target="_blank" rel="noopener">github.com/aicodix/rattlechan</a></p>
+			<h3 data-t="station.disclaimer">Disclaimer</h3>
+			<p data-t="station.disclaimer_text">Messages travel over the air and may arrive late, in part or not at all. Nothing is encrypted: anyone listening can read what is sent. You are responsible for operating within your radio licence and local regulations. Rattlechan is no replacement for official emergency services or their channels.</p>
 			<p class="dim">THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.</p>
 		</div>
 
-		<h2 class="bad">Danger Zone</h2>
+		<h2 class="bad" data-t="station.danger_zone">Danger Zone</h2>
 		<div class="danger-zone">
-			<p>Deletes everything this station keeps: all frames, revocations, settings and secrets, private keys included. Export data and secrets first if you may want them back. Type DELETE to confirm.</p>
+			<p data-t="station.delete_about">Deletes everything this station keeps: all frames, revocations, settings and secrets, private keys included. Export data and secrets first if you may want them back. Type DELETE to confirm.</p>
 			<div class="row">
-				<input id="delete-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE" aria-label="type DELETE to confirm">
-				<button id="delete-all" class="danger" disabled>Delete all data</button>
+				<input id="delete-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE" aria-label="type DELETE to confirm" data-t-aria-label="station.delete_confirm">
+				<button id="delete-all" class="danger" disabled data-t="station.delete_all">Delete all data</button>
 			</div>
 			<p id="delete-result" class="dim"></p>
 		</div>
 
 		<div id="log">
-			<h2>Log</h2>
-			<p id="log-empty" class="dim">Nothing received yet. Start listening under Receiver.</p>
+			<h2 data-t="station.log">Log</h2>
+			<p id="log-empty" class="dim" data-t="station.log_empty">Nothing received yet. Start listening under Receiver.</p>
 			<div id="entries"></div>
 			<p id="log-more" class="dim" hidden></p>
 		</div>
@@ -261,11 +261,11 @@
 </main>
 
 <nav role="tablist">
-	<button role="tab" data-tab="inbox" aria-selected="true">Inbox</button>
-	<button role="tab" data-tab="boards" aria-selected="false">Boards</button>
-	<button role="tab" data-tab="send" aria-selected="false">Compose</button>
-	<button role="tab" data-tab="outbox" aria-selected="false">Outbox</button>
-	<button role="tab" data-tab="station" aria-selected="false">Station</button>
+	<button role="tab" data-tab="inbox" aria-selected="true" data-t="tab.inbox">Inbox</button>
+	<button role="tab" data-tab="boards" aria-selected="false" data-t="tab.boards">Boards</button>
+	<button role="tab" data-tab="send" aria-selected="false" data-t="tab.compose">Compose</button>
+	<button role="tab" data-tab="outbox" aria-selected="false" data-t="tab.outbox">Outbox</button>
+	<button role="tab" data-tab="station" aria-selected="false" data-t="tab.station">Station</button>
 </nav>
 
 <script type="module" src="app.js"></script>

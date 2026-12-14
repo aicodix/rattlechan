@@ -21,6 +21,7 @@ import { running } from './version.js';
 import { simd } from './wasm.js';
 import { voiceWorker, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
 import { photoWorker, photoSize, BUDGETS as PHOTO_BUDGETS, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
+import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const MiB = 1024 * 1024;
@@ -40,6 +41,13 @@ const recall = (key) => {
 		return null;
 	}
 };
+
+// the language picked on this device, else the browser's, put into the
+// page before anything else is drawn
+await setLanguage(recall('language') ?? pickLanguage());
+document.documentElement.lang = currentLanguage();
+document.documentElement.dir = direction();
+translate(document.body);
 
 const status = (text, cls = 'dim') => {
 	$('status').textContent = text;
