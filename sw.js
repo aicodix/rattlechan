@@ -30,6 +30,7 @@ const FILES = [
 	'hydra.js',
 	'i18n.js',
 	'keys.js',
+	'lang/de.js',
 	'lang/en.js',
 	'lbt.js',
 	'photo.js',

@@ -21,7 +21,7 @@ import { running } from './version.js';
 import { simd } from './wasm.js';
 import { voiceWorker, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
 import { photoWorker, photoSize, BUDGETS as PHOTO_BUDGETS, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
-import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, LANGUAGES } from './i18n.js';
+import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, locale, LANGUAGES } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const MiB = 1024 * 1024;
@@ -1188,7 +1188,7 @@ function keyCard(k) {
 		avatarDraft(k).then(async (d) => {
 			const p = plan(await encoderFor(48000), d, 'fragments', true);
 			const pic = pictureInfo(k.avatar);
-			const what = { size: `${pic.width}x${pic.height}`, format: FORMATS[pic.type], bytes: view.bytes(k.avatar.length), n: p.count, k: p.K, seconds: p.airtime.toFixed(1) };
+			const what = { size: `${pic.width}x${pic.height}`, format: FORMATS[pic.type], bytes: view.bytes(k.avatar.length), n: p.count, k: p.K, seconds: view.decimal(p.airtime, 1) };
 			avatarInfo.textContent = p.count === 1 ? (pic.animated ? t('keys.avatar_animation_one_frame', what) : t('keys.avatar_one_frame', what))
 				: pic.animated ? t('keys.avatar_animation_fragments', what) : t('keys.avatar_fragments', what);
 		}).catch((err) => {
@@ -1342,7 +1342,7 @@ async function autoRepeat() {
 	if (document.hidden)
 		return say(t('topics.wait_shown'));
 	if (now - last < every)
-		return say(t('topics.next_at', { time: new Date(last + every).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }));
+		return say(t('topics.next_at', { time: new Date(last + every).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }));
 	if (chan.quietFor(now) < AUTO_QUIET)
 		return say(t('topics.wait_quiet'));
 	autoBusy = true;
@@ -1359,7 +1359,7 @@ async function autoRepeat() {
 			return say(t('topics.nothing_fits'));
 		remember('topicAutoLast', now);
 		const done = await transmit(ctx, { frames, o }, 'longer', say, $('topic-stop'));
-		say(done ? t('tx.sent_at', { time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : t('tx.stopped'));
+		say(done ? t('tx.sent_at', { time: new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }) : t('tx.stopped'));
 	} catch (err) {
 		say(t('tx.cant_send', { why: err.message }));
 	} finally {
@@ -1773,7 +1773,7 @@ async function estimate() {
 		$('send-choice').hidden = true;
 		try {
 			const p = plan(E, d, 'longer', true);
-			$('send-info').textContent = `${t('plan.one_frame', { size: view.bytes(d.payload.length), seconds: p.airtime.toFixed(1), mode: describe(p) })}${anon}`;
+			$('send-info').textContent = `${t('plan.one_frame', { size: view.bytes(d.payload.length), seconds: view.decimal(p.airtime, 1), mode: describe(p) })}${anon}`;
 		} catch (err) {
 			$('send-info').textContent = err.message;
 			$('send-button').disabled = true;
@@ -1786,7 +1786,7 @@ async function estimate() {
 const anonymous = (d) => d.o.callSign ? '' : ` ${t('plan.anonymous')}`;
 const describeMode = (E, p) => {
 	const info = E.modeInfo(p.modes[0]);
-	return t('plan.mode', { modulation: info.modulation, rate: info.codeRate, snr: needs(p.modes[0]) });
+	return t('plan.mode', { modulation: info.modulation, rate: info.codeRate, snr: view.decimal(needs(p.modes[0]), Number.isInteger(needs(p.modes[0])) ? 0 : 1) });
 };
 
 // where a draft's plan shows: the size and airtime, the choice of how
@@ -1805,7 +1805,7 @@ function showPlan(E, d, ui) {
 	$(ui.button).disabled = !!sending;
 	if (fits) {
 		const p = plan(E, d, 'fragments', true);
-		$(ui.info).textContent = `${t('plan.one_frame', { size: view.bytes(d.payload.length), seconds: p.airtime.toFixed(1), mode: describe(p) })}${anon}`;
+		$(ui.info).textContent = `${t('plan.one_frame', { size: view.bytes(d.payload.length), seconds: view.decimal(p.airtime, 1), mode: describe(p) })}${anon}`;
 		return;
 	}
 	$(ui.info).textContent = `${view.bytes(d.payload.length)}.${anon}`;
@@ -1820,8 +1820,8 @@ function showPlan(E, d, ui) {
 			$(span).textContent = err.message;
 		}
 	};
-	choice('fragments', ui.fragments, (p) => t('plan.fragments', { n: p.count, each: E.modeInfo(p.modes[0]).seconds.toFixed(1), k: p.K, seconds: p.airtime.toFixed(1), mode: describe(p) }));
-	choice('longer', ui.longer, (p) => t('plan.longer', { seconds: p.airtime.toFixed(1), mode: describe(p) }));
+	choice('fragments', ui.fragments, (p) => t('plan.fragments', { n: p.count, each: view.decimal(E.modeInfo(p.modes[0]).seconds, 1), k: p.K, seconds: view.decimal(p.airtime, 1), mode: describe(p) }));
+	choice('longer', ui.longer, (p) => t('plan.longer', { seconds: view.decimal(p.airtime, 1), mode: describe(p) }));
 	const radios = [...document.querySelectorAll(`input[name=${ui.how}]`)];
 	if (radios.find((r) => r.checked)?.disabled)
 		radios.find((r) => !r.disabled)?.click();
@@ -1840,7 +1840,7 @@ function plan(E, d, how, dry = false) {
 	if (how === 'longer' && pick(E, d.payload.length, { seconds, snr }) === null) {
 		seconds = secondsFor(E, d.payload.length, snr);
 		if (seconds === null)
-			throw new RangeError(t('plan.too_long', { snr }));
+			throw new RangeError(t('plan.too_long', { snr: view.decimal(snr, Number.isInteger(snr) ? 0 : 1) }));
 	}
 	// an estimate only sizes the frames: encoding a large payload takes
 	// seconds
@@ -1891,7 +1891,7 @@ async function decodes(bytes, type) {
 function describeFile(a) {
 	const size = view.bytes(a.bytes.length);
 	if (a.voice)
-		return a.seconds ? t('file.voice_seconds', { seconds: a.seconds.toFixed(1), bitrate: bitrateOf(a.bytes.length, a.seconds), size }) : t('file.voice', { size });
+		return a.seconds ? t('file.voice_seconds', { seconds: view.decimal(a.seconds, 1), bitrate: bitrateOf(a.bytes.length, a.seconds), size }) : t('file.voice', { size });
 	const pic = pictureInfo(a.bytes);
 	if (pic)
 		return [pic.animated ? t('file.picture_animated', { format: FORMATS[pic.type] }) : t('file.picture', { format: FORMATS[pic.type] }), a.heic ? t('file.from_heic', { format: HEIC_NAME[a.heic.type] }) : null,
@@ -2321,7 +2321,7 @@ $('record-voice').onclick = async () => {
 	await new Promise((resolve) => {
 		const tick = setInterval(() => {
 			const s = tape.seconds();
-			$('record-info').textContent = t('voice.recording', { seconds: s.toFixed(1), max: VOICE_SECONDS_MAX });
+			$('record-info').textContent = t('voice.recording', { seconds: view.decimal(s, 1), max: VOICE_SECONDS_MAX });
 			if (r.stopped || s >= VOICE_SECONDS_MAX || receiver !== rec) {
 				clearInterval(tick);
 				resolve();
@@ -2506,7 +2506,7 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 			b.disabled = true;
 		stop.onclick = () => sending?.stop();
 		stop.hidden = false;
-		say(`${t('tx.sending', { what, seconds: c.seconds.toFixed(1) })}${clear === 'unchecked' ? ` ${t('tx.unchecked')}` : ''}`);
+		say(`${t('tx.sending', { what, seconds: view.decimal(c.seconds, 1) })}${clear === 'unchecked' ? ` ${t('tx.unchecked')}` : ''}`);
 		status(t('tx.sending_status'), 'ok');
 		try {
 			const complete = await sending.done;
@@ -2664,7 +2664,7 @@ async function sendAgain(set) {
 	const seconds = (E) => {
 		const s = secondsFor(E, frameLength, o.snr);
 		if (s === null)
-			throw new Error(t('again.block_too_long', { n: blen, snr: o.snr }));
+			throw new Error(t('again.block_too_long', { n: blen, snr: view.decimal(o.snr, Number.isInteger(o.snr) ? 0 : 1) }));
 		return Math.max(o.seconds, s);
 	};
 	const show = async () => {
@@ -2672,7 +2672,7 @@ async function sendAgain(set) {
 			const E = await encoderFor(48000);
 			const opts = { seconds: seconds(E), snr: o.snr, lead: leadSymbols() };
 			const n = blocks();
-			const what = { n, bytes: frameLength, each: opts.seconds, seconds: airtime(E, new Array(n).fill(frameLength), opts).toFixed(1) };
+			const what = { n, bytes: frameLength, each: opts.seconds, seconds: view.decimal(airtime(E, new Array(n).fill(frameLength), opts), 1) };
 			info.textContent = opts.seconds > o.seconds ? t('again.frames_longer', what) : t('again.frames', what);
 		} catch (err) {
 			info.textContent = err.message;
@@ -2772,7 +2772,7 @@ async function sendPostAgain(id) {
 			throw new Error(t('again.frame_gone'));
 		record = bytes.slice(at.offset, at.end);
 		const p = plan(await encoderFor(48000), { payload: record, raw: true, o: await own() }, 'longer', true);
-		info.textContent = t('again.one_frame', { size: view.bytes(record.length), seconds: p.airtime.toFixed(1) });
+		info.textContent = t('again.one_frame', { size: view.bytes(record.length), seconds: view.decimal(p.airtime, 1) });
 	} catch (err) {
 		info.textContent = t('again.cant', { why: err.message });
 		send.disabled = collectIt.disabled = true;
@@ -2841,7 +2841,7 @@ function leadSymbols() {
 
 function showLead() {
 	$('lead').value = leadSymbols();
-	$('lead-value').textContent = `${(leadSymbols() * 41 / 300).toFixed(2)} s`;
+	$('lead-value').textContent = `${view.decimal(leadSymbols() * 41 / 300, 2)} s`;
 }
 $('lead').oninput = () => {
 	remember('lead', $('lead').value);
@@ -3118,7 +3118,7 @@ $('photo').onchange = async () => {
 	showAttachments();
 	const auto = kind === 'topic' && !$('subject').value.trim();
 	if (auto)
-		$('subject').value = t('photo.subject', { time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+		$('subject').value = t('photo.subject', { time: new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) });
 	// a subject of the time goes again if not collected, so a later photo
 	// gets its own time
 	if (!await collect(true) && auto)
@@ -3389,7 +3389,7 @@ async function parkedSpot(p, E) {
 	try {
 		const seconds = airtime(E, lengths, { seconds: p.seconds, snr: p.snr, lead: leadSymbols() });
 		const frames = n === 1 ? t('tx.what_one_frame') : p.K >= n ? t('tx.what_fragments', { n }) : p.posts.length === 1 ? t('parked.fragments_any_it', { n, k: p.K }) : t('parked.fragments_any_them', { n, k: p.K });
-		info.textContent = t('parked.info', { posts: t('outbox.posts', { n: p.posts.length }), frames, seconds: seconds.toFixed(1), sent: p.sent.map((w) => view.when(w)).join(', ') });
+		info.textContent = t('parked.info', { posts: t('outbox.posts', { n: p.posts.length }), frames, seconds: view.decimal(seconds, 1), sent: p.sent.map((w) => view.when(w)).join(', ') });
 	} catch (err) {
 		info.textContent = err.message;
 	}
@@ -3549,7 +3549,7 @@ async function openDraft(d) {
 }
 
 // one line per draft: what it is, its text's start and when it was kept
-const shortWhen = (ms) => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const shortWhen = (ms) => new Date(ms).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 let showingDrafts = 0;
 async function showDrafts() {
 	if (!store)

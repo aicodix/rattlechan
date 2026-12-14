@@ -9,11 +9,13 @@ import en from './lang/en.js';
 
 // the languages there are, by their names in themselves
 export const LANGUAGES = {
+	de: 'Deutsch',
 	en: 'English',
 };
 
 // the modules of the other languages, loaded only when picked
 const LOADERS = {
+	de: () => import('./lang/de.js'),
 };
 
 // right to left, by primary subtag
@@ -22,6 +24,14 @@ const RTL = new Set(['ar', 'fa', 'he', 'ur']);
 let language = 'en', texts = en, plurals = new Intl.PluralRules('en');
 
 export const current = () => language;
+
+// the locale dates and times are written in: the browser's own while its
+// first language is the one picked, so its region's way stays (en-GB, say),
+// otherwise the picked language
+export const locale = () => {
+	const first = globalThis.navigator?.languages?.[0];
+	return first && first.split('-')[0].toLowerCase() === language.split('-')[0].toLowerCase() ? undefined : language;
+};
 export const direction = (code = language) => RTL.has(code.split('-')[0]) ? 'rtl' : 'ltr';
 
 // the language of LANGUAGES that suits wanted best (a list of BCP 47 tags,
@@ -40,6 +50,16 @@ export function pick(wanted = globalThis.navigator?.languages ?? []) {
 			return same.find((c) => !c.includes('-')) ?? same[0];
 	}
 	return 'en';
+}
+
+// x with digits decimals as the locale writes it, never grouped, so
+// 1024 stays 1024 and 4.9 is 4,9 in German
+const formats = new Map();
+export function decimal(x, digits) {
+	const id = `${locale()}:${digits}`;
+	if (!formats.has(id))
+		formats.set(id, new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }));
+	return formats.get(id).format(x);
 }
 
 // makes code the language of t(), its texts loaded when not English

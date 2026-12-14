@@ -153,9 +153,13 @@ for (const code of Object.keys(LANGUAGES).filter((c) => c !== 'en')) {
 	for (const key of Object.keys(lang))
 		check(`${code} ${key} is an English key`, english.includes(key), true);
 	for (const [key, v] of Object.entries(lang)) {
-		const want = params(texts(en[key] ?? '')[0]);
+		// a form may leave out n ("one Topic"), but none adds a place
+		// English lacks, and together they have all of English's
+		const all = (list) => [...new Set(list.flatMap((s) => params(s).split(',').filter(Boolean)))].sort().join(',');
+		const want = all(texts(en[key] ?? ''));
 		for (const s of texts(v))
-			check(`${code} ${key} has the same placeholders`, params(s), want);
+			check(`${code} ${key} has no other placeholders`, params(s).split(',').filter(Boolean).every((p) => want.split(',').includes(p)), true);
+		check(`${code} ${key} has the same placeholders`, all(texts(v)), want);
 		if (typeof v === 'object')
 			for (const c of rules)
 				check(`${code} ${key} has ${c}`, typeof v[c], 'string');

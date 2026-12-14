@@ -6,7 +6,7 @@ import { blake2s } from './blake2s.js';
 import { pictureInfo, small, huge, decodedBytes, FORMATS, WARN_MAX, PHOTO_TYPE } from './pictures.js';
 import { voiceWorker, bitrateOf } from './voice.js';
 import { photoWorker } from './photo.js';
-import { t } from './i18n.js';
+import { t, locale, decimal } from './i18n.js';
 
 export const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
 export const short = (a) => hex(a.subarray(0, 4));
@@ -23,9 +23,11 @@ export function el(spec, ...children) {
 	return e;
 }
 
-export const bytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KiB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MiB` : `${(n / 1073741824).toFixed(1)} GiB`;
+export const bytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${decimal(n / 1024, 1)} KiB` : n < 1073741824 ? `${decimal(n / 1048576, 1)} MiB` : `${decimal(n / 1073741824, 1)} GiB`;
 
-export const when = (ms) => new Date(ms).toLocaleString(undefined, {
+export { decimal };
+
+export const when = (ms) => new Date(ms).toLocaleString(locale(), {
 	year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
 });
 
@@ -69,6 +71,8 @@ function encodingOf(node) {
 }
 
 const fixed = (v, scale, digits) => (v / scale).toFixed(digits);
+// a reading for people, as the locale writes it
+const reading = (v, scale, digits) => decimal(v / scale, digits);
 
 // What the page knows about keys, set by the app with configure():
 //   keyInfo(hex) -> { trusted, own, callSign, name, avatar }, own for the
@@ -484,7 +488,7 @@ function voicePart(n, key) {
 			play.replaceWith(el('span.dim', t('post.voice_undecodable')));
 			return;
 		}
-		what.textContent = `🎙 ${t('post.voice_decoded', { seconds: got.seconds.toFixed(1), bitrate: bitrateOf(n.body.length, got.seconds), size: bytes(n.body.length) })} `;
+		what.textContent = `🎙 ${t('post.voice_decoded', { seconds: decimal(got.seconds, 1), bitrate: bitrateOf(n.body.length, got.seconds), size: bytes(n.body.length) })} `;
 		const a = el('audio');
 		a.controls = true;
 		a.src = URL.createObjectURL(new Blob([got.wav], { type: 'audio/wav' }));
@@ -699,17 +703,17 @@ function leaf(n, key = null) {
 	case T.POSITION:
 		return position(n);
 	case T.TEMPERATURE:
-		return el('div.part', `🌡 ${fixed(n.value, 100, 2)} °C`);
+		return el('div.part', `🌡 ${reading(n.value, 100, 2)} °C`);
 	case T.HUMIDITY:
-		return el('div.part', `💧 ${fixed(n.value, 100, 2)} %`);
+		return el('div.part', `💧 ${reading(n.value, 100, 2)} %`);
 	case T.PRESSURE:
-		return el('div.part', `${fixed(n.value, 100, 2)} hPa`);
+		return el('div.part', `${reading(n.value, 100, 2)} hPa`);
 	case T.WIND:
-		return el('div.part', `🌬 ${t('post.wind', { direction: fixed(n.direction, 100, 2), speed: fixed(n.speed, 100, 2) })}`);
+		return el('div.part', `🌬 ${t('post.wind', { direction: reading(n.direction, 100, 2), speed: reading(n.speed, 100, 2) })}`);
 	case T.ALTITUDE:
-		return el('div.part', `⛰ ${fixed(n.value, 1000, 1)} m`);
+		return el('div.part', `⛰ ${reading(n.value, 1000, 1)} m`);
 	case T.VOLTAGE:
-		return el('div.part', `🔋 ${fixed(n.value, 1000, 3)} V`);
+		return el('div.part', `🔋 ${reading(n.value, 1000, 3)} V`);
 	case T.MENTION:
 		return el('div.part', postRef(n.id, '↗ '));
 	case T.PICTURE:
@@ -851,7 +855,7 @@ function entryBox(e) {
 		info.push(t('entry.mode', { mode: e.mode }));
 	info.push(e.used !== undefined ? t('entry.used', { used: bytes(e.used), size: bytes(e.size) }) : bytes(e.size));
 	if (e.snr)
-		info.push(t('entry.snr', { snr: e.snr.median.toFixed(1) }));
+		info.push(t('entry.snr', { snr: decimal(e.snr.median, 1) }));
 	if (e.bitFlips)
 		info.push(t('entry.bit_flips', { n: e.bitFlips }));
 	const tier = e.tier === 'precious' ? t('station.precious') : t('station.logged');
