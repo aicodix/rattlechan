@@ -18,6 +18,7 @@ export const LANGUAGES = {
 	ru: 'Русский',
 	tr: 'Türkçe',
 	uk: 'Українська',
+	'zh-CN': '简体中文',
 };
 
 // the modules of the other languages, loaded only when picked
@@ -30,6 +31,7 @@ const LOADERS = {
 	ru: () => import('./lang/ru.js'),
 	tr: () => import('./lang/tr.js'),
 	uk: () => import('./lang/uk.js'),
+	'zh-CN': () => import('./lang/zh-CN.js'),
 };
 
 // right to left, by primary subtag
