@@ -32,6 +32,7 @@ const FILES = [
 	'keys.js',
 	'lang/de.js',
 	'lang/en.js',
+	'lang/tr.js',
 	'lbt.js',
 	'photo.js',
 	'photo_worker.js',
