@@ -118,6 +118,10 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [manifest.webmanifest](manifest.webmanifest), [sw.js](sw.js), [icon.svg](icon.svg), icon-180.png, icon-192.png, icon-512.png: what makes it an installable web app that works offline
 * [sw_test.mjs](sw_test.mjs): every file the page and its modules load is in the service worker's list, run with `node sw_test.mjs`
 
+## Translations
+
+Rattlechan speaks the languages its users bring. Each one is a file in [lang/](lang/), a list of the app's English texts, [lang/en.js](lang/en.js), each with its translation; a text missing from it stays English. Some were drafted by a machine and say so at their top: corrections from people who speak them are most welcome. To add a language, copy lang/en.js, translate the texts but not the keys before them nor the {names} in braces, keep the plural forms your language has (one, few, many, other), and send it. `node i18n_test.mjs` checks it against English.
+
 ## License
 
 [0BSD](LICENSE)

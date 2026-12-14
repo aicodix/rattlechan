@@ -21,7 +21,7 @@ import { running } from './version.js';
 import { simd } from './wasm.js';
 import { voiceWorker, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
 import { photoWorker, photoSize, BUDGETS as PHOTO_BUDGETS, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
-import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage } from './i18n.js';
+import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, LANGUAGES } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const MiB = 1024 * 1024;
@@ -44,7 +44,7 @@ const recall = (key) => {
 
 // the language picked on this device, else the browser's, put into the
 // page before anything else is drawn
-await setLanguage(recall('language') ?? pickLanguage());
+await setLanguage(recall('language') || pickLanguage());
 document.documentElement.lang = currentLanguage();
 document.documentElement.dir = direction();
 translate(document.body);
@@ -829,6 +829,24 @@ $('theme').onchange = () => {
 	applyTheme($('theme').value);
 };
 
+// ------------------------------------------------------------ language
+
+// The language picked on this device, or the browser's best match; a new
+// one reloads the page, so everything is drawn in it. Shown once there is
+// more than English.
+$('language-area').hidden = Object.keys(LANGUAGES).length < 2;
+for (const [code, name] of Object.entries(LANGUAGES)) {
+	const o = view.el('option', name);
+	o.value = code;
+	o.lang = code;
+	$('language').append(o);
+}
+$('language').value = recall('language') && recall('language') in LANGUAGES ? recall('language') : '';
+$('language').onchange = () => {
+	remember('language', $('language').value);
+	location.reload();
+};
+
 // ---------------------------------------------------------- danger zone
 
 $('delete-confirm').oninput = () => {
@@ -836,7 +854,8 @@ $('delete-confirm').oninput = () => {
 };
 
 // everything the station keeps, the offline copy of the app and what the
-// page remembers, except the appearance, which belongs to the device
+// page remembers, except the appearance and the language, which belong to
+// the device
 $('delete-all').onclick = async () => {
 	$('delete-all').disabled = true;
 	$('delete-confirm').value = '';
@@ -850,7 +869,7 @@ $('delete-all').onclick = async () => {
 		} catch {}
 		try {
 			for (const key of Object.keys(localStorage))
-				if (key.startsWith('rattlechan.') && key !== 'rattlechan.theme')
+				if (key.startsWith('rattlechan.') && key !== 'rattlechan.theme' && key !== 'rattlechan.language')
 					localStorage.removeItem(key);
 		} catch {}
 		await restart();

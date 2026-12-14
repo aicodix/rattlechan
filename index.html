@@ -219,6 +219,16 @@
 		</div>
 		<p id="import-result" class="dim"></p>
 
+		<div id="language-area" hidden>
+			<h2 data-t="station.language">Language</h2>
+			<div class="row">
+				<select id="language" aria-label="language" data-t-aria-label="station.language_label">
+					<option value="" data-t="station.language_browser">as the browser</option>
+				</select>
+			</div>
+			<p class="dim" data-t="station.language_about">Translations come from the people who use Rattlechan. Some were drafted by a machine: corrections and new languages are welcome, see the source code.</p>
+		</div>
+
 		<h2 data-t="station.appearance">Appearance</h2>
 		<div class="row">
 			<select id="theme" aria-label="appearance" data-t-aria-label="station.appearance_label">
@@ -232,7 +242,7 @@
 		<div class="about">
 			<img src="icon.svg" alt="Rattlechan logo: a rattlesnake coiled round a board of notes" data-t-alt="station.logo">
 			<p id="version" data-t="station.version_working">Version: working it out …</p>
-			<p class="dim" data-t="station.version_about">The version is a fingerprint of the files the app runs from, its offline copy included. In a copy of the source code, <code>node version.mjs</code> prints the same and, given a fingerprint, the commit that has it.</p>
+			<p class="dim" data-t="station.version_about">The version is a fingerprint of the files the app runs from, its offline copy included. In a copy of the source code, <code data-slot="command">node version.mjs</code> prints the same and, given a fingerprint, the commit that has it.</p>
 			<p>Copyright (C) 2026 by Ahmet Inan</p>
 			<p>Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted.</p>
 			<p data-t="station.source">Source code: <a href="https://github.com/aicodix/rattlechan" target="_blank" rel="noopener">github.com/aicodix/rattlechan</a></p>

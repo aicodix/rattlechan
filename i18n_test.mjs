@@ -201,7 +201,7 @@ for (const key of english)
 // translating to English changes nothing
 const before = JSON.stringify(page, (k, v) => k === 'parent' ? undefined : v);
 translate(page);
-check('English leaves the page as it is', JSON.stringify(page), before);
+check('English leaves the page as it is', JSON.stringify(page) === before, true);
 
 // slots keep their elements, in the order the text says
 const label = new Element('span', { 'data-t': 'compose.include_call' });
