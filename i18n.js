@@ -17,6 +17,7 @@ export const LANGUAGES = {
 	'pt-BR': 'Português (Brasil)',
 	ru: 'Русский',
 	tr: 'Türkçe',
+	uk: 'Українська',
 };
 
 // the modules of the other languages, loaded only when picked
@@ -28,6 +29,7 @@ const LOADERS = {
 	'pt-BR': () => import('./lang/pt-BR.js'),
 	ru: () => import('./lang/ru.js'),
 	tr: () => import('./lang/tr.js'),
+	uk: () => import('./lang/uk.js'),
 };
 
 // right to left, by primary subtag
