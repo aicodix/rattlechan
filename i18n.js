@@ -12,6 +12,7 @@ export const LANGUAGES = {
 	de: 'Deutsch',
 	en: 'English',
 	es: 'Español',
+	fr: 'Français',
 	tr: 'Türkçe',
 };
 
@@ -19,6 +20,7 @@ export const LANGUAGES = {
 const LOADERS = {
 	de: () => import('./lang/de.js'),
 	es: () => import('./lang/es.js'),
+	fr: () => import('./lang/fr.js'),
 	tr: () => import('./lang/tr.js'),
 };
 
