@@ -11,12 +11,14 @@ import en from './lang/en.js';
 export const LANGUAGES = {
 	de: 'Deutsch',
 	en: 'English',
+	es: 'Español',
 	tr: 'Türkçe',
 };
 
 // the modules of the other languages, loaded only when picked
 const LOADERS = {
 	de: () => import('./lang/de.js'),
+	es: () => import('./lang/es.js'),
 	tr: () => import('./lang/tr.js'),
 };
 

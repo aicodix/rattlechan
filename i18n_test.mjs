@@ -149,7 +149,10 @@ for (const [key, v] of Object.entries(en)) {
 }
 for (const code of Object.keys(LANGUAGES).filter((c) => c !== 'en')) {
 	const lang = (await import(`./lang/${code}.js`)).default;
-	const rules = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
+	// the plural categories whole counts up to 100000 fall in, which leaves
+	// out French and Spanish 'many', only for millions
+	const rule = new Intl.PluralRules(code);
+	const rules = new Set(Array.from({ length: 100001 }, (_, n) => rule.select(n)));
 	for (const key of Object.keys(lang))
 		check(`${code} ${key} is an English key`, english.includes(key), true);
 	for (const [key, v] of Object.entries(lang)) {
