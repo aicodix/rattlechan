@@ -35,6 +35,7 @@ const FILES = [
 	'lang/es.js',
 	'lang/fr.js',
 	'lang/pl.js',
+	'lang/pt-BR.js',
 	'lang/tr.js',
 	'lbt.js',
 	'photo.js',
