@@ -11,8 +11,13 @@ import { instantiate } from './wasm.js';
 
 export const RATES = Object.freeze([44100, 48000]);
 export const SECONDS_MAX = 60;
-// bits per second the Compose tab offers, and the one it starts at
-export const BITRATES = Object.freeze([500, 700, 1000, 1400, 2000, 2800, 4000]);
+// bits per second the Compose tab's slider offers, from BITRATE_MIN to
+// BITRATE_MAX in steps of a tenth of an octave, as on VOICE's page, and
+// the one it starts at; a recording is coded once at BITRATE_MAX and
+// peeled to the others
+export const BITRATE_MIN = 500;
+export const BITRATE_MAX = 4000;
+export const BITRATE_STEPS = 30;
 export const BITRATE_DEFAULT = 1000;
 // the noise in voiced frames at this share of what was analyzed, as on
 // VOICE's page
@@ -134,6 +139,17 @@ export const voiceWorker = Object.freeze({
 
 // bits per second of a coded voice of length bytes lasting seconds
 export const bitrateOf = (length, seconds) => seconds > 0 ? Math.round(length * 8 / seconds) : 0;
+
+// the bitrate at a step of the slider, 0 to BITRATE_STEPS
+export const bitrateAt = (step) => Math.round(BITRATE_MIN * 2 ** (Math.min(Math.max(step, 0), BITRATE_STEPS) / 10));
+
+// the step of the slider nearest to a bitrate
+export const stepOf = (bitrate) => Math.min(Math.max(Math.round(10 * Math.log2(bitrate / BITRATE_MIN)), 0), BITRATE_STEPS);
+
+// A coded voice of length samples at rate peeled to a bitrate: its first
+// bytes, as many as an encoder at that bitrate writes over its length, all
+// of it when it has fewer, as VOICE's page peels them
+export const peel = (coded, bitrate, length, rate) => coded.subarray(0, Math.min(coded.length, Math.max(1, Math.floor(bitrate * length / rate / 8))));
 
 // samples at rate as a mono 16-bit WAV file, for an audio element to play
 export function wav(samples, rate) {

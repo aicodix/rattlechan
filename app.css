@@ -381,6 +381,7 @@ a { color: var(--accent); }
 .photo-row input[type=range] { accent-color: var(--accent); min-height: 32px; width: 100%; }
 /* a fixed width, so the slider never moves as its value changes */
 .photo-bytes { flex: none; width: 5em; text-align: right; padding-bottom: 12px; font-variant-numeric: tabular-nums; }
+.photo-bytes.voice-bits { width: 9.5em; }
 .photo-preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
 .photo-preview[hidden] { display: none; }
 #attach-info:empty { display: none; }

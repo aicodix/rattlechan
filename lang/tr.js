@@ -365,7 +365,6 @@ export default {
 	'voice.cant_keep': 'Kayıt saklanamıyor: {why}',
 	'voice.none': 'içinde ses yok',
 	'voice.bitrate_option': '{bitrate} bit/s, {size}',
-	'voice.cant_code': 'Kodlanamıyor: {why}',
 	'voice.bitrate': 'Bit hızı',
 	'voice.decoder_refuses': 'çözücü bunu kabul etmiyor',
 	'voice.cant_play': 'Çalınamıyor: {why}',

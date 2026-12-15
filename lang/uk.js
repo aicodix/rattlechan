@@ -365,7 +365,6 @@ export default {
 	'voice.cant_keep': 'Не вдається зберегти запис: {why}',
 	'voice.none': 'у ньому немає голосу',
 	'voice.bitrate_option': '{bitrate} біт/с, {size}',
-	'voice.cant_code': 'Не вдається закодувати: {why}',
 	'voice.bitrate': 'Бітрейт',
 	'voice.decoder_refuses': 'декодер це не приймає',
 	'voice.cant_play': 'Не вдається відтворити: {why}',

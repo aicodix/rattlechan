@@ -365,7 +365,6 @@ export default {
 	'voice.cant_keep': 'Tidak bisa menyimpan rekaman: {why}',
 	'voice.none': 'tidak ada suara di dalamnya',
 	'voice.bitrate_option': '{bitrate} bit/s, {size}',
-	'voice.cant_code': 'Tidak bisa mengenkode: {why}',
 	'voice.bitrate': 'Laju bit',
 	'voice.decoder_refuses': 'dekoder tidak menerimanya',
 	'voice.cant_play': 'Tidak bisa memutar: {why}',

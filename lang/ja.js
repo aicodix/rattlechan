@@ -364,7 +364,6 @@ export default {
 	'voice.cant_keep': '録音を保存できません：{why}',
 	'voice.none': '音声が入っていません',
 	'voice.bitrate_option': '{bitrate} bit/s、{size}',
-	'voice.cant_code': 'エンコードできません：{why}',
 	'voice.bitrate': 'ビットレート',
 	'voice.decoder_refuses': 'デコーダーが受け付けません',
 	'voice.cant_play': '再生できません：{why}',

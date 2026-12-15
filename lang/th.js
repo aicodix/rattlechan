@@ -364,7 +364,6 @@ export default {
 	'voice.cant_keep': 'เก็บการบันทึกไม่ได้: {why}',
 	'voice.none': 'ไม่มีเสียงพูดอยู่',
 	'voice.bitrate_option': '{bitrate} bit/s {size}',
-	'voice.cant_code': 'เข้ารหัสไม่ได้: {why}',
 	'voice.bitrate': 'บิตเรต',
 	'voice.decoder_refuses': 'ตัวถอดรหัสไม่รับ',
 	'voice.cant_play': 'เล่นไม่ได้: {why}',

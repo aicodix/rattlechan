@@ -365,7 +365,6 @@ export default {
 	'voice.cant_keep': 'Die Aufnahme lässt sich nicht behalten: {why}',
 	'voice.none': 'keine Sprache darin',
 	'voice.bitrate_option': '{bitrate} bit/s, {size}',
-	'voice.cant_code': 'Kodieren geht nicht: {why}',
 	'voice.bitrate': 'Bitrate',
 	'voice.decoder_refuses': 'der Decoder nimmt es nicht an',
 	'voice.cant_play': 'Abspielen geht nicht: {why}',

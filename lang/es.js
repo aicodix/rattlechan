@@ -365,7 +365,6 @@ export default {
 	'voice.cant_keep': 'No se puede guardar la grabación: {why}',
 	'voice.none': 'no hay voz',
 	'voice.bitrate_option': '{bitrate} bit/s, {size}',
-	'voice.cant_code': 'No se puede codificar: {why}',
 	'voice.bitrate': 'Tasa de bits',
 	'voice.decoder_refuses': 'el decodificador no la acepta',
 	'voice.cant_play': 'No se puede reproducir: {why}',

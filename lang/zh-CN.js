@@ -363,7 +363,6 @@ export default {
 	'voice.cant_keep': '无法保留录音：{why}',
 	'voice.none': '其中没有语音',
 	'voice.bitrate_option': '{bitrate} bit/s，{size}',
-	'voice.cant_code': '无法编码：{why}',
 	'voice.bitrate': '码率',
 	'voice.decoder_refuses': '解码器不接受它',
 	'voice.cant_play': '无法播放：{why}',

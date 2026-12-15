@@ -19,7 +19,7 @@ import { pictureInfo, heicInfo, huge, trimmed, FORMATS, PHOTO_TYPE } from './pic
 import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
-import { voiceWorker, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
+import { voiceWorker, bitrateOf, bitrateAt, stepOf, peel, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
 import { photoWorker, photoSize, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
 import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, locale, LANGUAGES } from './i18n.js';
 
@@ -2478,7 +2478,7 @@ function showAttachments() {
 			showAttachments();
 		};
 		const what = view.el('span.what', describeFile(a));
-		const box = view.el('div.attachment', what, photoPicker(a, what) ?? '', bitratePicker(a) ?? '');
+		const box = view.el('div.attachment', what, photoPicker(a, what) ?? '', bitratePicker(a, what) ?? '');
 		// only a MIME escape carries a name, which costs its bytes
 		if (!a.voice && !pictureInfo(a.bytes) && !audioInfo(a.bytes)) {
 			const input = view.el('input');
@@ -2505,13 +2505,14 @@ function showAttachments() {
 // Recording a voice through the receiver's microphone, Listen started
 // first when it isn't listening: Record and Stop are one button. The
 // recording, at most VOICE_SECONDS_MAX, is coded by VOICE at the
-// receiver's rate and attached as a Voice; the samples stay with the
-// attachment (not in drafts), so its bitrate can change until it goes.
+// receiver's rate, once at BITRATE_MAX, and attached as a Voice peeled to
+// the bitrate last chosen; all of it stays with the attachment (not in
+// drafts), so its bitrate can change until it goes.
 let recording = null;
 
 const voiceBitrate = () => {
 	const b = Number(recall('voice-bitrate'));
-	return BITRATES.includes(b) ? b : BITRATE_DEFAULT;
+	return b >= BITRATE_MIN && b <= BITRATE_MAX ? bitrateAt(stepOf(b)) : BITRATE_DEFAULT;
 };
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -2569,8 +2570,9 @@ $('record-voice').onclick = async () => {
 	}
 	$('record-info').textContent = t('voice.coding');
 	try {
-		const a = { type: '', name: '', voice: true, samples: samples.subarray(0, Math.min(samples.length, VOICE_SECONDS_MAX * rec.rate)), rate: rec.rate };
-		await encodeVoice(a, voiceBitrate());
+		const a = { type: '', name: '', voice: true };
+		await encodeVoice(a, samples.subarray(0, Math.min(samples.length, VOICE_SECONDS_MAX * rec.rate)), rec.rate);
+		voiceAt(a, voiceBitrate());
 		if (attachments.length >= FILES_MAX)
 			throw new Error(t('voice.files_max', { n: FILES_MAX }));
 		attachments.push(a);
@@ -2581,37 +2583,46 @@ $('record-voice').onclick = async () => {
 	showAttachments();
 };
 
-// a's samples coded at bitrate, in the voice worker
-async function encodeVoice(a, bitrate) {
-	const bytes = await voiceWorker.encode(a.samples, a.rate, bitrate);
-	if (!bytes)
+// samples at rate coded at BITRATE_MAX, in the voice worker, as all of a
+async function encodeVoice(a, samples, rate) {
+	const full = await voiceWorker.encode(samples, rate, BITRATE_MAX);
+	if (!full)
 		throw new Error(t('voice.none'));
-	Object.assign(a, { bytes, bitrate, seconds: a.samples.length / a.rate });
+	Object.assign(a, { full, length: samples.length, rate, seconds: samples.length / rate });
+}
+
+// a's voice peeled to a bitrate
+function voiceAt(a, bitrate) {
+	const bytes = peel(a.full, bitrate, a.length, a.rate).slice();
+	Object.assign(a, { bytes, bitrate });
 	a.original = { bytes, type: '', name: '' };
 }
 
-// the bitrate of a recorded voice, while its samples are at hand
-function bitratePicker(a) {
-	if (!a.voice || !a.samples)
+// The bitrate of a recorded voice, while all of it is at hand: a slider
+// from BITRATE_MIN to BITRATE_MAX in tenths of an octave, as on VOICE's
+// page, peeling it as it moves, with the bitrate and size beside it and
+// what anew; the bitrate is remembered when it is let go
+function bitratePicker(a, what) {
+	if (!a.voice || !a.full)
 		return null;
-	const select = view.el('select', ...BITRATES.map((b) => {
-		const o = view.el('option', t('voice.bitrate_option', { bitrate: b, size: view.bytes(Math.floor(b * a.seconds / 8)) }));
-		o.value = b;
-		return o;
-	}));
-	select.value = a.bitrate;
-	select.onchange = async () => {
-		select.disabled = true;
-		const b = Number(select.value);
-		remember('voice-bitrate', b);
-		try {
-			await encodeVoice(a, b);
-		} catch (err) {
-			$('attach-info').textContent = t('voice.cant_code', { why: err.message });
-		}
-		showAttachments();
+	const slider = view.el('input');
+	Object.assign(slider, { type: 'range', min: 0, max: BITRATE_STEPS, step: 1, value: stepOf(a.bitrate) });
+	const value = view.el('span.photo-bytes.voice-bits');
+	const label = () => {
+		value.textContent = t('voice.bitrate_option', { bitrate: a.bitrate, size: view.bytes(a.bytes.length) });
+		slider.setAttribute('aria-valuetext', value.textContent);
 	};
-	return view.el('label.field', `${t('voice.bitrate')} `, select);
+	slider.oninput = () => {
+		voiceAt(a, bitrateAt(Number(slider.value)));
+		label();
+		what.textContent = describeFile(a);
+	};
+	slider.onchange = () => {
+		remember('voice-bitrate', a.bitrate);
+		estimate();
+	};
+	label();
+	return view.el('div.row.photo-row', view.el('label.field.inline', `${t('voice.bitrate')} `, slider), value);
 }
 
 // Listen plays what stations will hear: the coded voice, decoded

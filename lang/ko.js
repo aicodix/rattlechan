@@ -364,7 +364,6 @@ export default {
 	'voice.cant_keep': '녹음을 보관할 수 없습니다: {why}',
 	'voice.none': '음성이 들어 있지 않습니다',
 	'voice.bitrate_option': '{bitrate} bit/s, {size}',
-	'voice.cant_code': '인코딩할 수 없습니다: {why}',
 	'voice.bitrate': '비트레이트',
 	'voice.decoder_refuses': '디코더가 받지 않습니다',
 	'voice.cant_play': '재생할 수 없습니다: {why}',
