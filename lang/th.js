@@ -340,7 +340,11 @@ export default {
 	'crop.as_it_is': 'ส่วน {part} ของรูป ส่งตามที่เป็น {format} {size} {bytes}',
 
 	// app.js: size, voice, transmitting, sending again
-	'size.original': 'ต้นฉบับ {format} {size}',
+	'size.send_original': 'ส่งต้นฉบับตามเดิม {format} {size}',
+	'size.preview': 'สิ่งที่จะไปถึง',
+	'size.psnr': 'PSNR {db} dB',
+	'size.psnr_identical': 'เหมือนกันทุกประการ ไม่สูญเสียอะไร',
+	'size.psnr_smaller': '{psnr} ในไบต์เท่านี้ได้แค่ {size}',
 	'size.cant': 'ย่อไม่ได้: {why}',
 	'size.label': 'ขนาด',
 	'app.remove': 'ลบ',

@@ -341,7 +341,11 @@ export default {
 	'crop.as_it_is': '{part} da imagem, enviado como está, {format} de {size}, {bytes}',
 
 	// app.js: size, voice, transmitting, sending again
-	'size.original': 'original, {format}, {size}',
+	'size.send_original': 'Enviar o original como está, {format}, {size}',
+	'size.preview': 'O que chega',
+	'size.psnr': 'PSNR {db} dB',
+	'size.psnr_identical': 'idêntica, nada perdido',
+	'size.psnr_smaller': '{psnr}, só {size} nesses bytes',
 	'size.cant': 'Não dá para diminuir: {why}',
 	'size.label': 'Tamanho',
 	'app.remove': 'Remover',

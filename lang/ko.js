@@ -340,7 +340,11 @@ export default {
 	'crop.as_it_is': '그림의 {part} 부분, 그대로 보냄, {size} {format}, {bytes}',
 
 	// app.js: size, voice, transmitting, sending again
-	'size.original': '원본, {format}, {size}',
+	'size.send_original': '원본 그대로 보내기, {format}, {size}',
+	'size.preview': '도착하는 모습',
+	'size.psnr': 'PSNR {db} dB',
+	'size.psnr_identical': '동일, 손실 없음',
+	'size.psnr_smaller': '{psnr}, 이 바이트로는 {size}만',
 	'size.cant': '줄일 수 없습니다: {why}',
 	'size.label': '크기',
 	'app.remove': '지우기',

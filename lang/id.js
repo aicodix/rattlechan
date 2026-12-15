@@ -341,7 +341,11 @@ export default {
 	'crop.as_it_is': '{part} dari gambar, dikirim apa adanya, {format} {size}, {bytes}',
 
 	// app.js: size, voice, transmitting, sending again
-	'size.original': 'asli, {format}, {size}',
+	'size.send_original': 'Kirim yang asli apa adanya, {format}, {size}',
+	'size.preview': 'Yang akan tiba',
+	'size.psnr': 'PSNR {db} dB',
+	'size.psnr_identical': 'identik, tidak ada yang hilang',
+	'size.psnr_smaller': '{psnr}, hanya {size} dalam byte ini',
 	'size.cant': 'Tidak bisa diperkecil: {why}',
 	'size.label': 'Ukuran',
 	'app.remove': 'Hapus',

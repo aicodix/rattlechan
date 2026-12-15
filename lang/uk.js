@@ -341,7 +341,11 @@ export default {
 	'crop.as_it_is': '{part} зображення, піде як є, {format} {size}, {bytes}',
 
 	// app.js: size, voice, transmitting, sending again
-	'size.original': 'оригінал, {format}, {size}',
+	'size.send_original': 'Надіслати оригінал як є, {format}, {size}',
+	'size.preview': 'Що надійде',
+	'size.psnr': 'PSNR {db} дБ',
+	'size.psnr_identical': 'ідентично, без втрат',
+	'size.psnr_smaller': '{psnr}, у цих байтах лише {size}',
 	'size.cant': 'Не вдається зменшити: {why}',
 	'size.label': 'Розмір',
 	'app.remove': 'Видалити',

@@ -339,7 +339,11 @@ export default {
 	'crop.as_it_is': '图片的 {part} 部分，按原样发出，{size} {format}，{bytes}',
 
 	// app.js: size, voice, transmitting, sending again
-	'size.original': '原图，{format}，{size}',
+	'size.send_original': '按原样发送原图，{format}，{size}',
+	'size.preview': '收到的样子',
+	'size.psnr': 'PSNR {db} dB',
+	'size.psnr_identical': '完全相同，没有损失',
+	'size.psnr_smaller': '{psnr}，这些字节只够 {size}',
 	'size.cant': '无法缩小：{why}',
 	'size.label': '大小',
 	'app.remove': '移除',

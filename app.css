@@ -373,6 +373,13 @@ a { color: var(--accent); }
 #attachments { display: flex; flex-direction: column; gap: 8px; }
 .attachment { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
 .attachment .what { overflow-wrap: anywhere; }
+.photo-picker { display: flex; flex-direction: column; gap: 6px; }
+.photo-row { align-items: flex-end; flex-wrap: nowrap; }
+.photo-row input[type=range] { accent-color: var(--accent); min-height: 32px; width: 100%; }
+/* a fixed width, so the slider never moves as its value changes */
+.photo-bytes { flex: none; width: 5em; text-align: right; padding-bottom: 12px; font-variant-numeric: tabular-nums; }
+.photo-preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+.photo-preview[hidden] { display: none; }
 #attach-info:empty { display: none; }
 #outbox-groups { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
 #outbox-groups .key-card { margin: 0; }

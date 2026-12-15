@@ -341,7 +341,11 @@ export default {
 	'crop.as_it_is': 'resmin {part} kısmı, olduğu gibi gönderilir, {size} {format}, {bytes}',
 
 	// app.js: size, voice, transmitting, sending again
-	'size.original': 'orijinal, {format}, {size}',
+	'size.send_original': 'Orijinali olduğu gibi gönder, {format}, {size}',
+	'size.preview': 'Varacak olan',
+	'size.psnr': 'PSNR {db} dB',
+	'size.psnr_identical': 'aynı, hiçbir kayıp yok',
+	'size.psnr_smaller': '{psnr}, bu baytlarda yalnızca {size}',
 	'size.cant': 'Küçültülemiyor: {why}',
 	'size.label': 'Boyut',
 	'app.remove': 'Kaldır',

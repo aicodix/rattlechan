@@ -8,10 +8,13 @@
 
 import { instantiate } from './wasm.js';
 
-// the bytes the Compose tab offers to make a photo of, and the one it
-// starts at
-export const BUDGETS = Object.freeze([2, 4, 8, 16, 32, 64].map((k) => k << 10));
+// the bytes the Compose tab's slider makes a photo of, from BUDGET_MIN to
+// BUDGET_MAX, and the ones it starts at
+export const BUDGET_MIN = 1 << 10;
+export const BUDGET_MAX = 64 << 10;
 export const BUDGET_DEFAULT = 16 << 10;
+// the slider's positions, 0 to STEPS, logarithmic in bytes
+export const STEPS = 1000;
 // the most pixels a photo is made of: halved until it has at most these
 // and at most SIDE_MAX on a side, so stations draw it in a thread right
 // away (pictures.js, SHOWN_MAX); the bytes then say how much of it arrives
@@ -148,6 +151,8 @@ async function pngOf({ width, height, data }) {
 
 export const photoWorker = Object.freeze({
 	encode: async (image, capacity) => (await ask({ encode: image, capacity })).bytes,
+	// { width, height, data } with RGBA data, or null when refused
+	decode: async (bytes, maxPixels = -1) => (await ask({ decode: bytes, maxPixels, raw: true })).image,
 	drawable: async (bytes, maxPixels = -1) => {
 		const r = await ask({ decode: bytes, maxPixels });
 		return r.png ?? (r.image ? pngOf(r.image) : null);
@@ -162,4 +167,32 @@ export function photoSize(width, height) {
 		height = Math.floor(height / 2);
 	}
 	return [Math.max(1, width), Math.max(1, height)];
+}
+
+// The bytes at a position of the slider, from min to max, logarithmic, so
+// each step is the same share more; max at least min
+export function budgetAt(position, min, max) {
+	const p = Math.min(Math.max(position, 0), STEPS) / STEPS;
+	return Math.round(min * Math.pow(max / min, p));
+}
+
+// the slider's position nearest to a number of bytes
+export function positionOf(bytes, min, max) {
+	if (max <= min)
+		return STEPS;
+	const b = Math.min(Math.max(bytes, min), max);
+	return Math.round(STEPS * Math.log(b / min) / Math.log(max / min));
+}
+
+// PSNR in dB of RGBA data b against a, over red, green and blue, Infinity
+// when they are the same
+export function psnr(a, b) {
+	let sum = 0;
+	for (let i = 0; i < a.length; i += 4) {
+		for (let c = 0; c < 3; ++c) {
+			const d = a[i + c] - b[i + c];
+			sum += d * d;
+		}
+	}
+	return sum ? 10 * Math.log10(255 * 255 * (3 * a.length / 4) / sum) : Infinity;
 }

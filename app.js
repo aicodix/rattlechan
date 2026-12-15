@@ -20,7 +20,7 @@ import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
 import { voiceWorker, bitrateOf, BITRATES, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
-import { photoWorker, photoSize, BUDGETS as PHOTO_BUDGETS, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
+import { photoWorker, photoSize, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
 import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, locale, LANGUAGES } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1905,17 +1905,16 @@ function describeFile(a) {
 }
 
 // A still picture made smaller to save airtime: a PHOTO (photo.js) of a
-// budget of bytes, coded once, as PHOTO fits a budget exactly. It is made
-// of the picture halved until it has at most a megapixel and 1024 pixels
-// on a side (photoSize), so stations draw it in a thread right away;
-// halving keeps it sharp. The budget then says how much of it arrives:
-// the coarser levels first, so a smaller budget gives a blurrier picture
-// or one of fewer pixels, never none. Drawn anew on white, so the
-// camera's metadata (and any GPS position in it) stays behind. The budget
-// last chosen is remembered per device.
+// budget of bytes. It is made of the picture halved until it has at most
+// a megapixel and 1024 pixels on a side (photoSize), so stations draw it
+// in a thread right away; halving keeps it sharp. The budget then says
+// how much of it arrives: the coarser levels first, so a smaller budget
+// gives a blurrier picture or one of fewer pixels, never none. Drawn anew
+// on white, so the camera's metadata (and any GPS position in it) stays
+// behind. The budget last chosen is remembered per device.
 const photoBudget = () => {
 	const b = Number(recall('photo-budget'));
-	return PHOTO_BUDGETS.includes(b) ? b : PHOTO_BUDGET_DEFAULT;
+	return Number.isInteger(b) && b >= PHOTO_BUDGET_MIN && b <= PHOTO_BUDGET_MAX ? b : PHOTO_BUDGET_DEFAULT;
 };
 
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -1955,12 +1954,30 @@ async function photoOf(canvas, budget) {
 	return made;
 }
 
-async function shrink(bytes, type, budget) {
-	const img = await bitmapOf(bytes, type);
-	const [w, h] = photoSize(img.width, img.height);
-	const out = halving(img, 0, 0, img.width, img.height, w * h);
-	img.close();
-	return photoOf(out, budget);
+// An attachment's picture as a PHOTO of at most BUDGET_MAX bytes, with
+// the pixels it was coded from, { bytes, source }, made once and kept
+// with the attachment (not in drafts): any budget is its first bytes, as
+// those are what its encoder writes for fewer. A PHOTO of no more pixels
+// than a photo is made of is only cut, and what it was coded from is all
+// of it decoded.
+function coded(a) {
+	a.coded ??= (async () => {
+		const pic = pictureInfo(a.original.bytes);
+		if (pic?.type === PHOTO_TYPE && photoSized(pic)) {
+			const source = await photoWorker.decode(a.original.bytes);
+			if (!source)
+				throw new Error(t('photo.decoder_refuses'));
+			return { bytes: a.original.bytes.slice(0, PHOTO_BUDGET_MAX), source };
+		}
+		const img = await bitmapOf(a.original.bytes, a.heic?.type ?? pic.type);
+		const [w, h] = photoSize(img.width, img.height);
+		const out = halving(img, 0, 0, img.width, img.height, w * h);
+		img.close();
+		const { width, height } = out;
+		return { bytes: await photoOf(out, PHOTO_BUDGET_MAX), source: { width, height, data: out.getContext('2d').getImageData(0, 0, width, height).data } };
+	})();
+	a.coded.catch(() => a.coded = null);
+	return a.coded;
 }
 
 // the part of img from x, y of w by h drawn at ow by oh on white, halved
@@ -2184,32 +2201,85 @@ async function cropAvatar(bytes, pic) {
 	}
 }
 
-// the size picker of a still picture: each budget of bytes smaller than
-// the picture, then the original as it is; a HEIC photo, which never goes
-// as it is, gets every budget and no original
-function shrinkPicker(a) {
+// The Size of a still picture: a slider of the bytes its PHOTO gets,
+// from BUDGET_MIN to all of it or BUDGET_MAX, logarithmic, above a
+// preview of what arrives and its PSNR against what was coded, and the
+// original as it is, but for a HEIC photo, which never goes as it is.
+// The preview follows the slider, decoding the latest position when the
+// one before is done; the attachment changes when the slider is let go,
+// and what then tells its size and format anew.
+function photoPicker(a, what) {
 	if (a.voice)
 		return null;
 	const pic = pictureInfo(a.original.bytes) ?? a.heic;
 	if (!pic || pic.animated)
 		return null;
-	const budgets = PHOTO_BUDGETS.filter((b) => a.heic || b < a.original.bytes.length);
-	if (!budgets.length)
-		return null;
-	const select = view.el('select', ...budgets.map((b) => {
-		const o = view.el('option', view.bytes(b));
-		o.value = b;
-		return o;
-	}));
+	const slider = view.el('input');
+	Object.assign(slider, { type: 'range', min: 0, max: PHOTO_STEPS, step: 1, disabled: true });
+	const value = view.el('span.photo-bytes');
+	const quality = view.el('span.dim');
+	const canvas = view.el('canvas.photo-preview');
+	canvas.hidden = true;
+	canvas.setAttribute('role', 'img');
+	canvas.setAttribute('aria-label', t('size.preview'));
+	const box = view.el('div.photo-picker', view.el('div.row.photo-row', view.el('label.field.inline', `${t('size.label')} `, slider), value), canvas, quality);
+	let original = null;
 	if (!a.heic) {
-		const o = view.el('option', t('size.original', { format: FORMATS[pic.type], size: view.bytes(a.original.bytes.length) }));
-		o.value = '';
-		select.append(o);
+		original = view.el('input');
+		original.type = 'checkbox';
+		original.checked = !a.budget;
+		box.append(view.el('label.check', original, ` ${t('size.send_original', { format: FORMATS[pic.type], size: view.bytes(a.original.bytes.length) })}`));
 	}
-	select.value = a.budget ?? '';
-	select.onchange = async () => {
-		select.disabled = true;
-		const b = Number(select.value) || null;
+	let c = null, shown = 0, busy = false;
+	const range = () => [Math.min(PHOTO_BUDGET_MIN, c.bytes.length), c.bytes.length];
+	// the budget the slider is at, or the one chosen while it was never moved
+	let chosen = a.budget ?? photoBudget();
+	const budget = () => Math.min(chosen, c.bytes.length);
+	const asPhoto = () => !original?.checked;
+	const label = () => {
+		value.textContent = view.bytes(budget());
+		slider.setAttribute('aria-valuetext', value.textContent);
+	};
+	const draw = (img) => {
+		Object.assign(canvas, { width: img.width, height: img.height });
+		canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+		canvas.style.maxWidth = `${c.source.width}px`;
+		canvas.style.aspectRatio = `${c.source.width} / ${c.source.height}`;
+		// a picture of fewer pixels is drawn as large, as it is compared
+		let data = img.data;
+		if (img.width !== c.source.width || img.height !== c.source.height) {
+			const big = canvasOf(c.source.width, c.source.height);
+			const ctx = big.getContext('2d');
+			ctx.imageSmoothingQuality = 'high';
+			ctx.drawImage(canvas, 0, 0, big.width, big.height);
+			data = ctx.getImageData(0, 0, big.width, big.height).data;
+		}
+		const db = psnr(c.source.data, data);
+		const of = db === Infinity ? t('size.psnr_identical') : t('size.psnr', { db: view.decimal(db, 1) });
+		quality.textContent = img.width === c.source.width && img.height === c.source.height ? of : t('size.psnr_smaller', { psnr: of, size: `${img.width}x${img.height}` });
+		canvas.hidden = false;
+	};
+	const preview = async () => {
+		if (busy)
+			return;
+		busy = true;
+		try {
+			while (asPhoto() && shown !== budget()) {
+				const b = budget();
+				const img = await photoWorker.decode(c.bytes.slice(0, b));
+				shown = b;
+				if (!img)
+					throw new Error(t('photo.decoder_refuses'));
+				if (asPhoto())
+					draw(img);
+			}
+		} catch (err) {
+			canvas.hidden = true;
+			quality.textContent = t('size.cant', { why: err.message });
+		}
+		busy = false;
+	};
+	const change = async (b) => {
 		if (b)
 			remember('photo-budget', b);
 		try {
@@ -2217,25 +2287,55 @@ function shrinkPicker(a) {
 		} catch (err) {
 			$('attach-info').textContent = t('size.cant', { why: err.message });
 		}
-		showAttachments();
+		what.textContent = describeFile(a);
+		estimate();
 	};
-	return view.el('label.field', `${t('size.label')} `, select);
+	slider.oninput = () => {
+		chosen = budgetAt(Number(slider.value), ...range());
+		label();
+		preview();
+	};
+	slider.onchange = () => change(budget());
+	if (original) {
+		original.onchange = () => {
+			slider.disabled = original.checked || range()[0] === range()[1];
+			canvas.hidden = original.checked;
+			quality.hidden = original.checked;
+			if (!original.checked) {
+				shown = 0;
+				preview();
+			}
+			change(original.checked ? null : budget());
+		};
+		original.disabled = true;
+	}
+	coded(a).then((got) => {
+		c = got;
+		slider.value = positionOf(budget(), ...range());
+		slider.disabled = !asPhoto() || range()[0] === range()[1];
+		if (original)
+			original.disabled = false;
+		quality.hidden = !asPhoto();
+		label();
+		preview();
+	}, (err) => {
+		quality.textContent = t('size.cant', { why: err.message });
+	});
+	return box;
 }
 
 // whether a picture has no more pixels than a photo is made of
 const photoSized = (pic) => photoSize(pic.width, pic.height).join('x') === `${pic.width}x${pic.height}`;
 
-// An attachment as a PHOTO of a budget of bytes, or the original with
-// null. A PHOTO of no more pixels than a photo is made of is only cut, as
-// its first bytes are what its encoder writes for fewer.
+// An attachment as a PHOTO of a budget of bytes, the first bytes of the
+// one coded once (coded), or the original with null
 async function resize(a, budget) {
 	if (!budget) {
 		Object.assign(a, a.original, { budget });
 		return;
 	}
-	const pic = pictureInfo(a.original.bytes);
-	const bytes = pic?.type === PHOTO_TYPE && photoSized(pic) ? a.original.bytes.slice(0, budget) : await shrink(a.original.bytes, a.heic?.type ?? pic.type, budget);
-	Object.assign(a, { bytes, type: PHOTO_TYPE, name: a.original.name && fileName(a.original.name.replace(/\.[a-z0-9]+$/, '') + '.photo'), budget });
+	const { bytes } = await coded(a);
+	Object.assign(a, { bytes: bytes.slice(0, budget), type: PHOTO_TYPE, name: a.original.name && fileName(a.original.name.replace(/\.[a-z0-9]+$/, '') + '.photo'), budget });
 }
 
 function showAttachments() {
@@ -2246,7 +2346,8 @@ function showAttachments() {
 			attachments = attachments.filter((x) => x !== a);
 			showAttachments();
 		};
-		const box = view.el('div.attachment', view.el('span.what', describeFile(a)), shrinkPicker(a) ?? '', bitratePicker(a) ?? '');
+		const what = view.el('span.what', describeFile(a));
+		const box = view.el('div.attachment', what, photoPicker(a, what) ?? '', bitratePicker(a) ?? '');
 		// only a MIME escape carries a name, which costs its bytes
 		if (!a.voice && !pictureInfo(a.bytes) && !audioInfo(a.bytes)) {
 			const input = view.el('input');

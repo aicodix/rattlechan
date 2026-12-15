@@ -3,7 +3,7 @@
 // encoder, all bit planes, from photo.jpg and from photo.jpg in gray.
 
 import { readFile } from 'node:fs/promises';
-import { loadPhoto, photoServer, photoSize, BUDGETS, BUDGET_DEFAULT, PIXELS_MAX, SIDE_MAX } from './photo.js';
+import { loadPhoto, photoServer, photoSize, budgetAt, positionOf, psnr as psnrOf, BUDGET_MIN, BUDGET_MAX, BUDGET_DEFAULT, STEPS, PIXELS_MAX, SIDE_MAX } from './photo.js';
 import { pictureInfo, PHOTO_TYPE } from './pictures.js';
 
 let checks = 0, failed = 0;
@@ -35,14 +35,8 @@ function picture(width, height, gray = false) {
 	return { width, height, data };
 }
 
-// PSNR of b against a, over red, green and blue
-function psnr(a, b) {
-	let sum = 0;
-	for (let i = 0; i < a.data.length; ++i)
-		if (i % 4 !== 3)
-			sum += (a.data[i] - b.data[i]) ** 2;
-	return 10 * Math.log10(255 ** 2 / (sum / (a.data.length * 3 / 4)));
-}
+// PSNR of image b against image a
+const psnr = (a, b) => psnrOf(a.data, b.data);
 
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -134,8 +128,20 @@ const broken = photoServer(async () => {
 check('server reports a module that fails to load', (await broken({ decode: whole })).failed, 'no module');
 
 // what a photo is made of
-check('budgets are rising', BUDGETS.every((b, i) => !i || b > BUDGETS[i - 1]), true);
-check('default budget is one of them', BUDGETS.includes(BUDGET_DEFAULT), true);
+check('default budget within the slider', BUDGET_MIN <= BUDGET_DEFAULT && BUDGET_DEFAULT <= BUDGET_MAX, true);
+check('slider starts at the least', budgetAt(0, BUDGET_MIN, BUDGET_MAX), BUDGET_MIN);
+check('slider ends at the most', budgetAt(STEPS, BUDGET_MIN, BUDGET_MAX), BUDGET_MAX);
+check('slider halfway is the geometric mean', budgetAt(STEPS / 2, BUDGET_MIN, BUDGET_MAX), 8192);
+check('slider clamps below', budgetAt(-5, BUDGET_MIN, BUDGET_MAX), BUDGET_MIN);
+check('slider clamps above', budgetAt(STEPS + 5, BUDGET_MIN, BUDGET_MAX), BUDGET_MAX);
+check('slider rises', [...Array(STEPS)].every((_, i) => budgetAt(i + 1, BUDGET_MIN, BUDGET_MAX) >= budgetAt(i, BUDGET_MIN, BUDGET_MAX)), true);
+check('position of the default, within half a step', Math.abs(Math.log(budgetAt(positionOf(BUDGET_DEFAULT, BUDGET_MIN, BUDGET_MAX), BUDGET_MIN, BUDGET_MAX) / BUDGET_DEFAULT)) <= Math.log(BUDGET_MAX / BUDGET_MIN) / STEPS / 2, true);
+check('position of too many bytes', positionOf(1 << 20, BUDGET_MIN, BUDGET_MAX), STEPS);
+check('position of too few bytes', positionOf(10, BUDGET_MIN, BUDGET_MAX), 0);
+check('position on a slider of one value', positionOf(500, 500, 500), STEPS);
+check('slider of one value', budgetAt(300, 500, 500), 500);
+check('PSNR of the same', psnrOf(Uint8Array.of(1, 2, 3, 0), Uint8Array.of(1, 2, 3, 9)), Infinity);
+check('PSNR ignores alpha, one off in one channel of one pixel', psnrOf(Uint8Array.of(0, 0, 0, 0), Uint8Array.of(1, 0, 0, 255)).toFixed(3), (10 * Math.log10(3 * 255 * 255)).toFixed(3));
 check('12 megapixels', photoSize(4032, 3024).join('x'), '1008x756');
 check('wide panorama', photoSize(8000, 1000).join('x'), '1000x125');
 check('already small enough', photoSize(640, 480).join('x'), '640x480');

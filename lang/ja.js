@@ -340,7 +340,11 @@ export default {
 	'crop.as_it_is': '画像の {part} の部分、そのまま送信、{size} の {format}、{bytes}',
 
 	// app.js: size, voice, transmitting, sending again
-	'size.original': '元のまま、{format}、{size}',
+	'size.send_original': '元のまま送る、{format}、{size}',
+	'size.preview': '届くもの',
+	'size.psnr': 'PSNR {db} dB',
+	'size.psnr_identical': '同一、損失なし',
+	'size.psnr_smaller': '{psnr}、このバイト数では {size} のみ',
 	'size.cant': '小さくできません：{why}',
 	'size.label': 'サイズ',
 	'app.remove': '削除',
