@@ -2482,7 +2482,8 @@ function showAttachments() {
 			showAttachments();
 		};
 		const what = view.el('span.what', describeFile(a));
-		const box = view.el('div.attachment', what, photoPicker(a, what) ?? '', bitratePicker(a, what) ?? '');
+		const listen = a.voice ? voiceListen(a) : null;
+		const box = view.el('div.attachment', what, photoPicker(a, what) ?? '', bitratePicker(a, what, listen) ?? '');
 		// only a MIME escape carries a name, which costs its bytes
 		if (!a.voice && !pictureInfo(a.bytes) && !audioInfo(a.bytes)) {
 			const input = view.el('input');
@@ -2497,7 +2498,7 @@ function showAttachments() {
 			};
 			box.append(view.el('label.field', `${t('file.name')} `, input));
 		}
-		box.append(view.el('div.row', ...(a.voice ? [voiceListen(a)] : []), remove));
+		box.append(view.el('div.row', ...(listen ? [listen.element] : []), remove));
 		return box;
 	}));
 	$('attach-info').textContent = attachments.length ? t('file.count', { count: attachments.length, n: FILES_MAX, size: view.bytes(total), most: view.bytes(FILES_MAX_BYTES) }) : '';
@@ -2605,8 +2606,9 @@ function voiceAt(a, bitrate) {
 // The bitrate of a recorded voice, while all of it is at hand: a slider
 // from BITRATE_MIN to BITRATE_MAX in tenths of an octave, as on VOICE's
 // page, peeling it as it moves, with the bitrate and size beside it and
-// what anew; the bitrate is remembered when it is let go
-function bitratePicker(a, what) {
+// what anew, and Listen's player (listen) anew; the bitrate is
+// remembered when it is let go
+function bitratePicker(a, what, listen) {
 	if (!a.voice || !a.full)
 		return null;
 	const slider = view.el('input');
@@ -2620,6 +2622,7 @@ function bitratePicker(a, what) {
 		voiceAt(a, bitrateAt(Number(slider.value)));
 		label();
 		what.textContent = describeFile(a);
+		listen?.refresh();
 	};
 	slider.onchange = () => {
 		remember('voice-bitrate', a.bitrate);
@@ -2629,25 +2632,62 @@ function bitratePicker(a, what) {
 	return view.el('div.row.photo-row', view.el('label.field.inline', `${t('voice.bitrate')} `, slider), value);
 }
 
-// Listen plays what stations will hear: the coded voice, decoded
+// Listen plays what stations will hear: the coded voice, decoded, its
+// player in place of the button. refresh() decodes it anew after its
+// bitrate changed, once a player is there: the latest bitrate once the
+// one before is decoded, the player keeping its place and whether it
+// plays.
 function voiceListen(a) {
 	const b = view.el('button.small', t('station.listen'));
+	let player = null, url = null, done = null, busy = false;
+	const decoded = async (bytes) => {
+		const got = await voiceWorker.decode(bytes);
+		if (!got)
+			throw new Error(t('voice.decoder_refuses'));
+		return URL.createObjectURL(new Blob([got.wav], { type: 'audio/wav' }));
+	};
+	const failed = (err) => (player ?? b).replaceWith(view.el('span.dim', t('voice.cant_play', { why: err.message })));
 	b.onclick = async () => {
 		b.disabled = true;
 		try {
-			const got = await voiceWorker.decode(a.bytes);
-			if (!got)
-				throw new Error(t('voice.decoder_refuses'));
-			const player = view.el('audio');
+			done = a.bytes;
+			url = await decoded(a.bytes);
+			player = view.el('audio');
 			player.controls = true;
-			player.src = URL.createObjectURL(new Blob([got.wav], { type: 'audio/wav' }));
+			player.src = url;
 			b.replaceWith(player);
 			player.play().catch(() => {});
+			refresh();
 		} catch (err) {
-			b.replaceWith(view.el('span.dim', t('voice.cant_play', { why: err.message })));
+			failed(err);
 		}
 	};
-	return b;
+	const refresh = async () => {
+		if (!player || busy)
+			return;
+		busy = true;
+		try {
+			while (done !== a.bytes) {
+				const bytes = done = a.bytes;
+				const next = await decoded(bytes);
+				const at = player.currentTime, playing = !player.paused && !player.ended;
+				URL.revokeObjectURL(url);
+				url = next;
+				player.src = url;
+				player.onloadedmetadata = () => {
+					player.onloadedmetadata = null;
+					player.currentTime = Math.min(at, player.duration || at);
+					if (playing)
+						player.play().catch(() => {});
+				};
+			}
+		} catch (err) {
+			failed(err);
+			player = null;
+		}
+		busy = false;
+	};
+	return { element: b, refresh };
 }
 
 // A file as an attachment. A still picture larger than the budget last
