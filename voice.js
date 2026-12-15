@@ -15,9 +15,9 @@ export const SECONDS_MAX = 60;
 // BITRATE_MAX in steps of a tenth of an octave, as on VOICE's page, and
 // the one it starts at; a recording is coded once at BITRATE_MAX and
 // peeled to the others
-export const BITRATE_MIN = 500;
+export const BITRATE_MIN = 125;
 export const BITRATE_MAX = 4000;
-export const BITRATE_STEPS = 30;
+export const BITRATE_STEPS = 50;
 export const BITRATE_DEFAULT = 1000;
 // the noise in voiced frames at this share of what was analyzed, as on
 // VOICE's page

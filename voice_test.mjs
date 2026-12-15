@@ -45,8 +45,8 @@ const voices = Object.fromEntries(await Promise.all(RATES.map(async (rate) => [r
 check('the slider starts at the least', bitrateAt(0), BITRATE_MIN);
 check('the slider ends at the most', bitrateAt(BITRATE_STEPS), BITRATE_MAX);
 check('the default bitrate is a step', bitrateAt(stepOf(BITRATE_DEFAULT)), BITRATE_DEFAULT);
-check('steps of a tenth of an octave', [5, 15, 25].map(bitrateAt).join(), '707,1414,2828');
-check('the step nearest to 700', stepOf(700), 5);
+check('steps of a tenth of an octave', [0, 5, 20, 25, 35, 45].map(bitrateAt).join(), '125,177,500,707,1414,2828');
+check('the step nearest to 700', stepOf(700), 25);
 check('steps clamp', [bitrateAt(-1), bitrateAt(99), stepOf(100), stepOf(99999)].join(), `${BITRATE_MIN},${BITRATE_MAX},0,${BITRATE_STEPS}`);
 
 for (const rate of RATES) {
@@ -60,7 +60,7 @@ for (const rate of RATES) {
 	// the first bytes of a higher bitrate are a lower one
 	const more = V.encode(samples, 4000);
 	check(`${rate}: peeled`, hex(more.subarray(0, coded.length)), hex(coded));
-	for (const step of [0, 7, 16, 23])
+	for (const step of [0, 7, 16, 23, 38])
 		check(`${rate}: peeled to step ${step}`, hex(peel(V.encode(samples, BITRATE_MAX), bitrateAt(step), samples.length, rate)), hex(V.encode(samples, bitrateAt(step))));
 	check(`${rate}: peeled above what it has`, peel(coded, 4000, samples.length, rate).length, coded.length);
 	for (const other of RATES) {

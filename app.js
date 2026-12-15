@@ -2032,11 +2032,15 @@ async function avatarOf(img, x, y, w, h) {
 	return { bytes: made, source: { width: ow, height: oh, data: out.getContext('2d').getImageData(0, 0, ow, oh).data } };
 }
 
+// the fewest bytes the avatar cropper's slider goes down to, an avatar
+// being a small picture
+const AVATAR_BUDGET_MIN = 100;
+
 // the bytes the avatar cropper's slider starts at: the ones last chosen,
 // per device, or all 8 KiB
 const avatarBudget = () => {
 	const b = Number(recall('avatar-budget'));
-	return Number.isInteger(b) && b >= PHOTO_BUDGET_MIN && b <= AVATAR_MAX_BYTES ? b : AVATAR_MAX_BYTES;
+	return Number.isInteger(b) && b >= AVATAR_BUDGET_MIN && b <= AVATAR_MAX_BYTES ? b : AVATAR_MAX_BYTES;
 };
 
 // how large the cropper shows the avatar it makes, in CSS pixels a side
@@ -2053,7 +2057,7 @@ const CROP_GRIP = 24;
 // edge or a corner resizes it, its shape held between 2:1 and 1:2; the
 // arrow keys move it, with Shift they resize it. Under it, the avatar
 // it makes, shown larger than beside a post, and a slider of its bytes,
-// from BUDGET_MIN to 8 KiB, logarithmic, the last chosen remembered per
+// from 100 bytes to 8 KiB, logarithmic, the last chosen remembered per
 // device, with its PSNR: the part is coded once a moment after the frame
 // last changed, and the slider only cuts it. The whole of a picture
 // already within the limits goes as it is, unless that is unticked; the
@@ -2159,7 +2163,7 @@ async function cropAvatar(bytes, pic) {
 		return made.c;
 	};
 	let chosen = avatarBudget();
-	const range = (c) => [Math.min(PHOTO_BUDGET_MIN, c.bytes.length), c.bytes.length];
+	const range = (c) => [Math.min(AVATAR_BUDGET_MIN, c.bytes.length), c.bytes.length];
 	const budget = (c) => Math.min(chosen, c.bytes.length);
 	const make = async () => asItIs() ? bytes : (async (c) => c.bytes.slice(0, budget(c)))(await coding());
 	const shown = photoPreview(canvas, quality, AVATAR_PREVIEW);
@@ -2181,7 +2185,7 @@ async function cropAvatar(bytes, pic) {
 			if (asItIs()) {
 				current = null;
 				slider.disabled = true;
-				slider.value = positionOf(chosen, PHOTO_BUDGET_MIN, AVATAR_MAX_BYTES);
+				slider.value = positionOf(chosen, AVATAR_BUDGET_MIN, AVATAR_MAX_BYTES);
 				label();
 				describe(bytes);
 				shown.hide();
