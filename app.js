@@ -480,6 +480,10 @@ const enqueue = (events) => {
 };
 
 let receiver = null;
+// when Record is ready after the receiver started (showRecording), and
+// whether the post is locked (lockSend)
+const SETTLE_MS = 3000;
+let settledAt = 0, settleTimer = 0, sendLocked = false;
 let wakeLock = null;
 
 // the clipping warning stays on for 2 seconds instead of blinking
@@ -641,6 +645,7 @@ function startListening() {
 			return;
 		}
 		receiver = r;
+		receiverChanged();
 		heard = Date.now();
 		// the microphone prompt may have let go of the screen
 		keepAwake();
@@ -667,6 +672,8 @@ function stopListening() {
 	const r = receiver;
 	receiver = null;
 	r?.stop();
+	if (r)
+		receiverChanged();
 	silentUntil = 0;
 	level(0);
 	showChannel();
@@ -2520,21 +2527,28 @@ const voiceBitrate = () => {
 	return b >= BITRATE_MIN && b <= BITRATE_MAX ? bitrateAt(stepOf(b)) : BITRATE_DEFAULT;
 };
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-// the receiver once Listen has started it, or null after seconds
-async function receiverReady(seconds = 10) {
-	if (!receiver)
-		startListening();
-	for (let i = 0; !receiver && i < seconds * 10; ++i)
-		await pause(100);
-	return receiver;
-}
+// Record takes the receiver's samples, so it waits for Listen under
+// Station, never starting the microphone itself: a context and
+// microphone just started stutter, so Record is ready only SETTLE_MS
+// after the receiver started, saying why until then. Stop recording is
+// always there; a locked post (lockSend) records nothing.
 
 function showRecording() {
+	const ready = !!receiver && Date.now() >= settledAt;
 	$('record-voice').textContent = recording ? t('voice.stop') : t('compose.record_voice');
 	$('record-voice').classList.toggle('primary', !!recording);
 	$('record-voice').hidden = !recording && attachments.length >= FILES_MAX;
+	$('record-voice').disabled = !recording && (sendLocked || !ready);
+	$('record-hint').textContent = recording || ready ? '' : receiver ? t('voice.settling', { listen: t('station.listen') }) : t('voice.listen_first', { listen: t('station.listen'), station: t('tab.station') });
+}
+
+// the receiver started or stopped: Record ready SETTLE_MS later, or not
+function receiverChanged() {
+	clearTimeout(settleTimer);
+	settledAt = Date.now() + SETTLE_MS;
+	if (receiver)
+		settleTimer = setTimeout(showRecording, SETTLE_MS);
+	showRecording();
 }
 
 $('record-voice').onclick = async () => {
@@ -2544,17 +2558,16 @@ $('record-voice').onclick = async () => {
 	}
 	if (attachments.length >= FILES_MAX)
 		return;
+	const rec = receiver;
+	if (!rec || Date.now() < settledAt)
+		return;
+	if (!VOICE_RATES.includes(rec.rate)) {
+		$('record-info').textContent = t('voice.cant_rate', { rate: rec.rate });
+		return;
+	}
 	const r = { stopped: false };
 	recording = r;
 	showRecording();
-	$('record-info').textContent = t('voice.starting');
-	const rec = await receiverReady();
-	if (!rec || r.stopped || !VOICE_RATES.includes(rec.rate)) {
-		recording = null;
-		showRecording();
-		$('record-info').textContent = rec && !r.stopped ? t('voice.cant_rate', { rate: rec.rate }) : r.stopped ? '' : t('voice.no_microphone');
-		return;
-	}
 	const tape = rec.record();
 	await new Promise((resolve) => {
 		const tick = setInterval(() => {
@@ -3162,8 +3175,10 @@ $('test-output').onclick = async () => {
 
 // the post can't change while its fragments go out one at a time
 function lockSend(on) {
-	for (const e of document.querySelectorAll('#send input, #send textarea, #send select, #send .segmented button, #attachments button, #record-voice, #collect-button, #draft-button, #drafts button, #outbox input, #outbox .remove'))
+	sendLocked = on;
+	for (const e of document.querySelectorAll('#send input, #send textarea, #send select, #send .segmented button, #attachments button, #collect-button, #draft-button, #drafts button, #outbox input, #outbox .remove'))
 		e.disabled = on;
+	showRecording();
 }
 
 // fragments one at a time, as the operator last chose
@@ -3878,6 +3893,7 @@ setTimeout(async () => {
 await fillOwn();
 await trustOwn();
 await fillKeys();
+showRecording();
 await showRelay();
 showTopics();
 $('topic-auto').checked = autoOn();
