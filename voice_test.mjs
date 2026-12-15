@@ -5,7 +5,7 @@
 // answers, and a Voice goes into a post and back as it is.
 
 import { readFile } from 'node:fs/promises';
-import { loadVoice, voiceServer, wav, bitrateOf, bitrateAt, stepOf, peel, RATES, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX } from './voice.js';
+import { loadVoice, voiceServer, wav, bitrateOf, bitrateAt, stepOf, peel, louder, RATES, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX } from './voice.js';
 import { attachment, compose } from './sender.js';
 import { fileOf } from './render.js';
 import * as R from './records.js';
@@ -43,6 +43,19 @@ const load = (rate) => readFile(new URL(`./voice_${rate}.wasm`, import.meta.url)
 const voices = Object.fromEntries(await Promise.all(RATES.map(async (rate) => [rate, await loadVoice(rate, await load(rate))])));
 
 check('the slider starts at the least', bitrateAt(0), BITRATE_MIN);
+{
+	const quiet = Float32Array.from({ length: 48000 }, (_, i) => 0.05 * Math.sin(i / 10));
+	const { samples: up, gain } = louder(quiet);
+	check('a quiet voice made louder', Math.abs(Math.max(...up) - 0.9) < 0.01, true);
+	check('by the gain it says', Math.abs(up[1234] - quiet[1234] * gain) < 1e-6, true);
+	const clicked = quiet.slice();
+	clicked[100] = 1;
+	check('a click doesn\'t hold it back', Math.abs(louder(clicked).gain - gain) < 0.01, true);
+	check('a clicked sample is clipped', louder(clicked).samples[100], 1);
+	check('silence is raised at most by maxGain', louder(new Float32Array(100).fill(0.001)).gain, 32);
+	check('a loud voice is never made quieter', louder(Float32Array.of(1, -1, 0.99, 0.5)).gain, 1);
+	check('nothing stays nothing', louder(new Float32Array(0)).samples.length, 0);
+}
 check('the slider ends at the most', bitrateAt(BITRATE_STEPS), BITRATE_MAX);
 check('the default bitrate is a step', bitrateAt(stepOf(BITRATE_DEFAULT)), BITRATE_DEFAULT);
 check('steps of a tenth of an octave', [0, 5, 20, 25, 35, 45].map(bitrateAt).join(), '125,177,500,707,1414,2828');

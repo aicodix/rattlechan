@@ -19,7 +19,7 @@ import { pictureInfo, heicInfo, huge, trimmed, FORMATS, PHOTO_TYPE } from './pic
 import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
-import { voiceWorker, bitrateOf, bitrateAt, stepOf, peel, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
+import { voiceWorker, bitrateOf, bitrateAt, stepOf, peel, louder, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
 import { photoWorker, photoSize, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
 import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, locale, LANGUAGES } from './i18n.js';
 
@@ -2589,7 +2589,7 @@ $('record-voice').onclick = async () => {
 	$('record-info').textContent = t('voice.coding');
 	try {
 		const a = { type: '', name: '', voice: true };
-		await encodeVoice(a, samples.subarray(0, Math.min(samples.length, VOICE_SECONDS_MAX * rec.rate)), rec.rate);
+		await encodeVoice(a, louder(samples.subarray(0, Math.min(samples.length, VOICE_SECONDS_MAX * rec.rate))).samples, rec.rate);
 		voiceAt(a, voiceBitrate());
 		if (attachments.length >= FILES_MAX)
 			throw new Error(t('voice.files_max', { n: FILES_MAX }));

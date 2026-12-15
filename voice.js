@@ -172,3 +172,26 @@ export function wav(samples, rate) {
 		v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), true);
 	return out;
 }
+
+// Recorded samples made as loud as they can be: scaled so the loudest,
+// all but the loudest thousandth (a click doesn't count), reach target,
+// at most by maxGain, never made quieter, and clipped to -1 to 1. The
+// receiver's microphone has no automatic gain, which the modem wants, so
+// a voice can come in quiet, as on an iPhone. Returns { samples, gain }.
+export function louder(samples, target = 0.9, maxGain = 32) {
+	if (!samples.length)
+		return { samples, gain: 1 };
+	const N = 16384;
+	const bins = new Uint32Array(N);
+	for (const x of samples)
+		++bins[Math.min(N - 1, Math.floor(Math.abs(x) * N))];
+	let rest = Math.floor(samples.length / 1000), i = N - 1;
+	while (i > 0 && rest >= bins[i])
+		rest -= bins[i--];
+	const peak = (i + 1) / N;
+	const gain = Math.min(maxGain, Math.max(1, target / peak));
+	const out = new Float32Array(samples.length);
+	for (let j = 0; j < samples.length; ++j)
+		out[j] = Math.min(1, Math.max(-1, samples[j] * gain));
+	return { samples: out, gain };
+}
