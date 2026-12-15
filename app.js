@@ -1884,10 +1884,11 @@ $('include-call').onchange = estimate;
 $('include-name').onchange = estimate;
 $('include-avatar').onchange = estimate;
 
-// The device's position (GPS, which needs no internet), off by default and
-// remembered per device: a fix is taken when it is ticked, at start when
-// it was left ticked, and with Update; that fix goes with every post until
-// the next one, its time saying how old it is. Drafts keep the fix they
+// The device's position (GPS, which needs no internet), off at every start,
+// so the browser asks for the location only once it is ticked, and then on
+// for the posts after until unticked: a fix is taken when it is ticked and
+// with Update; that fix goes with every post until the next one, its time
+// saying how old it is. Drafts keep the fix they
 // were kept with. fix is { lat, lon, time, accuracy }, lat and lon in
 // 10⁻⁷ degrees, time in Unix seconds, accuracy in metres (fix and fixing
 // are declared at the top, as estimates may come before this runs).
@@ -1921,7 +1922,6 @@ function takeFix() {
 	}, { enableHighAccuracy: true, timeout: 60000, maximumAge: 0 });
 }
 $('include-position').onchange = () => {
-	remember('position', $('include-position').checked ? 'on' : 'off');
 	++fixing;
 	fix = null;
 	if ($('include-position').checked)
@@ -1931,9 +1931,6 @@ $('include-position').onchange = () => {
 	estimate();
 };
 $('position-update').onclick = takeFix;
-$('include-position').checked = recall('position') === 'on';
-if ($('include-position').checked)
-	takeFix();
 $('subject').oninput = typed;
 
 // Files attached to the post: PNG, JPEG, GIF, WebP, JPEG XL, AVIF and PHOTO files
@@ -3901,8 +3898,7 @@ async function openDraft(d) {
 	$('include-call').checked = d.include.call;
 	$('include-name').checked = d.include.name;
 	$('include-avatar').checked = d.include.avatar;
-	// a draft's fix goes along again, without changing what this device
-	// remembers
+	// a draft's fix goes along again, without asking for a new one
 	if (d.position) {
 		++fixing;
 		fix = d.position;
