@@ -30,8 +30,9 @@ export const needs = (mode) => THRESHOLDS[mode & 31];
 //   kind 'topic'    subject and text
 //   kind 'reply'    parent (32-byte post ID) and text
 //   kind 'message'  text alone, a bare message
-// parts, records made by attachment(), follow the text; with them the text
-// may be left out.
+// parts, records made by attachment(), follow the text; position, { lat,
+// lon, time } as R.position() takes it, follows them as a Position record;
+// with either, the text may be left out.
 // Each carries From-Call and From-Name when given; a Reply goes where its
 // parent is, so it never carries To prefixes (SPEC.md). sign(...records), as keys.js gives it,
 // wraps the records in one Signed record; without it the post is unsigned,
@@ -43,8 +44,8 @@ export const needs = (mode) => THRESHOLDS[mode & 31];
 //
 // avatar, picture bytes, goes beside the post as a bare Avatar record, inside
 // the same Signed record, so the post and its ID stay as they are.
-export function compose({ kind, subject = '', text = '', parent = null, callSign = null, name = null, to = null, timestamp = Math.floor(Date.now() / 1000), sign = null, avatar = null, parts = [] }) {
-	const records = post({ kind, subject, text, parent, callSign, name, to, timestamp, parts });
+export function compose({ kind, subject = '', text = '', parent = null, callSign = null, name = null, to = null, timestamp = Math.floor(Date.now() / 1000), sign = null, avatar = null, parts = [], position = null }) {
+	const records = post({ kind, subject, text, parent, callSign, name, to, timestamp, parts, position });
 	if (avatar)
 		records.push(R.avatar(avatar));
 	return R.payload(sign ? [sign(...records)] : records);
@@ -148,11 +149,11 @@ function address(to) {
 	throw new RangeError('an address is a call sign, a name, a key or a group name');
 }
 
-function post({ kind, subject, text, parent, callSign, name, to, timestamp, parts = [] }) {
-	if (!text && !parts.length)
-		throw new RangeError('a post needs text or a file');
-	// the text first, then the files
-	const body = [...(text ? [smallestText(text)] : []), ...parts];
+function post({ kind, subject, text, parent, callSign, name, to, timestamp, parts = [], position = null }) {
+	if (!text && !parts.length && !position)
+		throw new RangeError('a post needs text, a file or a position');
+	// the text first, then the files, then the position
+	const body = [...(text ? [smallestText(text)] : []), ...parts, ...(position ? [R.position(position)] : [])];
 	const from = [];
 	if (callSign)
 		from.push(R.fromCall(callSign));

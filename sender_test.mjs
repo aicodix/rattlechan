@@ -132,6 +132,15 @@ check('message: From-Call', p[0].prefixes[0].handle, 'DL1ABC');
 			none = true;
 		}
 		check('files: neither text nor file', none, true);
+		// a Position after the text and files, alone too
+		const where = { lat: 525163000, lon: 134004000, time: 1763700000 };
+		const at = R.parse(compose({ kind: 'topic', subject: 'Here', text: 'with a photo', parts: [attachment(webp)], position: where, sign }), { verify: C.verify })[0].children[0];
+		check('position: after the text and files', [at.parts.length, ...at.parts.slice(1).map((n) => n.name)].join(), '3,PICTURE,POSITION');
+		check('position: as given', [at.position.lat, at.position.lon, at.position.time].join(), '525163000,134004000,1763700000');
+		const here = R.parse(compose({ kind: 'reply', parent, position: where, sign }), { verify: C.verify })[0].children[0];
+		check('position: a Reply holding only a Position', [here.parts.map((n) => n.name).join(), !!here.dropped].join(), 'POSITION,false');
+		const b = R.parse(R.payload([bundled({ posts: [{ kind: 'topic', subject: 'Collected', timestamp: 1763700001, position: where }], sign })]), { verify: C.verify });
+		check('position: kept in a bundle', b[0].children[0].position?.lat, 525163000);
 	}
 	check('file name: long, extension kept', fileName('a'.repeat(80) + '.tar.gz'), 'a'.repeat(61) + '.gz');
 	check('file name: leading dots', fileName('..hidden'), 'hidden');

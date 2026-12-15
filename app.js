@@ -10,7 +10,7 @@ import { openStation } from './station.js';
 import { listen, inputs, decodeRecording } from './receiver.js';
 import { sizes, chainParts, chainModes, compose, composeAvatar, bundled, attachment, fileName, FILES_MAX, FILES_MAX_BYTES, fill, pack, split, pick, secondsFor, airtime, needs, SECONDS_DEFAULT, SNR_DEFAULT, REDUNDANCY_DEFAULT } from './sender.js';
 import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN } from './transmitter.js';
-import { encodeCall, decodeText, fromCall, fromName, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
+import { encodeCall, decodeText, fromCall, fromName, position as positionRecord, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
 import { channel as lbtChannel, backoff } from './lbt.js';
@@ -41,6 +41,12 @@ const recall = (key) => {
 		return null;
 	}
 };
+
+// the device's position for Compose (see takeFix()) and coordinates as
+// shown, in degrees, the same in every language
+let fix = null;
+let fixing = 0;
+const degrees = (v) => (v / 1e7).toFixed(7);
 
 // the language picked on this device, else the browser's, put into the
 // page before anything else is drawn
@@ -1684,8 +1690,12 @@ async function draft(dry = false) {
 	if (k.avatar)
 		$('include-avatar-size').textContent = view.bytes(k.avatar.length);
 	const withAvatar = !!k.avatar && $('include-avatar').checked;
+	// and the device's position, once there is a fix
+	const position = $('include-position').checked ? fix : null;
+	if ($('include-position').checked && !fix)
+		return { why: t('compose.position_wait') };
 	const text = $('text').value.trim() ? $('text').value : '';
-	if (!text && !attachments.length)
+	if (!text && !attachments.length && !position)
 		return { why: t('compose.write_something') };
 	const bytesAttached = attachments.reduce((n, a) => n + a.bytes.length, 0);
 	if (attachments.length > FILES_MAX || bytesAttached > FILES_MAX_BYTES)
@@ -1700,7 +1710,7 @@ async function draft(dry = false) {
 	if (where.why)
 		return { why: where.why };
 	const parts = attachments.map((a) => attachment(a.bytes, { type: a.type, name: a.name, voice: a.voice }));
-	const post = { kind, subject: kind === 'topic' ? $('subject').value.trim() : '', text, parent: kind === 'reply' ? replyTo : null, to: where.to, timestamp: Math.floor(Date.now() / 1000), parts };
+	const post = { kind, subject: kind === 'topic' ? $('subject').value.trim() : '', text, parent: kind === 'reply' ? replyTo : null, to: where.to, timestamp: Math.floor(Date.now() / 1000), parts, position: position && { lat: position.lat, lon: position.lon, time: position.time } };
 	const payload = compose({
 		...post,
 		// the key's call sign and name only when asked for: they cost bytes,
@@ -1873,6 +1883,57 @@ const typed = () => {
 $('include-call').onchange = estimate;
 $('include-name').onchange = estimate;
 $('include-avatar').onchange = estimate;
+
+// The device's position (GPS, which needs no internet), off by default and
+// remembered per device: a fix is taken when it is ticked, at start when
+// it was left ticked, and with Update; that fix goes with every post until
+// the next one, its time saying how old it is. Drafts keep the fix they
+// were kept with. fix is { lat, lon, time, accuracy }, lat and lon in
+// 10⁻⁷ degrees, time in Unix seconds, accuracy in metres (fix and fixing
+// are declared at the top, as estimates may come before this runs).
+const POSITION_BYTES = positionRecord({ lat: 0, lon: 0, time: 0 }).length;
+$('include-position-size').textContent = view.bytes(POSITION_BYTES);
+function showFix(say = null) {
+	const on = $('include-position').checked;
+	$('position-status').hidden = !on;
+	$('position-update').disabled = !navigator.geolocation;
+	$('position-what').textContent = say ?? (fix ? t('compose.position_fix', { lat: degrees(fix.lat), lon: degrees(fix.lon), accuracy: fix.accuracy === null ? '?' : view.decimal(fix.accuracy, 0), when: view.when(fix.time * 1000) }) : '');
+}
+function takeFix() {
+	if (!navigator.geolocation) {
+		showFix(t('compose.position_unsupported'));
+		return;
+	}
+	const mine = ++fixing;
+	showFix(t('compose.position_getting'));
+	navigator.geolocation.getCurrentPosition((p) => {
+		if (mine !== fixing)
+			return;
+		const clamp = (v, max) => Math.max(-max, Math.min(max, Math.round(v * 1e7)));
+		fix = { lat: clamp(p.coords.latitude, 900000000), lon: clamp(p.coords.longitude, 1800000000), time: Math.floor(p.timestamp / 1000), accuracy: Number.isFinite(p.coords.accuracy) ? p.coords.accuracy : null };
+		showFix();
+		estimate();
+	}, (err) => {
+		if (mine !== fixing)
+			return;
+		showFix(t('compose.position_failed', { why: err.code === 1 ? t('compose.position_denied') : err.code === 3 ? t('compose.position_timeout') : t('compose.position_unavailable') }));
+		estimate();
+	}, { enableHighAccuracy: true, timeout: 60000, maximumAge: 0 });
+}
+$('include-position').onchange = () => {
+	remember('position', $('include-position').checked ? 'on' : 'off');
+	++fixing;
+	fix = null;
+	if ($('include-position').checked)
+		takeFix();
+	else
+		showFix();
+	estimate();
+};
+$('position-update').onclick = takeFix;
+$('include-position').checked = recall('position') === 'on';
+if ($('include-position').checked)
+	takeFix();
 $('subject').oninput = typed;
 
 // Files attached to the post: PNG, JPEG, GIF, WebP, JPEG XL, AVIF and PHOTO files
@@ -3236,9 +3297,10 @@ function clearForm(keepTo = false) {
 // when it was collected, so its post ID is known and stays; they are
 // signed when sent, one Signed record per key with its call sign, name
 // and avatar once in front of them (sender.js, bundled()). Kept in
-// data/outbox.json as { posts: [{ key, kind, subject, text, parts, parent,
-// to, timestamp, collected }] }, parent and a To fingerprint in hex, the
-// attached files as their records in base64. A post sent again, anyone's,
+// data/outbox.json as { posts: [{ key, kind, subject, text, parts, position,
+// parent, to, timestamp, collected }] }, parent and a To fingerprint in hex,
+// the attached files as their records in base64, position as compose()
+// takes it, or null. A post sent again, anyone's,
 // waits there too as { again, id, collected }: its Signed record as it
 // came, in base64, and its post ID in hex; it goes out as it is, beside
 // the bundles of the station's own keys.
@@ -3277,7 +3339,7 @@ async function collect(keepTo = false) {
 			throw new Error(d.why);
 		const p = d.post;
 		const to = p.to?.key ? { key: view.hex(p.to.key) } : p.to;
-		const posts = [...await collected(), { key: d.key, kind: p.kind, subject: p.subject, text: p.text, parts: p.parts.map(toBase64), parent: p.parent && view.hex(p.parent), to, timestamp: p.timestamp, collected: Date.now() }];
+		const posts = [...await collected(), { key: d.key, kind: p.kind, subject: p.subject, text: p.text, parts: p.parts.map(toBase64), position: p.position, parent: p.parent && view.hex(p.parent), to, timestamp: p.timestamp, collected: Date.now() }];
 		await setCollected(posts);
 		clearForm(keepTo);
 		note('send', 'send-status', waiting(posts.length));
@@ -3501,6 +3563,7 @@ async function showOutbox() {
 				view.el('span.dim', ...where, t('outbox.collected_at', { when: view.when(p.collected) })),
 				p.text ? typedText('p.outbox-text', p.text.length > 300 ? `${p.text.slice(0, 300)} …` : p.text) : '',
 				p.parts?.length ? view.el('span.dim', t('outbox.files', { n: p.parts.length, size: view.bytes(p.parts.reduce((n, x) => n + fromBase64(x).length, 0)) })) : '',
+				p.position ? view.el('span.dim', `📍 ${degrees(p.position.lat)}, ${degrees(p.position.lon)}`) : '',
 				view.el('div.row', remove)));
 		}
 		return view.el('div.key-card', ...out);
@@ -3560,6 +3623,7 @@ async function outboxDraft(dry = false) {
 			posts: mine.map((p) => ({
 				kind: p.kind, subject: p.subject, text: p.text, timestamp: p.timestamp,
 				parts: (p.parts ?? []).map(fromBase64),
+				position: p.position ?? null,
 				parent: p.parent && fromHex(p.parent),
 				to: p.to?.key ? { key: fromHex(p.to.key) } : p.to,
 			})),
@@ -3771,7 +3835,8 @@ $('parked-one-at-a-time').onchange = () => setOneAtATime($('parked-one-at-a-time
 // go on with later: one line each below the Compose form, tapping one
 // fills the form with it, and it stays listed until removed. Kept in
 // data/drafts.json as { drafts: [{ kind, signer, include: { call, name,
-// avatar }, toKind, toValue, subject, text, parent, files, saved }] },
+// avatar }, position, toKind, toValue, subject, text, parent, files, saved }] },
+// position the fix the form had while Include my position was ticked, else null,
 // parent in hex, each file as { bytes, type, name, budget, original,
 // voice, seconds } with the bytes in base64, original, the picture before
 // it was made smaller, only when it was, and voice and seconds only for a
@@ -3786,6 +3851,7 @@ function formDraft() {
 	return {
 		kind, signer: $('signer').value,
 		include: { call: $('include-call').checked, name: $('include-name').checked, avatar: $('include-avatar').checked },
+		position: $('include-position').checked ? fix : null,
 		toKind: $('to-kind').value, toValue: $('to-value').value,
 		subject: $('subject').value, text: $('text').value,
 		parent: replyTo && view.hex(replyTo), files: attachments.map(file),
@@ -3835,6 +3901,14 @@ async function openDraft(d) {
 	$('include-call').checked = d.include.call;
 	$('include-name').checked = d.include.name;
 	$('include-avatar').checked = d.include.avatar;
+	// a draft's fix goes along again, without changing what this device
+	// remembers
+	if (d.position) {
+		++fixing;
+		fix = d.position;
+		$('include-position').checked = true;
+		showFix();
+	}
 	$('to-kind').value = d.toKind;
 	setTo();
 	$('to-value').value = d.toValue;
