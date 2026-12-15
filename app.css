@@ -340,6 +340,9 @@ button.trust { flex: none; }
 .crop-dialog .field input[type=range] { accent-color: var(--accent); width: 100%; min-height: 32px; }
 .crop-dialog .row { justify-content: flex-end; margin: 8px 0 0; }
 .crop-info { min-height: 2.6em; margin: 4px 0 0; }
+.crop-made { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin: 8px 0 0; }
+.crop-preview { flex: none; }
+.crop-size { flex: 1; min-width: 12em; display: flex; flex-direction: column; gap: 4px; }
 .animated { display: inline-block; max-width: 100%; -webkit-touch-callout: none; user-select: none; }
 
 /* nothing moves where the system asks for less motion */

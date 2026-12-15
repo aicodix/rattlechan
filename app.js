@@ -2019,15 +2019,28 @@ function avatarSizes(w, h) {
 }
 
 // An avatar from the w by h part at x, y of a decoded picture, at the
-// largest size avatarSizes() gives, as a PHOTO of 8 KiB, which always fits
+// largest size avatarSizes() gives, as a PHOTO of 8 KiB, which always
+// fits, with the pixels it was coded from, { bytes, source }, as coded()
+// gives them: any fewer bytes are its first ones
 async function avatarOf(img, x, y, w, h) {
 	const [ow, oh] = avatarSizes(w, h)[0];
-	const made = await photoOf(drawnAt(img, x, y, w, h, ow, oh), AVATAR_MAX_BYTES);
+	const out = drawnAt(img, x, y, w, h, ow, oh);
+	const made = await photoOf(out, AVATAR_MAX_BYTES);
 	const problem = view.avatarWhy(made);
 	if (problem)
 		throw new RangeError(t('avatar.ignored', { why: problem }));
-	return made;
+	return { bytes: made, source: { width: ow, height: oh, data: out.getContext('2d').getImageData(0, 0, ow, oh).data } };
 }
+
+// the bytes the avatar cropper's slider starts at: the ones last chosen,
+// per device, or all 8 KiB
+const avatarBudget = () => {
+	const b = Number(recall('avatar-budget'));
+	return Number.isInteger(b) && b >= PHOTO_BUDGET_MIN && b <= AVATAR_MAX_BYTES ? b : AVATAR_MAX_BYTES;
+};
+
+// how large the cropper shows the avatar it makes, in CSS pixels a side
+const AVATAR_PREVIEW = 160;
 
 // the fewest pixels of the picture the cropper's frame keeps on a side
 const CROP_MIN_SIDE = 32;
@@ -2038,13 +2051,18 @@ const CROP_GRIP = 24;
 // screen with a frame over it, the largest centred square first, the rest
 // dimmed. Dragging inside the frame (or beside it) moves it, dragging an
 // edge or a corner resizes it, its shape held between 2:1 and 1:2; the
-// arrow keys move it, with Shift they resize it. The whole of a picture
-// already within the limits goes as it is. Resolves to the avatar's
-// bytes, or null if cancelled.
+// arrow keys move it, with Shift they resize it. Under it, the avatar
+// it makes, shown larger than beside a post, and a slider of its bytes,
+// from BUDGET_MIN to 8 KiB, logarithmic, the last chosen remembered per
+// device, with its PSNR: the part is coded once a moment after the frame
+// last changed, and the slider only cuts it. The whole of a picture
+// already within the limits goes as it is, unless that is unticked; the
+// whole of such a PHOTO is cut. Resolves to the avatar's bytes, or null
+// if cancelled.
 async function cropAvatar(bytes, pic) {
 	const img = await bitmapOf(bytes, pic.type);
 	const W = img.width, H = img.height, S = Math.min(W, H);
-	const k = Math.min(1, (Math.min(window.innerWidth, 560) - 50) / W, window.innerHeight * 0.6 / H);
+	const k = Math.min(1, (Math.min(window.innerWidth, 560) - 50) / W, window.innerHeight * 0.4 / H);
 	const preview = canvasOf(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k)));
 	const ctx = preview.getContext('2d');
 	ctx.imageSmoothingQuality = 'high';
@@ -2058,10 +2076,27 @@ async function cropAvatar(bytes, pic) {
 	const area = view.el('div.crop-area', preview, frame);
 	area.style.width = `${preview.width}px`;
 	const info = view.el('p.dim.crop-info', ' ');
+	const slider = view.el('input');
+	Object.assign(slider, { type: 'range', min: 0, max: PHOTO_STEPS, step: 1, disabled: true });
+	const value = view.el('span.photo-bytes');
+	const quality = view.el('span.dim');
+	quality.hidden = true;
+	const canvas = view.el('canvas.photo-preview.crop-preview');
+	canvas.hidden = true;
+	canvas.setAttribute('role', 'img');
+	canvas.setAttribute('aria-label', t('size.preview'));
+	const original = view.el('input');
+	original.type = 'checkbox';
+	original.checked = true;
+	const originalField = view.el('label.check', original, ` ${t('size.send_original', { format: FORMATS[pic.type], size: view.bytes(bytes.length) })}`);
+	originalField.hidden = true;
 	const cancel = view.el('button', t('app.cancel'));
 	const use = view.el('button.primary', t('crop.use'));
 	const dialog = view.el('dialog.picture-dialog.crop-dialog', area,
 		view.el('p.dim.crop-hint', t('crop.hint')),
+		view.el('div.crop-made', canvas, view.el('div.crop-size',
+			view.el('div.row.photo-row', view.el('label.field.inline', `${t('size.label')} `, slider), value),
+			quality, originalField)),
 		info, view.el('div.row', cancel, use));
 	const place = () => {
 		Object.assign(frame.style, { left: `${x * k}px`, top: `${y * k}px`, width: `${w * k}px`, height: `${h * k}px` });
@@ -2102,26 +2137,92 @@ async function cropAvatar(bytes, pic) {
 		x = Math.min(Math.max(0, x + dx), W - w);
 		y = Math.min(Math.max(0, y + dy), H - h);
 	};
-	// the avatar the frame makes now
+	// the avatar the frame makes now: the picture as it is, or the PHOTO
+	// of the part (avatarOf), coded once per frame, cut to the budget
 	const whole = () => Math.round(x) === 0 && Math.round(y) === 0 && Math.round(w) === W && Math.round(h) === H;
-	const make = () => whole() && !avatarProblem(bytes) ? Promise.resolve(bytes) : avatarOf(img, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-	let shown = 0, timer = 0;
+	const fits = !avatarProblem(bytes);
+	const asItIs = () => whole() && fits && original.checked;
+	let made = { at: '', c: null };
+	const coding = () => {
+		const at = [x, y, w, h].map(Math.round).join();
+		if (made.at !== at) {
+			const c = whole() && fits && pic.type === PHOTO_TYPE
+				? photoWorker.decode(bytes).then((source) => {
+					if (!source)
+						throw new Error(t('photo.decoder_refuses'));
+					return { bytes, source };
+				})
+				: avatarOf(img, ...[x, y, w, h].map(Math.round));
+			made = { at, c };
+			c.catch(() => made.at === at && (made = { at: '', c: null }));
+		}
+		return made.c;
+	};
+	let chosen = avatarBudget();
+	const range = (c) => [Math.min(PHOTO_BUDGET_MIN, c.bytes.length), c.bytes.length];
+	const budget = (c) => Math.min(chosen, c.bytes.length);
+	const make = async () => asItIs() ? bytes : (async (c) => c.bytes.slice(0, budget(c)))(await coding());
+	const shown = photoPreview(canvas, quality, AVATAR_PREVIEW);
+	let current = null;
+	const describe = (b) => {
+		const p = pictureInfo(b);
+		const what = { part: `${Math.round(w)}x${Math.round(h)}`, size: `${p.width}x${p.height}`, format: FORMATS[p.type], bytes: view.bytes(b.length) };
+		info.textContent = b === bytes ? t('crop.as_it_is', what) : t('crop.sent_as', what);
+	};
+	const label = () => {
+		value.textContent = current ? view.bytes(budget(current)) : '';
+		slider.setAttribute('aria-valuetext', value.textContent);
+	};
+	let counted = 0, timer = 0;
+	const update = async () => {
+		const at = ++counted;
+		originalField.hidden = !(whole() && fits);
+		try {
+			if (asItIs()) {
+				current = null;
+				slider.disabled = true;
+				slider.value = positionOf(chosen, PHOTO_BUDGET_MIN, AVATAR_MAX_BYTES);
+				label();
+				describe(bytes);
+				shown.hide();
+				// the picture itself, as it goes
+				Object.assign(canvas, { width: W, height: H });
+				canvas.getContext('2d').drawImage(img, 0, 0);
+				const k = AVATAR_PREVIEW / Math.max(W, H);
+				Object.assign(canvas.style, { width: `${Math.round(W * k)}px`, height: `${Math.round(H * k)}px` });
+				canvas.hidden = false;
+				return;
+			}
+			const c = await coding();
+			if (at !== counted)
+				return;
+			current = c;
+			slider.value = positionOf(budget(c), ...range(c));
+			slider.disabled = range(c)[0] === range(c)[1];
+			label();
+			describe(c.bytes.slice(0, budget(c)));
+			shown.show(c, budget(c));
+		} catch (err) {
+			if (at === counted) {
+				info.textContent = err.message;
+				shown.hide();
+			}
+		}
+	};
 	const estimate = () => {
 		clearTimeout(timer);
-		timer = setTimeout(async () => {
-			const at = ++shown;
-			try {
-				const b = await make();
-				const p = pictureInfo(b);
-				const what = { part: `${Math.round(w)}x${Math.round(h)}`, size: `${p.width}x${p.height}`, format: FORMATS[p.type], bytes: view.bytes(b.length) };
-				if (at === shown)
-					info.textContent = b === bytes ? t('crop.as_it_is', what) : t('crop.sent_as', what);
-			} catch (err) {
-				if (at === shown)
-					info.textContent = err.message;
-			}
-		}, 300);
+		timer = setTimeout(update, 300);
 	};
+	slider.oninput = () => {
+		if (!current)
+			return;
+		chosen = budgetAt(Number(slider.value), ...range(current));
+		label();
+		describe(current.bytes.slice(0, budget(current)));
+		shown.show(current, budget(current));
+	};
+	slider.onchange = () => current && remember('avatar-budget', budget(current));
+	original.onchange = update;
 	// a drag: where it started, the frame then, and which edges it holds
 	let drag = null;
 	area.onpointerdown = (e) => {
@@ -2201,6 +2302,79 @@ async function cropAvatar(bytes, pic) {
 	}
 }
 
+// A decoded PHOTO img drawn in canvas, with its PSNR against source, the
+// pixels it was coded from, in quality; one of fewer pixels is compared
+// drawn as large, and its size said. In box CSS pixels a side, when
+// given, it is drawn as large as fits, whatever its pixels; otherwise
+// no wider than source.
+function drawPreview(canvas, quality, img, source, box = 0) {
+	Object.assign(canvas, { width: img.width, height: img.height });
+	canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+	if (box) {
+		const k = box / Math.max(source.width, source.height);
+		Object.assign(canvas.style, { width: `${Math.round(source.width * k)}px`, height: `${Math.round(source.height * k)}px` });
+	} else {
+		Object.assign(canvas.style, { maxWidth: `${source.width}px`, aspectRatio: `${source.width} / ${source.height}` });
+	}
+	let data = img.data;
+	const same = img.width === source.width && img.height === source.height;
+	if (!same) {
+		const big = canvasOf(source.width, source.height);
+		const ctx = big.getContext('2d');
+		ctx.imageSmoothingQuality = 'high';
+		ctx.drawImage(canvas, 0, 0, big.width, big.height);
+		data = ctx.getImageData(0, 0, big.width, big.height).data;
+	}
+	const db = psnr(source.data, data);
+	const of = db === Infinity ? t('size.psnr_identical') : t('size.psnr', { db: view.decimal(db, 1) });
+	quality.textContent = same ? of : t('size.psnr_smaller', { psnr: of, size: `${img.width}x${img.height}` });
+	quality.hidden = false;
+	canvas.hidden = false;
+}
+
+// The preview of what arrives of a PHOTO cut to a number of bytes, in
+// canvas and quality (drawPreview): show(c, n) asks for the first n bytes
+// of c, { bytes, source } as coded() gives it, decoded in the worker; while
+// one decodes, only the latest asked goes next. hide() hides it and drops
+// what was asked.
+function photoPreview(canvas, quality, box = 0) {
+	let want = null, done = null, busy = false;
+	const run = async () => {
+		if (busy)
+			return;
+		busy = true;
+		while (want && want !== done) {
+			const w = done = want;
+			try {
+				const img = await photoWorker.decode(w.c.bytes.slice(0, w.n));
+				if (!img)
+					throw new Error(t('photo.decoder_refuses'));
+				if (want)
+					drawPreview(canvas, quality, img, w.c.source, box);
+			} catch (err) {
+				if (want) {
+					canvas.hidden = true;
+					quality.hidden = false;
+					quality.textContent = t('size.cant', { why: err.message });
+				}
+			}
+		}
+		busy = false;
+	};
+	return {
+		show(c, n) {
+			if (want?.c !== c || want?.n !== n)
+				want = { c, n };
+			run();
+		},
+		hide() {
+			want = null;
+			canvas.hidden = true;
+			quality.hidden = true;
+		},
+	};
+}
+
 // The Size of a still picture: a slider of the bytes its PHOTO gets,
 // from BUDGET_MIN to all of it or BUDGET_MAX, logarithmic, above a
 // preview of what arrives and its PSNR against what was coded, and the
@@ -2230,7 +2404,7 @@ function photoPicker(a, what) {
 		original.checked = !a.budget;
 		box.append(view.el('label.check', original, ` ${t('size.send_original', { format: FORMATS[pic.type], size: view.bytes(a.original.bytes.length) })}`));
 	}
-	let c = null, shown = 0, busy = false;
+	let c = null;
 	const range = () => [Math.min(PHOTO_BUDGET_MIN, c.bytes.length), c.bytes.length];
 	// the budget the slider is at, or the one chosen while it was never moved
 	let chosen = a.budget ?? photoBudget();
@@ -2240,45 +2414,8 @@ function photoPicker(a, what) {
 		value.textContent = view.bytes(budget());
 		slider.setAttribute('aria-valuetext', value.textContent);
 	};
-	const draw = (img) => {
-		Object.assign(canvas, { width: img.width, height: img.height });
-		canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
-		canvas.style.maxWidth = `${c.source.width}px`;
-		canvas.style.aspectRatio = `${c.source.width} / ${c.source.height}`;
-		// a picture of fewer pixels is drawn as large, as it is compared
-		let data = img.data;
-		if (img.width !== c.source.width || img.height !== c.source.height) {
-			const big = canvasOf(c.source.width, c.source.height);
-			const ctx = big.getContext('2d');
-			ctx.imageSmoothingQuality = 'high';
-			ctx.drawImage(canvas, 0, 0, big.width, big.height);
-			data = ctx.getImageData(0, 0, big.width, big.height).data;
-		}
-		const db = psnr(c.source.data, data);
-		const of = db === Infinity ? t('size.psnr_identical') : t('size.psnr', { db: view.decimal(db, 1) });
-		quality.textContent = img.width === c.source.width && img.height === c.source.height ? of : t('size.psnr_smaller', { psnr: of, size: `${img.width}x${img.height}` });
-		canvas.hidden = false;
-	};
-	const preview = async () => {
-		if (busy)
-			return;
-		busy = true;
-		try {
-			while (asPhoto() && shown !== budget()) {
-				const b = budget();
-				const img = await photoWorker.decode(c.bytes.slice(0, b));
-				shown = b;
-				if (!img)
-					throw new Error(t('photo.decoder_refuses'));
-				if (asPhoto())
-					draw(img);
-			}
-		} catch (err) {
-			canvas.hidden = true;
-			quality.textContent = t('size.cant', { why: err.message });
-		}
-		busy = false;
-	};
+	const shown = photoPreview(canvas, quality);
+	const preview = () => asPhoto() ? shown.show(c, budget()) : shown.hide();
 	const change = async (b) => {
 		if (b)
 			remember('photo-budget', b);
@@ -2299,12 +2436,7 @@ function photoPicker(a, what) {
 	if (original) {
 		original.onchange = () => {
 			slider.disabled = original.checked || range()[0] === range()[1];
-			canvas.hidden = original.checked;
-			quality.hidden = original.checked;
-			if (!original.checked) {
-				shown = 0;
-				preview();
-			}
+			preview();
 			change(original.checked ? null : budget());
 		};
 		original.disabled = true;
@@ -2315,7 +2447,6 @@ function photoPicker(a, what) {
 		slider.disabled = !asPhoto() || range()[0] === range()[1];
 		if (original)
 			original.disabled = false;
-		quality.hidden = !asPhoto();
 		label();
 		preview();
 	}, (err) => {
