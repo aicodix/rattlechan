@@ -890,7 +890,7 @@ function entryBox(e) {
 export function event(ev, arrival) {
 	if (ev.type === 'ping') {
 		const value = ev.value;
-		const what = value === PING.REQUEST ? t('entry.ping_request', { value }) : value === PING.DISTRESS ? t('entry.ping_distress', { value }) : t('entry.ping', { value });
+		const what = ev.sent ? t('entry.pong_sent') : value === PING.REQUEST ? t('entry.ping_request', { value }) : value === PING.DISTRESS ? t('entry.ping_distress', { value }) : t('entry.ping', { value });
 		return el('article.entry.event', head(arrival, ev.callSign, el(value === PING.DISTRESS ? 'span.bad' : 'span.dim', ` ${what}`)));
 	}
 	const what = { preamble: () => t('entry.preamble'), 'call sign': () => t('entry.call_sign'), mode: () => t('entry.unknown_mode', { mode: ev.mode }), payload: () => t('entry.payload') }[ev.what]?.() ?? ev.what;

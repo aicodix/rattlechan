@@ -10,6 +10,7 @@ import { openStation } from './station.js';
 import { listen, inputs, decodeRecording } from './receiver.js';
 import { sizes, chainParts, chainModes, compose, composeAvatar, bundled, attachment, fileName, FILES_MAX, FILES_MAX_BYTES, fill, pack, split, pick, secondsFor, airtime, needs, SECONDS_DEFAULT, SNR_DEFAULT, REDUNDANCY_DEFAULT } from './sender.js';
 import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN } from './transmitter.js';
+import { PING } from './robusto.js';
 import { encodeCall, decodeText, fromCall, fromName, position as positionRecord, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
@@ -469,7 +470,7 @@ async function handle(events) {
 			}
 		} else {
 			receiving = false;
-			add(() => view.event(ev, arrival));
+			add(() => ev.type === 'ping' && ev.value === PING.REQUEST ? pongRequest(ev, arrival) : view.event(ev, arrival));
 			if (ev.type === 'error')
 				status(t('rx.error', { what: ev.what }), 'warn');
 		}
@@ -2848,16 +2849,17 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 	d.planned = { frames: s.frames, K: s.K, seconds: s.seconds, snr: s.snr };
 	// one transmission: frames chained back to back, each made as it is
 	// played, kept once all went out
-	const air = async (frames, what) => {
+	// a pong waiting in the Outbox goes right after the last frame
+	const air = async (frames, what, pong = false) => {
 		// the context of a later fragment may run at another rate
 		const E = await encoderFor(ctx.sampleRate);
-		const c = { modes: chainModes(E, frames, opts), seconds: airtime(E, frames.map((f) => f.length), opts) };
+		const c = { modes: chainModes(E, frames, opts), seconds: airtime(E, frames.map((f) => f.length), opts) + (pong ? PONG_SECONDS : 0) };
 		const clear = await clearToSend(say, stop);
 		if (!clear)
 			return false;
 		const arrival = Date.now();
 		deafUntil = Infinity;
-		sending = playParts(ctx, chainParts(E, frames, opts), outputLevel());
+		sending = playParts(ctx, pong ? withPong(E, chainParts(E, frames, opts), callSign) : chainParts(E, frames, opts), outputLevel());
 		$('send-button').disabled = true;
 		$('outbox-send').disabled = true;
 		for (const b of document.querySelectorAll('#parked-spots button.primary'))
@@ -2887,6 +2889,10 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 						if (n.type === T.TOPIC && n.id)
 							topics.push(view.hex(n.id));
 			}
+			if (pong) {
+				d.pongSent = true;
+				add(() => view.event({ type: 'ping', callSign, value: PING.NORMAL, sent: true }, arrival));
+			}
 			if (revoking)
 				await revoked();
 			if (repeated.length) {
@@ -2909,7 +2915,7 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 	};
 	if (!step || n === 1) {
 		try {
-			const complete = await air(s.frames, n === 1 ? t('tx.what_one_frame') : t('tx.what_fragments', { n }));
+			const complete = await air(s.frames, n === 1 ? t('tx.what_one_frame') : t('tx.what_fragments', { n }), !!d.pong);
 			say(complete ? t('tx.sent') : t('tx.stopped'));
 			return complete;
 		} finally {
@@ -2942,7 +2948,7 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 					return s.K === null || i >= s.K ? true : 'short';
 				}
 			}
-			if (!await air([s.frames[i]], t('tx.what_fragment', { i: i + 1, n }))) {
+			if (!await air([s.frames[i]], t('tx.what_fragment', { i: i + 1, n }), !!d.pong && i === n - 1)) {
 				say(t('tx.stopped_at', { i: i + 1, n }));
 				return false;
 			}
@@ -2955,6 +2961,128 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 		step.next.onclick = handler;
 		step.finish.hidden = true;
 		lockSend(false);
+		estimate();
+		showOutbox();
+	}
+}
+
+// ------------------------------------------------------------------ pongs
+
+// A ping 1 asks every station that hears it for a pong, a ping 0 of its own
+// call sign (SPEC.md, Pings). Each request in the log has its own Answer
+// this pong request, which offers to send the pong now or to collect it
+// into the Outbox, where it waits, once however many requests it answers,
+// for Send all to send right after the frames. A pong after frames is
+// chained to them, without its leading noise symbol.
+const PONG_SECONDS = 3 * 41 / 300;
+function* withPong(E, parts, callSign) {
+	yield* parts;
+	yield E.ping(PING.NORMAL, callSign).subarray(E.rate / 300 * 41);
+}
+
+// the requests answered, by when they arrived, so a redrawn log keeps it
+const pongAnswered = new Map();
+
+function pongRequest(ev, arrival) {
+	const entry = view.event(ev, arrival);
+	const line = view.el('p.dim');
+	const row = view.el('div.row');
+	const done = pongAnswered.get(arrival);
+	if (done) {
+		line.textContent = done;
+		entry.append(line);
+		return entry;
+	}
+	const answer = view.el('button.small', t('pong.answer'));
+	answer.onclick = () => {
+		const now = view.el('button.small.primary', t('pong.send_now'));
+		const later = view.el('button.small', t('pong.collect'));
+		const stop = view.el('button.small', t('app.stop'));
+		stop.hidden = true;
+		const say = (s) => {
+			line.textContent = s;
+		};
+		now.onclick = async () => {
+			const ctx = audioOut();
+			now.disabled = later.disabled = true;
+			try {
+				if (await sendPong(ctx, say, stop)) {
+					pongAnswered.set(arrival, t('pong.answered_sent'));
+					row.remove();
+				}
+			} catch (err) {
+				say(t('tx.cant_send', { why: err.message }));
+			} finally {
+				now.disabled = later.disabled = false;
+			}
+		};
+		later.onclick = async () => {
+			try {
+				say(await collectPong());
+				pongAnswered.set(arrival, line.textContent);
+				row.remove();
+			} catch (err) {
+				say(t('pong.cant_collect', { why: err.message }));
+			}
+		};
+		row.replaceChildren(now, later, stop);
+	};
+	row.append(answer);
+	entry.append(row, line);
+	return entry;
+}
+
+// the pong into the Outbox, once; says how it went
+async function collectPong() {
+	if (!(await own()).callSign)
+		throw new Error(t('pong.no_call'));
+	const posts = await collected();
+	if (posts.some((p) => p.pong))
+		return t('pong.already_waits');
+	await setCollected([...posts, { pong: true, collected: Date.now() }]);
+	showOutbox();
+	return t('pong.collected');
+}
+
+// a pong alone, its own transmission with its leading noise, after waiting
+// for a free channel as every transmission does. Resolves to whether it
+// went out
+async function sendPong(ctx, say, stop) {
+	if (!ctx || sending || stepping || waitingToSend)
+		throw new Error(t('tx.already_sending'));
+	const callSign = (await own()).callSign;
+	if (!callSign)
+		throw new Error(t('pong.no_call'));
+	const E = await encoderFor(ctx.sampleRate);
+	const audio = E.ping(PING.NORMAL, callSign, leadSymbols());
+	const clear = await clearToSend(say, stop);
+	if (!clear) {
+		say(t('tx.stopped'));
+		return false;
+	}
+	const arrival = Date.now();
+	deafUntil = Infinity;
+	sending = play(ctx, audio, outputLevel());
+	$('send-button').disabled = true;
+	$('outbox-send').disabled = true;
+	for (const b of document.querySelectorAll('#parked-spots button.primary'))
+		b.disabled = true;
+	stop.onclick = () => sending?.stop();
+	stop.hidden = false;
+	say(`${t('tx.sending', { what: t('tx.what_pong'), seconds: view.decimal(audio.length / E.rate, 1) })}${clear === 'unchecked' ? ` ${t('tx.unchecked')}` : ''}`);
+	status(t('tx.sending_status'), 'ok');
+	try {
+		const complete = await sending.done;
+		if (complete)
+			add(() => view.event({ type: 'ping', callSign, value: PING.NORMAL, sent: true }, arrival));
+		say(complete ? t('tx.sent') : t('tx.stopped'));
+		return complete;
+	} finally {
+		sending = null;
+		deafUntil = Date.now() + 1500;
+		keepAwake();
+		stop.hidden = true;
+		status(receiver ? t('rx.listening') : t('rx.not_listening'));
 		estimate();
 		showOutbox();
 	}
@@ -3300,7 +3428,8 @@ function clearForm(keepTo = false) {
 // takes it, or null. A post sent again, anyone's,
 // waits there too as { again, id, collected }: its Signed record as it
 // came, in base64, and its post ID in hex; it goes out as it is, beside
-// the bundles of the station's own keys.
+// the bundles of the station's own keys. A pong waits there as { pong,
+// collected }, at most one, and goes out after the frames.
 const collected = async () => (await store.getData('outbox'))?.posts ?? [];
 // attached files as the records they become, in base64
 const toBase64 = (b) => {
@@ -3507,9 +3636,10 @@ async function showOutbox() {
 		return;
 	const byKey = new Map();
 	for (const p of posts)
-		if (!p.again)
+		if (!p.again && !p.pong)
 			byKey.set(p.key, [...byKey.get(p.key) ?? [], p]);
 	const again = posts.filter((p) => p.again);
+	const pong = posts.find((p) => p.pong);
 	$('outbox-empty').hidden = posts.length > 0;
 	$('outbox-groups').replaceChildren(...[...byKey].map(([key, mine]) => {
 		const k = list.find((x) => x.key === key);
@@ -3564,7 +3694,7 @@ async function showOutbox() {
 				view.el('div.row', remove)));
 		}
 		return view.el('div.key-card', ...out);
-	}), ...again.length ? [againCard(again)] : []);
+	}), ...again.length ? [againCard(again)] : [], ...pong ? [pongCard(pong)] : []);
 	return outboxEstimate();
 }
 
@@ -3594,7 +3724,20 @@ function againCard(again) {
 	return view.el('div.key-card', ...out);
 }
 
+// the pong waiting, with a Remove button
+function pongCard(p) {
+	const remove = view.el('button.small.remove', t('app.remove'));
+	remove.disabled = stepping;
+	remove.onclick = async () => {
+		await setCollected((await collected()).filter((x) => !x.pong));
+		showOutbox();
+	};
+	return view.el('div.key-card', view.el('div.key-card-head', view.el('strong', t('outbox.pong_head'))),
+		view.el('div.outbox-post', view.el('span.dim', `${t('outbox.pong')} · ${t('outbox.collected_at', { when: view.when(p.collected) })}`), view.el('div.row', remove)));
+}
+
 // all collected posts in one payload, a Signed record per key, or { why };
+// a pong alone gives { pongOnly }, and one after posts sets pong;
 // with dry, only as large as signed, for estimates
 async function outboxDraft(dry = false) {
 	const o = await own();
@@ -3602,7 +3745,12 @@ async function outboxDraft(dry = false) {
 	// the empty outbox says so itself
 	if (!posts.length)
 		return { why: '' };
-	const ownPosts = posts.filter((p) => !p.again);
+	const pong = posts.some((p) => p.pong);
+	if (pong && !o.callSign)
+		return { why: t('pong.no_call') };
+	if (pong && posts.length === 1)
+		return { pongOnly: true, o, posts };
+	const ownPosts = posts.filter((p) => !p.again && !p.pong);
 	if (ownPosts.length && !keys)
 		return { why: t('compose.no_crypto') };
 	const list = ownPosts.length ? await keys.list() : [];
@@ -3634,7 +3782,7 @@ async function outboxDraft(dry = false) {
 	for (const p of posts)
 		if (p.again)
 			records.push(fromBase64(p.again));
-	return { payload: framePayload(records), o, posts };
+	return { payload: framePayload(records), o, posts, pong };
 }
 
 let outboxEstimating = 0;
@@ -3650,6 +3798,13 @@ async function outboxEstimate() {
 	}
 	if (mine !== outboxEstimating)
 		return;
+	if (d.pongOnly) {
+		$('outbox-full').hidden = true;
+		$('outbox-choice').hidden = true;
+		$('outbox-info').textContent = t('outbox.pong_only', { seconds: view.decimal(leadSymbols() * 41 / 300 + PONG_SECONDS, 1) });
+		$('outbox-send').disabled = !!sending;
+		return;
+	}
 	if (!d.payload) {
 		$('outbox-send').disabled = true;
 		$('outbox-full').hidden = true;
@@ -3657,9 +3812,11 @@ async function outboxEstimate() {
 		$('outbox-info').textContent = d.why;
 		return;
 	}
-	const n = d.posts.length;
+	const n = d.posts.filter((p) => !p.pong).length;
 	showPlan(await encoderFor(48000), d, OUTBOX_UI);
 	$('outbox-info').prepend(`${t('outbox.posts', { n })}, `);
+	if (d.pong)
+		$('outbox-info').append(` ${t('outbox.with_pong', { seconds: view.decimal(PONG_SECONDS, 1) })}`);
 	// every parking spot taken: Send all waits for one to be deleted
 	const full = (await parked()).length >= PARK_SPOTS;
 	if (mine !== outboxEstimating)
@@ -3686,9 +3843,17 @@ async function sendAll(ctx) {
 		$('outbox-status').textContent = s;
 	};
 	try {
-		if ((await parked()).length >= PARK_SPOTS)
-			throw new Error(t('outbox.full_error', { n: PARK_SPOTS }));
 		const d = await outboxDraft();
+		// a pong alone isn't parked
+		if (!d.pongOnly && (await parked()).length >= PARK_SPOTS)
+			throw new Error(t('outbox.full_error', { n: PARK_SPOTS }));
+		if (d.pongOnly) {
+			if (await sendPong(ctx, say, $('outbox-stop'))) {
+				await setCollected((await collected()).filter((x) => !x.pong));
+				showOutbox();
+			}
+			return;
+		}
 		if (!d.payload)
 			throw new Error(d.why);
 		const how = document.querySelector('input[name=outbox-how]:checked')?.value ?? 'fragments';
@@ -3698,8 +3863,9 @@ async function sendAll(ctx) {
 		if (done === true || done === 'short') {
 			const p = d.planned;
 			const now = Date.now();
-			await setParked([{ posts: d.posts, frames: p.frames.map(toBase64), K: p.K, seconds: p.seconds, snr: p.snr, parked: now, sent: [now] }, ...await parked()]);
-			const sent = new Set(d.posts.map((x) => `${x.key}_${x.collected}`));
+			await setParked([{ posts: d.posts.filter((x) => !x.pong), frames: p.frames.map(toBase64), K: p.K, seconds: p.seconds, snr: p.snr, parked: now, sent: [now] }, ...await parked()]);
+			// a pong stays when finishing early left it out
+			const sent = new Set(d.posts.filter((x) => !x.pong || d.pongSent).map((x) => `${x.key}_${x.collected}`));
 			await setCollected((await collected()).filter((x) => !sent.has(`${x.key}_${x.collected}`)));
 			outboxWith.clear();
 			say(`${$('outbox-status').textContent} ${t('outbox.parked_below')}`);

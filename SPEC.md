@@ -248,6 +248,8 @@ A ping is a ROBUSTO frame without payload: only the call sign of its preamble an
 
 The other values are unassigned. Pings are for the stations that hear them and are never repeated.
 
+A pong answers one request. The client leaves it to the operator, per request: send it at once, a transmission of its own after listening before talk, or collect it, to go out seamlessly after the frames of the next transmission of collected posts. Several requests collected before that are answered by one pong.
+
 ## Client policy
 
 None of this is part of the format; it is what a good client does by default, and every station may choose differently.
