@@ -250,6 +250,14 @@ The other values are unassigned. Pings are for the stations that hear them and a
 
 A pong answers one request. The client leaves it to the operator, per request: send it at once, a transmission of its own after listening before talk, or collect it, to go out seamlessly after the frames of the next transmission of collected posts. Several requests collected before that are answered by one pong.
 
+## Repeaters
+
+A repeater, such as ROBUSTO's `repeat` on a Raspberry Pi between a receiver and a transmitter, decodes every frame and, once the channel was free for a while (half a second by default), sends it again as it came: the same mode, call sign and payload, with the seed values it received. It knows nothing of these records, so signatures, post IDs and Fragments pass unchanged, and a repeated frame is the same bytes as the original. Stations keep a post once by its ID, so hearing a frame twice, directly and through the repeater, costs nothing but the airtime.
+
+- **Seamless:** the frames of one transmission go out back to back, after a long leading noise (8 symbols, about 1.1 s, by default) for VOX and squelch.
+- **Not repeated:** frames of the repeater's own call sign, a frame heard or repeated within the hold time (a minute by default, by call sign, mode and payload), and pings, ever. A ping 1 gets a pong of the repeater's call sign, which also identifies it; it may also identify itself with a ping 0 at the end of a transmission, at most every 10 minutes by default.
+- **Out of airtime:** frames wait in a fixed memory budget (16 MiB by default). One that doesn't fit is dropped, and the repeater sends a ping 31 of its own call sign right away, at most once a minute. A dropped frame isn't remembered, so it is repeated when sent again once there is room.
+
 ## Client policy
 
 None of this is part of the format; it is what a good client does by default, and every station may choose differently.
