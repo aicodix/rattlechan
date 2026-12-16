@@ -7,6 +7,7 @@ import { pictureInfo, small, huge, decodedBytes, FORMATS, WARN_MAX, PHOTO_TYPE }
 import { voiceWorker, bitrateOf } from './voice.js';
 import { photoWorker } from './photo.js';
 import { t, locale, decimal } from './i18n.js';
+import { PING } from './robusto.js';
 
 export const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
 export const short = (a) => hex(a.subarray(0, 4));
@@ -887,8 +888,11 @@ function entryBox(e) {
 
 // a decoder event that isn't a frame: pings and errors
 export function event(ev, arrival) {
-	if (ev.type === 'ping')
-		return el('article.entry.event', head(arrival, ev.callSign, el('span.dim', ` ${t('entry.ping', { value: ev.value })}`)));
+	if (ev.type === 'ping') {
+		const value = ev.value;
+		const what = value === PING.REQUEST ? t('entry.ping_request', { value }) : value === PING.DISTRESS ? t('entry.ping_distress', { value }) : t('entry.ping', { value });
+		return el('article.entry.event', head(arrival, ev.callSign, el(value === PING.DISTRESS ? 'span.bad' : 'span.dim', ` ${what}`)));
+	}
 	const what = { preamble: () => t('entry.preamble'), 'call sign': () => t('entry.call_sign'), mode: () => t('entry.unknown_mode', { mode: ev.mode }), payload: () => t('entry.payload') }[ev.what]?.() ?? ev.what;
 	return el('article.entry.event', head(arrival, ev.callSign, el('span.bad', ` ${what}`)));
 }

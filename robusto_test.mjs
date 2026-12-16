@@ -3,7 +3,7 @@
 // mode, pings, Rattlechan frames, noise, odd chunk sizes and offsets.
 
 import { readFile } from 'node:fs/promises';
-import { loadEncoder, loadDecoder, RATES, PAYLOAD_MAX } from './robusto.js';
+import { loadEncoder, loadDecoder, RATES, PAYLOAD_MAX, PING } from './robusto.js';
 import * as R from './records.js';
 
 const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -57,6 +57,9 @@ function receive(D, samples, step) {
 
 const frames = (events) => events.filter((e) => e.type === 'frame');
 const load = (name) => readFile(new URL(`./robusto_${name}.wasm`, import.meta.url));
+
+// the ping values as ROBUSTO assigns them
+check('ping values', `${PING.NORMAL} ${PING.REQUEST} ${PING.DISTRESS}`, '0 1 31');
 
 for (const rate of RATES) {
 	const E = await loadEncoder(rate, await load(`encoder_${rate}`));
@@ -112,7 +115,7 @@ for (const rate of RATES) {
 
 	// ---------------------------------------------------------- pings
 
-	for (const value of [0, 7, 31]) {
+	for (const value of [PING.NORMAL, PING.REQUEST, 7, PING.DISTRESS]) {
 		ev = receive(D, onAir(E.ping(value, 'doge'), rate));
 		const pings = ev.filter((e) => e.type === 'ping');
 		check(`${rate}: ping ${value}`, pings.length === 1 && `${pings[0].value} ${pings[0].callSign}`, `${value} DOGE`);

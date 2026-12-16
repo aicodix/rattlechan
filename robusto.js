@@ -13,6 +13,11 @@ export const SECONDS_MAX = 60;
 export const LEAD_MAX = 30;
 export const NOISE_MAX = 300;
 
+// what the value of a ping means, as in ROBUSTO: nothing to answer, a request that every station that hears it
+// answers with a pong, a ping NORMAL of its own call sign, and the distress signal of a station that runs out of
+// memory for lack of airtime. The other values are unassigned
+export const PING = Object.freeze({ NORMAL: 0, REQUEST: 1, DISTRESS: 31 });
+
 // decoder event bits
 export const EVENT = Object.freeze({
 	SYNC: 1 << 0,

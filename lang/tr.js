@@ -545,6 +545,8 @@ export default {
 	'entry.blocks_failed': 'bloklar çözülemedi',
 	'entry.blocks': { one: '{n} bloktan {have} tanesi', other: '{n} bloktan {have} tanesi' },
 	'entry.ping': 'ping {value}',
+	'entry.ping_request': 'ping {value}: pong istiyor',
+	'entry.ping_distress': 'ping {value}: imdat sinyali',
 	'entry.preamble': 'başlangıç bozuk',
 	'entry.call_sign': 'çağrı işareti desteklenmiyor',
 	'entry.unknown_mode': 'bilinmeyen kip {mode}',

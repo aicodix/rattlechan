@@ -545,6 +545,8 @@ export default {
 	'entry.blocks_failed': 'bloki się nie zdekodowały',
 	'entry.blocks': { one: '{have} z {n} bloku', few: '{have} z {n} bloków', many: '{have} z {n} bloków', other: '{have} z {n} bloku' },
 	'entry.ping': 'ping {value}',
+	'entry.ping_request': 'ping {value}: prosi o pong',
+	'entry.ping_distress': 'ping {value}: sygnał alarmowy',
 	'entry.preamble': 'uszkodzona preambuła',
 	'entry.call_sign': 'nieobsługiwany znak wywoławczy',
 	'entry.unknown_mode': 'nieznany tryb {mode}',

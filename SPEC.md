@@ -236,6 +236,18 @@ Malformed data drops the whole frame, since it usually means corruption; unknown
 
 For fragmented posts, “the frame” means the reassembled payload. Posts from the past are normal (bundling, relays, resends) and are never flagged.
 
+## Pings
+
+A ping is a ROBUSTO frame without payload: only the call sign of its preamble and a value from 0 to 31, about half a second long. Its values mean what ROBUSTO assigns them:
+
+| Value | Meaning |
+|---|---|
+| 0 | A normal ping, to be ignored: it only says who is on the air. |
+| 1 | A request: every station that hears it answers with a pong, a ping 0 of its own call sign. |
+| 31 | A distress signal: the station runs out of memory for lack of airtime. |
+
+The other values are unassigned. Pings are for the stations that hear them and are never repeated.
+
 ## Client policy
 
 None of this is part of the format; it is what a good client does by default, and every station may choose differently.

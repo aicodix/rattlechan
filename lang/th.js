@@ -544,6 +544,8 @@ export default {
 	'entry.blocks_failed': 'ถอดรหัสบล็อกไม่ได้',
 	'entry.blocks': { other: '{have} จาก {n} บล็อก' },
 	'entry.ping': 'ปิง {value}',
+	'entry.ping_request': 'ปิง {value}: ขอปอง',
+	'entry.ping_distress': 'ปิง {value}: สัญญาณขอความช่วยเหลือ',
 	'entry.preamble': 'ส่วนนำเสียหาย',
 	'entry.call_sign': 'ไม่รองรับสัญญาณเรียกขาน',
 	'entry.unknown_mode': 'โหมดที่ไม่รู้จัก {mode}',

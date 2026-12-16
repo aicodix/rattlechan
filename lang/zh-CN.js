@@ -543,6 +543,8 @@ export default {
 	'entry.blocks_failed': '这些块未能解码',
 	'entry.blocks': { other: '{n} 个块中的 {have} 个' },
 	'entry.ping': 'ping {value}',
+	'entry.ping_request': 'ping {value}：请求 pong',
+	'entry.ping_distress': 'ping {value}：求救信号',
 	'entry.preamble': '前导受损',
 	'entry.call_sign': '不支持的呼号',
 	'entry.unknown_mode': '未知模式 {mode}',

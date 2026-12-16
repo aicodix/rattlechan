@@ -545,6 +545,8 @@ export default {
 	'entry.blocks_failed': 'blok tidak bisa didekode',
 	'entry.blocks': { other: '{have} dari {n} blok' },
 	'entry.ping': 'ping {value}',
+	'entry.ping_request': 'ping {value}: meminta pong',
+	'entry.ping_distress': 'ping {value}: sinyal darurat',
 	'entry.preamble': 'pembukaan rusak',
 	'entry.call_sign': 'tanda panggil tidak didukung',
 	'entry.unknown_mode': 'mode tidak dikenal {mode}',

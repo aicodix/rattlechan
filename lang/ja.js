@@ -544,6 +544,8 @@ export default {
 	'entry.blocks_failed': 'ブロックをデコードできませんでした',
 	'entry.blocks': { other: '{n} ブロック中 {have}' },
 	'entry.ping': 'ping {value}',
+	'entry.ping_request': 'ping {value}: pong を要求',
+	'entry.ping_distress': 'ping {value}: 遭難信号',
 	'entry.preamble': 'プリアンブル破損',
 	'entry.call_sign': '未対応のコールサイン',
 	'entry.unknown_mode': '不明なモード {mode}',

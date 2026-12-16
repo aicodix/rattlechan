@@ -544,6 +544,8 @@ export default {
 	'entry.blocks_failed': '블록을 디코딩하지 못했습니다',
 	'entry.blocks': { other: '블록 {n}개 중 {have}개' },
 	'entry.ping': '핑 {value}',
+	'entry.ping_request': '핑 {value}: 퐁 요청',
+	'entry.ping_distress': '핑 {value}: 조난 신호',
 	'entry.preamble': '프리앰블 손상',
 	'entry.call_sign': '지원하지 않는 호출부호',
 	'entry.unknown_mode': '알 수 없는 모드 {mode}',
