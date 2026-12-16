@@ -149,6 +149,8 @@
 		<h2 data-t="station.yours">Your station</h2>
 		<label class="field" data-t="station.call_sign">Call sign <input id="call-sign" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="none" data-t-placeholder="station.none"></label>
 		<p class="dim" data-t="station.call_sign_about">Sent in the preamble of every frame, for the regulators. Without one, frames go out as ANONYMOUS. Each key below carries its own From-Call and From-Name.</p>
+		<label class="field" data-t="station.watch">Call signs in the Inbox <input id="watch" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="none" data-t-placeholder="station.none"></label>
+		<p class="dim" data-t="station.watch_about">Separated by spaces, such as the repeaters you look after. The Inbox shows when each last sent a ping, and its distress signals in the warning colour.</p>
 		<div class="row">
 			<label class="field inline" data-t="station.seconds">Seconds per frame <input id="frame-seconds" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
 			<label class="field inline" data-t="station.snr">SNR threshold (dB) <input id="snr" type="number" min="1" max="30" step="0.5" inputmode="decimal"></label>

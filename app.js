@@ -175,6 +175,8 @@ const strangersShown = new Set();
 // the inbox conversation open, and the post the box below it answers
 // (null: the newest)
 const inboxReply = { c: null, target: null };
+// what was heard of the call signs watched, read once (see heardPing)
+let watchHeard = null;
 
 // who this station is, for the inbox: its keys, call signs and names,
 // a name both in its smallest encoding and in UTF-8
@@ -316,12 +318,22 @@ function showReading() {
 		}, t('tab.inbox'), true));
 	} else {
 		reading.inbox.conversation = null;
-		$('inbox-view').replaceChildren(view.el('h2', t('tab.inbox')),
-			inbox.length ? view.el('div.rows', ...inbox.map((c) => conversationRow(c, () => {
-				reading.inbox.conversation = c.root.id;
-				showReading();
-				window.scrollTo(0, 0);
-			}, true))) : view.el('p.dim', t('inbox.empty')));
+		const rows = inbox.length ? view.el('div.rows', ...inbox.map((c) => conversationRow(c, () => {
+			reading.inbox.conversation = c.root.id;
+			showReading();
+			window.scrollTo(0, 0);
+		}, true))) : null;
+		$('inbox-view').replaceChildren(view.el('h2', t('tab.inbox')), ...rows ? [rows] : [view.el('p.dim', t('inbox.empty'))]);
+		// the watched call signs above the conversations, once read
+		const drawn = $('inbox-view').lastChild;
+		Promise.all([watched(), heardNow()]).then(([list, all]) => {
+			const cards = watchCards(list, all);
+			if (!cards.length || $('inbox-view').lastChild !== drawn)
+				return;
+			if (!rows)
+				drawn.remove();
+			$('inbox-view').firstChild.after(...cards);
+		});
 	}
 	// the boards
 	const all = boards(list);
@@ -373,6 +385,7 @@ function showReading() {
 // a fresh station on the store, its frames in the log
 async function restart() {
 	station = await openStation({ store, crypto, hydra });
+	watchHeard = null;
 	items = [];
 	$('entries').replaceChildren();
 	$('log-more').hidden = true;
@@ -471,6 +484,8 @@ async function handle(events) {
 		} else {
 			receiving = false;
 			add(() => ev.type === 'ping' && ev.value === PING.REQUEST ? pongRequest(ev, arrival) : view.event(ev, arrival));
+			if (ev.type === 'ping')
+				await heardPing(ev, arrival);
 			if (ev.type === 'error')
 				status(t('rx.error', { what: ev.what }), 'warn');
 		}
@@ -933,6 +948,7 @@ async function fillOwn() {
 	$('frame-seconds').value = o.seconds;
 	$('snr').value = o.snr;
 	$('redundancy').value = Math.round(o.redundancy * 100);
+	$('watch').value = (await watched()).join(' ');
 }
 
 const validCall = (c) => {
@@ -961,6 +977,76 @@ async function saveOwn() {
 
 for (const id of ['call-sign', 'frame-seconds', 'snr', 'redundancy'])
 	$(id).onchange = saveOwn;
+
+// ---------------------------------------------------------- call signs watched
+
+// Call signs whose pings show in the Inbox, such as the repeaters the
+// operator looks after: a repeater's own call sign is only ever on its
+// pings, as the frames it repeats keep their sender's. What was heard of
+// each is in data/heard.json, { [call]: { last, value, distress, first,
+// latest } }: the last ping and its value, and the distress signals since
+// they were dismissed, the first and the latest. Only watched call signs
+// are kept, so it stays small.
+async function watched() {
+	return (await store.settings()).watch ?? [];
+}
+async function heardNow() {
+	return watchHeard ??= (await store.getData('heard')) ?? {};
+}
+
+$('watch').onchange = async () => {
+	const words = $('watch').value.toUpperCase().split(/[\s,]+/).filter(Boolean);
+	const bad = words.find((w) => !validCall(w));
+	$('watch').setCustomValidity(bad ? t('station.watch_rule', { call: bad }) : '');
+	$('watch').reportValidity();
+	if (bad)
+		return;
+	await store.setSettings({ watch: [...new Set(words)] });
+	await fillOwn();
+	showReading();
+};
+
+async function heardPing(ev, arrival) {
+	if (ev.sent || !ev.callSign || !(await watched()).includes(ev.callSign))
+		return;
+	const all = await heardNow();
+	const h = all[ev.callSign] ?? { distress: 0 };
+	h.last = arrival;
+	h.value = ev.value;
+	if (ev.value === PING.DISTRESS) {
+		if (!h.distress)
+			h.first = arrival;
+		h.distress += 1;
+		h.latest = arrival;
+	}
+	all[ev.callSign] = h;
+	await store.putData('heard', all);
+	readingChanged();
+}
+
+// the cards of the watched call signs heard, those in distress first
+function watchCards(list, all) {
+	const cards = list.filter((call) => all[call]).map((call) => {
+		const h = all[call];
+		const out = [view.el('div.key-card-head', view.el('strong', call)),
+			view.el('span.dim', t('watch.last', { value: h.value, when: view.when(h.last) }))];
+		if (h.distress) {
+			const dismiss = view.el('button.small', t('watch.dismiss'));
+			dismiss.onclick = async () => {
+				const now = await heardNow();
+				if (now[call])
+					now[call] = { ...now[call], distress: 0, first: undefined, latest: undefined };
+				await store.putData('heard', now);
+				showReading();
+			};
+			out.push(view.el('p.warn', t('watch.distress', { n: h.distress, first: view.when(h.first), latest: view.when(h.latest) })),
+				view.el('p.dim', t('watch.unsigned')),
+				view.el('div.row', dismiss));
+		}
+		return { distress: h.distress > 0, card: view.el('div.key-card', ...out) };
+	});
+	return [...cards.filter((c) => c.distress), ...cards.filter((c) => !c.distress)].map((c) => c.card);
+}
 
 // ------------------------------------------------------------------ keys
 
