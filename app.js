@@ -2891,7 +2891,7 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 			}
 			if (pong) {
 				d.pongSent = true;
-				add(() => view.event({ type: 'ping', callSign, value: PING.NORMAL, sent: true }, arrival));
+				add(() => view.event({ type: 'ping', callSign, value: PING.NORMAL, sent: true, pong: true }, arrival));
 			}
 			if (revoking)
 				await revoked();
@@ -3047,14 +3047,17 @@ async function collectPong() {
 // a pong alone, its own transmission with its leading noise, after waiting
 // for a free channel as every transmission does. Resolves to whether it
 // went out
-async function sendPong(ctx, say, stop) {
+const sendPong = (ctx, say, stop) => sendPing(ctx, PING.NORMAL, say, stop, true);
+
+// a ping of the station's call sign, a pong too, sent as sendPong says
+async function sendPing(ctx, value, say, stop, pong = false) {
 	if (!ctx || sending || stepping || waitingToSend)
 		throw new Error(t('tx.already_sending'));
 	const callSign = (await own()).callSign;
 	if (!callSign)
-		throw new Error(t('pong.no_call'));
+		throw new Error(pong ? t('pong.no_call') : t('ping.no_call'));
 	const E = await encoderFor(ctx.sampleRate);
-	const audio = E.ping(PING.NORMAL, callSign, leadSymbols());
+	const audio = E.ping(value, callSign, leadSymbols());
 	const clear = await clearToSend(say, stop);
 	if (!clear) {
 		say(t('tx.stopped'));
@@ -3069,12 +3072,13 @@ async function sendPong(ctx, say, stop) {
 		b.disabled = true;
 	stop.onclick = () => sending?.stop();
 	stop.hidden = false;
-	say(`${t('tx.sending', { what: t('tx.what_pong'), seconds: view.decimal(audio.length / E.rate, 1) })}${clear === 'unchecked' ? ` ${t('tx.unchecked')}` : ''}`);
+	const what = pong ? t('tx.what_pong') : value === PING.REQUEST ? t('tx.what_ping_request') : t('tx.what_ping');
+	say(`${t('tx.sending', { what, seconds: view.decimal(audio.length / E.rate, 1) })}${clear === 'unchecked' ? ` ${t('tx.unchecked')}` : ''}`);
 	status(t('tx.sending_status'), 'ok');
 	try {
 		const complete = await sending.done;
 		if (complete)
-			add(() => view.event({ type: 'ping', callSign, value: PING.NORMAL, sent: true }, arrival));
+			add(() => view.event({ type: 'ping', callSign, value, sent: true, pong }, arrival));
 		say(complete ? t('tx.sent') : t('tx.stopped'));
 		return complete;
 	} finally {
@@ -3356,6 +3360,23 @@ $('test-output').onclick = async () => {
 		$('test-output').disabled = false;
 		if ($('status').textContent === t('tx.sending_status'))
 			status(receiver ? t('rx.listening') : t('rx.not_listening'));
+	}
+};
+
+// Ping under Your station: a normal ping or a pong request of the
+// station's call sign, as a transmission of its own
+$('ping-button').onclick = async () => {
+	const ctx = audioOut();
+	const say = (s) => {
+		$('ping-status').textContent = s;
+	};
+	$('ping-button').disabled = true;
+	try {
+		await sendPing(ctx, Number($('ping-value').value), say, $('ping-stop'));
+	} catch (err) {
+		say(t('tx.cant_send', { why: err.message }));
+	} finally {
+		$('ping-button').disabled = false;
 	}
 };
 

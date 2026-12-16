@@ -166,6 +166,7 @@ button:disabled { opacity: 0.5; }
 .danger-zone input { flex: 1; min-width: 0; }
 
 select { min-width: 0; flex: 1; }
+#ping-value { flex: 0 1 auto; }
 
 /* the kind of post: one button group */
 .segmented { display: flex; margin: 8px 0 12px; }

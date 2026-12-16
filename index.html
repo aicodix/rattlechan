@@ -163,8 +163,18 @@
 			<label class="field inline" data-t="station.lead">Leading noise <input id="lead" type="range" min="1" max="15" step="1"></label>
 			<output id="lead-value" for="lead"></output>
 		</div>
-		<div class="row"><button id="test-output" data-t="station.test">Test</button></div>
+		<div class="row">
+			<button id="test-output" data-t="station.test">Test</button>
+			<select id="ping-value" aria-label="ping" data-t-aria-label="station.ping_value">
+				<option value="0" data-t="station.ping_normal">normal ping</option>
+				<option value="1" data-t="station.ping_request">pong request</option>
+			</select>
+			<button id="ping-button" data-t="station.ping">Ping</button>
+			<button id="ping-stop" data-t="app.stop" hidden>Stop</button>
+		</div>
+		<p id="ping-status" class="dim"></p>
 		<p class="dim" data-t="station.levels_about">Both kept on this device. The leading noise goes before each transmission, so the radio's VOX keys and squelches open before the first frame starts. Test sends exactly that noise at the output level, with no call sign and nothing to decode: start low and raise the level until the radio's ALC barely moves, and the leading noise until the radio keys before the noise ends.</p>
+		<p class="dim" data-t="station.ping_about">Ping sends the call sign alone, after the leading noise and a free channel: a normal ping only says the station is on the air, a pong request asks every station that hears it to answer with a pong, which shows in the log.</p>
 
 		<h2 data-t="station.keys">Keys</h2>
 		<p class="dim" data-t="station.keys_about">Every post is signed with one of these keys, and keys held here count as trusted. Export secrets to keep them, and print the revocations of each key.</p>
