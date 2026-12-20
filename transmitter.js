@@ -1,7 +1,7 @@
 // Transmitting: audio out of the default output, at the AudioContext's own
 // rate when ROBUSTO has modules for it (44100 or 48000), otherwise at 48000,
-// which the browser then resamples. The transmitter is keyed by VOX: the
-// first frame's leading noise opens it.
+// which the browser then resamples. The transmitter is keyed by VOX, which
+// the first frame's leading noise opens, or by a tone on the right channel.
 
 import { RATES, loadEncoder } from './robusto.js';
 
@@ -48,14 +48,36 @@ export function encoderFor(rate) {
 export const LEVEL_DEFAULT = -20;
 export const LEVEL_MIN = -40;
 
-// Play samples at the output's rate, level dB below full scale. Returns
-// { done, stop() }: done resolves to true when everything was played,
-// false when stopped.
-export function play(context, samples, level = 0) {
-	const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+// PTT by tone, per device: its level in dB of a full-scale sine, whatever
+// the output level is
+export const TONE_DEFAULT = -6;
+export const TONE_MIN = -40;
+
+// The buffer of samples that go out at level dB. With a tone, samples are
+// only on the left channel and the right one has a 12 kHz sine at tone dB
+// for as long as they last, its amplitude without what level takes off
+// later. Its period in samples is that of 300 Hz, as is the length of
+// every symbol and so of every part, so it starts and ends at a zero and
+// goes on seamlessly from part to part.
+function bufferOf(context, samples, level, tone) {
+	const rate = context.sampleRate;
+	const buffer = context.createBuffer(tone === null ? 1 : 2, samples.length, rate);
 	buffer.copyToChannel(samples, 0);
+	if (tone !== null) {
+		const period = rate / 300;
+		const amplitude = 10 ** ((Math.min(0, tone) - Math.min(0, level)) / 20);
+		const sine = Float32Array.from({ length: period }, (_, i) => amplitude * Math.sin(2 * Math.PI * (i * 40 % period) / period));
+		buffer.copyToChannel(Float32Array.from(samples, (_, i) => sine[i % period]), 1);
+	}
+	return buffer;
+}
+
+// Play samples at the output's rate, level dB below full scale, keying the
+// transmitter by a tone of tone dB unless null. Returns { done, stop() }:
+// done resolves to true when everything was played, false when stopped.
+export function play(context, samples, level = 0, tone = null) {
 	const source = context.createBufferSource();
-	source.buffer = buffer;
+	source.buffer = bufferOf(context, samples, level, tone);
 	const gain = context.createGain();
 	gain.gain.value = 10 ** (Math.min(0, level) / 20);
 	source.connect(gain).connect(context.destination);
@@ -79,12 +101,12 @@ export function play(context, samples, level = 0) {
 }
 
 // Play parts, an iterable of sample arrays at the output's rate, back to
-// back without a gap, level dB below full scale. Each part is taken only
+// back without a gap, level and tone as for play(). Each part is taken only
 // when fewer than two are waiting or those run out within ahead seconds,
 // so a long transmission is never held whole. Returns { done, stop() } like play().
 export const AHEAD = 12;
 
-export function playParts(context, parts, level = 0, { destination = context.destination, ahead = AHEAD } = {}) {
+export function playParts(context, parts, level = 0, { destination = context.destination, ahead = AHEAD, tone = null } = {}) {
 	const gain = context.createGain();
 	gain.gain.value = 10 ** (Math.min(0, level) / 20);
 	gain.connect(destination);
@@ -112,10 +134,8 @@ export function playParts(context, parts, level = 0, { destination = context.des
 				finished = true;
 				break;
 			}
-			const buffer = context.createBuffer(1, r.value.length, context.sampleRate);
-			buffer.copyToChannel(r.value, 0);
 			const source = context.createBufferSource();
-			source.buffer = buffer;
+			source.buffer = bufferOf(context, r.value, level, tone);
 			source.connect(gain);
 			source.onended = () => {
 				live.delete(source);

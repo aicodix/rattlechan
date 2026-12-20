@@ -18,7 +18,7 @@ Rattlechan is for the day nothing else works. Get it ready while everything stil
 2. Install it. On Android, in Chrome: Install, in the menu or in the Station tab. On an iPhone or iPad, in Safari: Share, then Add to Home Screen. On iOS this matters most: Safari may delete the data of a web app that isn't on the Home Screen after a week without use. The Station tab shows whether storage is persistent.
 3. In Station, under Keys, add a key with your call sign or name. Every post is signed with a key.
 4. Export secrets and keep the archive off the phone. Print the revocations of each key and keep them apart from the phone: if the phone is lost, sending a revocation tells everyone to stop trusting that key.
-5. Try it with your radio. Hold the phone to the radio, or use a cable, and key the radio with VOX or by holding push-to-talk. In Station, set the output level, and the leading noise for a VOX that needs time to key up; Test plays that noise. Then send a post to a second phone listening on a second radio.
+5. Try it with your radio. Hold the phone to the radio, or use a cable, and key the radio with VOX or by holding push-to-talk. In Station, set the output level, and the leading noise for a VOX that needs time to key up; Test plays that noise. If your interface keys the radio by a tone, turn on PTT by tone there: a 12 kHz tone on the right channel lasts as long as the transmission, and everything else is on the left. Then send a post to a second phone listening on a second radio.
 
 ### In the field
 
@@ -112,7 +112,8 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [sender_test.mjs](sender_test.mjs): posts composed, split, chained and decoded again with the real modem and HYDRA, run with `node sender_test.mjs`
 * [keys.js](keys.js): the station's own signing keys in the secrets: generated or imported, each with its label, From-Call, From-Name and both revocations
 * [keys_test.mjs](keys_test.mjs): keys in a store in memory, their revocations, signing and the secrets archive, run with `node keys_test.mjs`
-* [transmitter.js](transmitter.js): plays a transmission out of the default output, through the receiver's audio while listening and a fresh one otherwise, opened right in the tap, as iOS needs
+* [transmitter.js](transmitter.js): plays a transmission out of the default output, through the receiver's audio while listening and a fresh one otherwise, opened right in the tap, as iOS needs, with a 12 kHz tone on the right channel for PTT by tone
+* [transmitter_test.mjs](transmitter_test.mjs): the channels of noise, pings and chained frames with and without the tone, which never breaks between them, run with `node transmitter_test.mjs`
 * [receiver.js](receiver.js), [capture_worklet.js](capture_worklet.js), [decoder_worker.js](decoder_worker.js): microphone to AudioWorklet to the ROBUSTO decoder in a worker, which also measures the channel for listen before talk, recording a voice from the same microphone, and decoding recordings; never waits on the audio system, which can hang on iOS
 * [version.js](version.js), [version.mjs](version.mjs): which version runs: a fingerprint of the app's files, shown under About; `node version.mjs` prints it for a checkout, `node version.mjs 67dbec43` finds the commits that have it
 * [version_test.mjs](version_test.mjs): the fingerprint, and the checkout's the same as the script's, run with `node version_test.mjs`

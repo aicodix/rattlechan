@@ -9,7 +9,7 @@ import { loadHydra } from './hydra.js';
 import { openStation } from './station.js';
 import { listen, inputs, decodeRecording } from './receiver.js';
 import { sizes, chainParts, chainModes, compose, composeAvatar, bundled, attachment, fileName, FILES_MAX, FILES_MAX_BYTES, fill, pack, split, pick, secondsFor, airtime, needs, SECONDS_DEFAULT, SNR_DEFAULT, REDUNDANCY_DEFAULT } from './sender.js';
-import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN } from './transmitter.js';
+import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN, TONE_DEFAULT, TONE_MIN } from './transmitter.js';
 import { PING } from './robusto.js';
 import { encodeCall, decodeText, fromCall, fromName, position as positionRecord, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
 import { smallestText } from './encodings.js';
@@ -2945,7 +2945,7 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 			return false;
 		const arrival = Date.now();
 		deafUntil = Infinity;
-		sending = playParts(ctx, pong ? withPong(E, chainParts(E, frames, opts), callSign) : chainParts(E, frames, opts), outputLevel());
+		sending = playParts(ctx, pong ? withPong(E, chainParts(E, frames, opts), callSign) : chainParts(E, frames, opts), outputLevel(), { tone: pttTone() });
 		$('send-button').disabled = true;
 		$('outbox-send').disabled = true;
 		for (const b of document.querySelectorAll('#parked-spots button.primary'))
@@ -3151,7 +3151,7 @@ async function sendPing(ctx, value, say, stop, pong = false) {
 	}
 	const arrival = Date.now();
 	deafUntil = Infinity;
-	sending = play(ctx, audio, outputLevel());
+	sending = play(ctx, audio, outputLevel(), pttTone());
 	$('send-button').disabled = true;
 	$('outbox-send').disabled = true;
 	for (const b of document.querySelectorAll('#parked-spots button.primary'))
@@ -3426,16 +3426,41 @@ $('lead').oninput = () => {
 };
 showLead();
 
+// PTT by tone, for an interface that keys the radio by the right channel,
+// per device: its level in dB of a full-scale sine, or null while it is off
+function toneLevel() {
+	const v = Number(recall('pttLevel'));
+	return recall('pttLevel') !== null && Number.isFinite(v) ? Math.max(TONE_MIN, Math.min(0, v)) : TONE_DEFAULT;
+}
+const pttTone = () => recall('pttTone') === 'on' ? toneLevel() : null;
+
+function showTone() {
+	$('ptt-tone').checked = pttTone() !== null;
+	$('ptt-level-row').hidden = pttTone() === null;
+	$('ptt-level').value = toneLevel();
+	$('ptt-level-value').textContent = `${toneLevel()} dB`;
+}
+$('ptt-tone').onchange = () => {
+	remember('pttTone', $('ptt-tone').checked ? 'on' : 'off');
+	showTone();
+};
+$('ptt-level').oninput = () => {
+	remember('pttLevel', $('ptt-level').value);
+	showTone();
+};
+showTone();
+
 $('test-output').onclick = async () => {
 	if (sending || stepping || waitingToSend)
 		return;
 	const ctx = audioOut();
 	$('test-output').disabled = true;
 	try {
-		// exactly the leading noise before a transmission, at the output level
+		// exactly the leading noise before a transmission, at the output
+		// level, with the PTT tone if it is on
 		const audio = (await encoderFor(ctx.sampleRate)).noise(leadSymbols());
 		deafUntil = Infinity;
-		sending = play(ctx, audio, outputLevel());
+		sending = play(ctx, audio, outputLevel(), pttTone());
 		status(t('tx.sending_status'), 'ok');
 		await sending.done;
 	} catch (err) {
