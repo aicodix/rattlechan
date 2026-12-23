@@ -10,6 +10,7 @@ export default {
 
 	// compose
 	'compose.collect': 'Juntar',
+	'compose.save_wav': 'Guardar como WAV',
 	'compose.no_keys': 'Toda publicación va firmada: primero agrega una clave en Estación.',
 	'compose.sign_as': 'Firmar como',
 	'compose.include_call': 'Incluir el indicativo {call}, {size} más',
@@ -58,6 +59,8 @@ export default {
 	'outbox.empty': 'Nada juntado. Escribe publicaciones en Redactar y pulsa Juntar: esperan aquí y salen juntas, firmadas una vez por clave, con su indicativo, nombre y avatar una sola vez para todas.',
 	'outbox.no_fit': 'Con estos ajustes no caben en una trama. Enviarlas como',
 	'outbox.send_all': 'Enviar todo',
+	'outbox.save_wav': 'Guardar todo como WAV',
+	'outbox.pong_only_file': 'solo espera un pong, que responde a las estaciones que preguntaron ahora, no a una grabación',
 	'outbox.parked': 'Estacionadas',
 	'outbox.parked_about': 'Lo que Enviar todo envió, congelado, en hasta cinco lugares, lo más nuevo primero: Enviar todo de nuevo envía exactamente las mismas tramas, así cada publicación conserva su ID. Borra uno cuando haya llegado.',
 	'outbox.parked_one_at_a_time': 'fragmentos uno a la vez, pulsando Enviar para cada uno',
@@ -290,6 +293,7 @@ export default {
 	'tx.sent_at': 'Enviado a las {time}.',
 	'tx.stopped': 'Detenido.',
 	'tx.cant_send': 'No se puede enviar: {why}',
+	'tx.cant_save': 'No se puede guardar: {why}',
 	'boards.nothing_again': 'Nada que enviar de nuevo: aquí no hay ningún tema de una huella confiable, activo en los últimos {days} días, que haya llegado en una trama.',
 	'boards.wait_already': { one: 'Su tema ya espera en la Salida.', other: 'Sus {n} temas ya esperan en la Salida.' },
 	'boards.collected': { one: '{n} tema juntado, {size}: Enviar todo en la Salida lo envía.', other: '{n} temas juntados, {size}: Enviar todo en la Salida los envía.' },
@@ -397,6 +401,7 @@ export default {
 	'tx.what_fragments': { one: '{n} fragmento', other: '{n} fragmentos' },
 	'tx.what_fragment': 'fragmento {i} de {n}',
 	'tx.sent': 'Enviado.',
+	'tx.saved': 'Guardado como {name}, {seconds} s, y contado como enviado: un vídeo o una grabadora se lo reproduce a las estaciones.',
 	'tx.fragment_sent': 'Fragmento {i} de {n} enviado. ¿Listo para el siguiente? Pulsa Enviar.',
 	'tx.fragment_sent_enough': 'Fragmento {i} de {n} enviado, suficiente para decodificar. ¿Listo para el siguiente? Pulsa Enviar.',
 	'tx.fragment_sent_needed': 'Fragmento {i} de {n} enviado, se necesitan {k} cualesquiera. ¿Listo para el siguiente? Pulsa Enviar.',

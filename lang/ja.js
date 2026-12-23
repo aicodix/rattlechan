@@ -9,6 +9,7 @@ export default {
 
 	// compose
 	'compose.collect': '保留',
+	'compose.save_wav': 'WAVで保存',
 	'compose.no_keys': '投稿はすべて署名されます。まず「局」で鍵を追加してください。',
 	'compose.sign_as': '署名する鍵',
 	'compose.include_call': 'コールサイン {call} を付ける（+{size}）',
@@ -57,6 +58,8 @@ export default {
 	'outbox.empty': '保留中のものはありません。「作成」で投稿を書いて「保留」を押すと、ここで待ってからまとめて送られます。署名は鍵ごとに 1 回、コールサイン・名前・アバターも全投稿で 1 回だけです。',
 	'outbox.no_fit': 'この設定では 1 フレームに収まりません。送り方',
 	'outbox.send_all': 'すべて送信',
+	'outbox.save_wav': 'すべてWAVで保存',
+	'outbox.pong_only_file': '待っているのはpongだけです。pongは今たずねた局に答えるもので、録音にはしません',
 	'outbox.parked': '駐車中',
 	'outbox.parked_about': '「すべて送信」で送ったものを、凍結したまま最大 5 か所に新しい順で保存します。「すべて再送信」はまったく同じフレームを送るので、投稿 ID は変わりません。届いたら削除してください。',
 	'outbox.parked_one_at_a_time': 'フラグメントを 1 つずつ、そのたびに「送信」を押す',
@@ -289,6 +292,7 @@ export default {
 	'tx.sent_at': '{time} に送信しました。',
 	'tx.stopped': '停止しました。',
 	'tx.cant_send': '送信できません：{why}',
+	'tx.cant_save': '保存できません：{why}',
 	'boards.nothing_again': '再送信するものはありません。ここには、信頼するフィンガープリントで、過去 {days} 日に動きがあり、1 フレームで届いたトピックがありません。',
 	'boards.wait_already': { other: 'その {n} 件のトピックはすでに送信箱で待っています。' },
 	'boards.collected': { other: 'トピック {n} 件を保留しました、{size}。送信箱の「すべて送信」で送られます。' },
@@ -396,6 +400,7 @@ export default {
 	'tx.what_fragments': { other: '{n} フラグメント' },
 	'tx.what_fragment': 'フラグメント {i}/{n}',
 	'tx.sent': '送信しました。',
+	'tx.saved': '{name} として保存しました（{seconds} 秒）。送信済みとして扱います：動画やレコーダーが局に向けて再生します。',
 	'tx.fragment_sent': 'フラグメント {i}/{n} を送信しました。次の準備はいいですか？「送信」を押してください。',
 	'tx.fragment_sent_enough': 'フラグメント {i}/{n} を送信しました。デコードに十分です。次の準備はいいですか？「送信」を押してください。',
 	'tx.fragment_sent_needed': 'フラグメント {i}/{n} を送信しました。どれか {k} 個が必要です。次の準備はいいですか？「送信」を押してください。',

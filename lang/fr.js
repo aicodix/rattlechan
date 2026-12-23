@@ -10,6 +10,7 @@ export default {
 
 	// compose
 	"compose.collect": "Mettre de côté",
+	"compose.save_wav": "Enregistrer en WAV",
 	"compose.no_keys": "Chaque message est signé : ajoutez d'abord une clé dans Station.",
 	"compose.sign_as": "Signer en tant que",
 	"compose.include_call": "Joindre l'indicatif {call}, {size} de plus",
@@ -58,6 +59,8 @@ export default {
 	"outbox.empty": "Rien de mis de côté. Écrivez des messages dans Rédiger et appuyez sur Mettre de côté : ils attendent ici et partent ensemble, signés une fois par clé, avec son indicatif, son nom et son avatar une seule fois pour tous.",
 	"outbox.no_fit": "Avec ces réglages, ils ne tiennent pas dans une trame. Les envoyer en",
 	"outbox.send_all": "Tout envoyer",
+	"outbox.save_wav": "Tout enregistrer en WAV",
+	"outbox.pong_only_file": "seul un pong attend, qui répond aux stations qui ont demandé maintenant, pas à un enregistrement",
 	"outbox.parked": "Garés",
 	"outbox.parked_about": "Ce que Tout envoyer a envoyé, figé, sur cinq places au plus, le plus récent d'abord : Tout renvoyer envoie exactement les mêmes trames, ainsi chaque message garde son ID. Supprimez-en une une fois arrivée.",
 	"outbox.parked_one_at_a_time": "fragments un à la fois, en appuyant sur Envoyer pour chacun",
@@ -290,6 +293,7 @@ export default {
 	"tx.sent_at": "Envoyé à {time}.",
 	"tx.stopped": "Arrêté.",
 	"tx.cant_send": "Impossible d'envoyer : {why}",
+	"tx.cant_save": "Impossible d'enregistrer : {why}",
 	"boards.nothing_again": "Rien à renvoyer : aucun sujet ici d'une empreinte de confiance, actif ces {days} derniers jours, arrivé en une trame.",
 	"boards.wait_already": { one: "Son sujet attend déjà dans les Envois.", other: "Ses {n} sujets attendent déjà dans les Envois." },
 	"boards.collected": { one: "{n} sujet mis de côté, {size} : Tout envoyer dans les Envois l'envoie.", other: "{n} sujets mis de côté, {size} : Tout envoyer dans les Envois les envoie." },
@@ -397,6 +401,7 @@ export default {
 	"tx.what_fragments": { one: "{n} fragment", other: "{n} fragments" },
 	"tx.what_fragment": "fragment {i} sur {n}",
 	"tx.sent": "Envoyé.",
+	"tx.saved": "Enregistré sous {name}, {seconds} s, et compté comme envoyé : une vidéo ou un enregistreur le fait entendre aux stations.",
 	"tx.fragment_sent": "Fragment {i} sur {n} envoyé. Prêt pour le suivant ? Appuyez sur Envoyer.",
 	"tx.fragment_sent_enough": "Fragment {i} sur {n} envoyé, assez pour décoder. Prêt pour le suivant ? Appuyez sur Envoyer.",
 	"tx.fragment_sent_needed": "Fragment {i} sur {n} envoyé, {k} quelconques nécessaires. Prêt pour le suivant ? Appuyez sur Envoyer.",

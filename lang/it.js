@@ -10,6 +10,7 @@ export default {
 
 	// compose
 	"compose.collect": "Metti da parte",
+	"compose.save_wav": "Salva come WAV",
 	"compose.no_keys": "Ogni messaggio è firmato: prima aggiungi una chiave in Stazione.",
 	"compose.sign_as": "Firma come",
 	"compose.include_call": "Includi il nominativo {call}, {size} in più",
@@ -58,6 +59,8 @@ export default {
 	"outbox.empty": "Niente messo da parte. Scrivi messaggi in Scrivi e premi Metti da parte: aspettano qui e partono insieme, firmati una volta per chiave, con il suo nominativo, nome e avatar una sola volta per tutti.",
 	"outbox.no_fit": "Con queste impostazioni non entrano in un frame. Inviali come",
 	"outbox.send_all": "Invia tutto",
+	"outbox.save_wav": "Salva tutto come WAV",
+	"outbox.pong_only_file": "aspetta solo un pong, che risponde alle stazioni che hanno chiesto adesso, non a una registrazione",
 	"outbox.parked": "Parcheggiati",
 	"outbox.parked_about": "Ciò che Invia tutto ha inviato, congelato, in al massimo cinque posti, il più recente prima: Invia tutto di nuovo invia esattamente gli stessi frame, così ogni messaggio mantiene il suo ID. Eliminane uno quando è arrivato.",
 	"outbox.parked_one_at_a_time": "frammenti uno alla volta, premendo Invia per ciascuno",
@@ -290,6 +293,7 @@ export default {
 	"tx.sent_at": "Inviato alle {time}.",
 	"tx.stopped": "Fermato.",
 	"tx.cant_send": "Impossibile inviare: {why}",
+	"tx.cant_save": "Impossibile salvare: {why}",
 	"boards.nothing_again": "Niente da inviare di nuovo: qui nessun argomento di un'impronta fidata, attivo negli ultimi {days} giorni, arrivato in un frame.",
 	"boards.wait_already": { one: "Il suo argomento aspetta già in In uscita.", other: "I suoi {n} argomenti aspettano già in In uscita." },
 	"boards.collected": { one: "{n} argomento messo da parte, {size}: Invia tutto in In uscita lo invia.", other: "{n} argomenti messi da parte, {size}: Invia tutto in In uscita li invia." },
@@ -397,6 +401,7 @@ export default {
 	"tx.what_fragments": { one: "{n} frammento", other: "{n} frammenti" },
 	"tx.what_fragment": "frammento {i} di {n}",
 	"tx.sent": "Inviato.",
+	"tx.saved": "Salvato come {name}, {seconds} s, e contato come inviato: un video o un registratore lo fa sentire alle stazioni.",
 	"tx.fragment_sent": "Frammento {i} di {n} inviato. Pronto per il prossimo? Premi Invia.",
 	"tx.fragment_sent_enough": "Frammento {i} di {n} inviato, abbastanza per decodificare. Pronto per il prossimo? Premi Invia.",
 	"tx.fragment_sent_needed": "Frammento {i} di {n} inviato, ne servono {k} qualsiasi. Pronto per il prossimo? Premi Invia.",

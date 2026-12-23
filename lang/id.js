@@ -10,6 +10,7 @@ export default {
 
 	// compose
 	'compose.collect': 'Simpan dulu',
+	'compose.save_wav': 'Simpan sebagai WAV',
 	'compose.no_keys': 'Setiap kiriman ditandatangani: tambahkan kunci dulu di Stasiun.',
 	'compose.sign_as': 'Tanda tangani sebagai',
 	'compose.include_call': 'Sertakan tanda panggil {call}, tambah {size}',
@@ -58,6 +59,8 @@ export default {
 	'outbox.empty': 'Belum ada yang disimpan. Tulis kiriman di Tulis lalu tekan Simpan dulu: kiriman menunggu di sini dan keluar bersama-sama, ditandatangani sekali per kunci, dengan tanda panggil, nama, dan avatarnya sekali untuk semuanya.',
 	'outbox.no_fit': 'Dengan pengaturan ini tidak muat dalam satu frame. Kirim sebagai',
 	'outbox.send_all': 'Kirim semua',
+	'outbox.save_wav': 'Simpan semua sebagai WAV',
+	'outbox.pong_only_file': 'hanya sebuah pong yang menunggu, yang menjawab stasiun yang bertanya sekarang, bukan untuk rekaman',
 	'outbox.parked': 'Diparkir',
 	'outbox.parked_about': 'Yang dikirim oleh Kirim semua, dibekukan, di paling banyak lima tempat, terbaru di atas: Kirim semua lagi mengirim frame yang persis sama, jadi setiap kiriman tetap memakai ID-nya. Hapus satu setelah sampai.',
 	'outbox.parked_one_at_a_time': 'fragmen satu per kali, tekan Kirim untuk masing-masing',
@@ -290,6 +293,7 @@ export default {
 	'tx.sent_at': 'Dikirim pukul {time}.',
 	'tx.stopped': 'Dihentikan.',
 	'tx.cant_send': 'Tidak bisa mengirim: {why}',
+	'tx.cant_save': 'Tidak bisa menyimpan: {why}',
 	'boards.nothing_again': 'Tidak ada yang dikirim ulang: tidak ada topik di sini dari sidik jari tepercaya, aktif dalam {days} hari terakhir, yang datang dalam satu frame.',
 	'boards.wait_already': { other: '{n} topiknya sudah menunggu di Keluar.' },
 	'boards.collected': { other: '{n} topik disimpan, {size}: Kirim semua di Keluar akan mengirimnya.' },
@@ -397,6 +401,7 @@ export default {
 	'tx.what_fragments': { other: '{n} fragmen' },
 	'tx.what_fragment': 'fragmen {i} dari {n}',
 	'tx.sent': 'Terkirim.',
+	'tx.saved': 'Disimpan sebagai {name}, {seconds} dtk, dan dihitung terkirim: video atau perekam memutarnya untuk stasiun.',
 	'tx.fragment_sent': 'Fragmen {i} dari {n} terkirim. Siap untuk berikutnya? Tekan Kirim.',
 	'tx.fragment_sent_enough': 'Fragmen {i} dari {n} terkirim, cukup untuk didekode. Siap untuk berikutnya? Tekan Kirim.',
 	'tx.fragment_sent_needed': 'Fragmen {i} dari {n} terkirim, perlu {k} mana saja. Siap untuk berikutnya? Tekan Kirim.',

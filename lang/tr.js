@@ -10,6 +10,7 @@ export default {
 
 	// compose
 	'compose.collect': 'Topla',
+	'compose.save_wav': 'WAV olarak kaydet',
 	'compose.no_keys': 'Her gönderi imzalanır: önce İstasyon bölümünde bir anahtar ekleyin.',
 	'compose.sign_as': 'İmzalayan',
 	'compose.include_call': '{call} çağrı işaretini ekle, {size} daha',
@@ -58,6 +59,8 @@ export default {
 	'outbox.empty': 'Toplanan bir şey yok. Yaz bölümünde gönderiler yazıp Topla\'ya basın: burada beklerler ve birlikte gönderilirler, anahtar başına bir kez imzalanarak, çağrı işareti, adı ve avatarı hepsi için bir kez eklenerek.',
 	'outbox.no_fit': 'Bu ayarlarla tek çerçeveye sığmıyorlar. Şöyle gönder:',
 	'outbox.send_all': 'Hepsini gönder',
+	'outbox.save_wav': 'Hepsini WAV olarak kaydet',
+	'outbox.pong_only_file': 'yalnızca bir pong bekliyor; o da şimdi soran istasyonlara cevap verir, bir kayda değil',
 	'outbox.parked': 'Park edilenler',
 	'outbox.parked_about': 'Hepsini gönder ile gönderilenler, dondurulmuş hâlde, en fazla beş yerde, en yenisi önce: Hepsini yeniden gönder aynı çerçeveleri gönderir, böylece her gönderi kimliğini korur. Ulaştığında birini silin.',
 	'outbox.parked_one_at_a_time': 'parçaları tek tek, her biri için Gönder\'e basarak',
@@ -290,6 +293,7 @@ export default {
 	'tx.sent_at': 'Gönderildi: {time}.',
 	'tx.stopped': 'Durduruldu.',
 	'tx.cant_send': 'Gönderilemiyor: {why}',
+	'tx.cant_save': 'Kaydedilemiyor: {why}',
 	'boards.nothing_again': 'Yeniden gönderilecek bir şey yok: burada son {days} günde etkin, güvenilir bir parmak izinden ve tek çerçevede gelen konu yok.',
 	'boards.wait_already': { one: 'Konusu zaten Giden\'de bekliyor.', other: '{n} konusu zaten Giden\'de bekliyor.' },
 	'boards.collected': { one: 'Bir konu toplandı, {size}: Giden\'deki Hepsini gönder onu gönderir.', other: '{n} konu toplandı, {size}: Giden\'deki Hepsini gönder onları gönderir.' },
@@ -397,6 +401,7 @@ export default {
 	'tx.what_fragments': { one: '{n} parça', other: '{n} parça' },
 	'tx.what_fragment': 'parça {i} / {n}',
 	'tx.sent': 'Gönderildi.',
+	'tx.saved': '{name} olarak kaydedildi, {seconds} sn, ve gönderilmiş sayıldı: bir video ya da kayıt cihazı bunu istasyonlara çalar.',
 	'tx.fragment_sent': 'Parça {i} / {n} gönderildi. Sıradaki için hazır mısınız? Gönder\'e basın.',
 	'tx.fragment_sent_enough': 'Parça {i} / {n} gönderildi, çözmek için yeterli. Sıradaki için hazır mısınız? Gönder\'e basın.',
 	'tx.fragment_sent_needed': 'Parça {i} / {n} gönderildi, herhangi {k} tanesi gerekli. Sıradaki için hazır mısınız? Gönder\'e basın.',

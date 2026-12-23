@@ -10,6 +10,7 @@ export default {
 
 	// compose
 	'compose.collect': 'Odłóż',
+	'compose.save_wav': 'Zapisz jako WAV',
 	'compose.no_keys': 'Każdy wpis jest podpisywany: najpierw dodaj klucz w zakładce Stacja.',
 	'compose.sign_as': 'Podpisz jako',
 	'compose.include_call': 'Dołącz znak wywoławczy {call}, {size} więcej',
@@ -58,6 +59,8 @@ export default {
 	'outbox.empty': 'Nic nie odłożono. Napisz wpisy w zakładce Napisz i naciśnij Odłóż: czekają tutaj i wychodzą razem, podpisane raz na klucz, z jego znakiem wywoławczym, nazwą i awatarem raz dla wszystkich.',
 	'outbox.no_fit': 'Przy tych ustawieniach nie mieszczą się w jednej ramce. Wyślij je jako',
 	'outbox.send_all': 'Wyślij wszystko',
+	'outbox.save_wav': 'Zapisz wszystko jako WAV',
+	'outbox.pong_only_file': 'czeka tylko pong, który odpowiada stacjom pytającym teraz, a nie nagraniu',
 	'outbox.parked': 'Zaparkowane',
 	'outbox.parked_about': 'To, co wysłało Wyślij wszystko, zamrożone, na najwyżej pięciu miejscach, najnowsze najpierw: Wyślij wszystko ponownie wysyła dokładnie te same ramki, więc każdy wpis zachowuje swój ID. Usuń jedno, gdy dotrze.',
 	'outbox.parked_one_at_a_time': 'fragmenty po jednym, naciskając Wyślij dla każdego',
@@ -290,6 +293,7 @@ export default {
 	'tx.sent_at': 'Wysłano o {time}.',
 	'tx.stopped': 'Zatrzymano.',
 	'tx.cant_send': 'Nie można wysłać: {why}',
+	'tx.cant_save': 'Nie można zapisać: {why}',
 	'boards.nothing_again': 'Nic do ponownego wysłania: brak tu tematu od zaufanego odcisku, aktywnego w ostatnich {days} dniach, który przyszedł w jednej ramce.',
 	'boards.wait_already': { one: 'Jej temat już czeka w Nadawczych.', few: 'Jej {n} tematy już czekają w Nadawczych.', many: 'Jej {n} tematów już czeka w Nadawczych.', other: 'Jej {n} tematu już czeka w Nadawczych.' },
 	'boards.collected': { one: 'Odłożono {n} temat, {size}: Wyślij wszystko w Nadawczych go wyśle.', few: 'Odłożono {n} tematy, {size}: Wyślij wszystko w Nadawczych je wyśle.', many: 'Odłożono {n} tematów, {size}: Wyślij wszystko w Nadawczych je wyśle.', other: 'Odłożono {n} tematu, {size}: Wyślij wszystko w Nadawczych je wyśle.' },
@@ -397,6 +401,7 @@ export default {
 	'tx.what_fragments': { one: '{n} fragment', few: '{n} fragmenty', many: '{n} fragmentów', other: '{n} fragmentu' },
 	'tx.what_fragment': 'fragment {i} z {n}',
 	'tx.sent': 'Wysłano.',
+	'tx.saved': 'Zapisano jako {name}, {seconds} s, i liczy się jako wysłane: wideo albo rejestrator odtworzy to stacjom.',
 	'tx.fragment_sent': 'Wysłano fragment {i} z {n}. Gotowe na następny? Naciśnij Wyślij.',
 	'tx.fragment_sent_enough': 'Wysłano fragment {i} z {n}, wystarczy do zdekodowania. Gotowe na następny? Naciśnij Wyślij.',
 	'tx.fragment_sent_needed': 'Wysłano fragment {i} z {n}, potrzeba dowolnych {k}. Gotowe na następny? Naciśnij Wyślij.',

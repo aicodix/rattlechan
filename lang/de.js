@@ -10,6 +10,7 @@ export default {
 
 	// compose
 	'compose.collect': 'Sammeln',
+	'compose.save_wav': 'Als WAV speichern',
 	'compose.no_keys': 'Jeder Beitrag wird signiert: Lege zuerst unter Station einen Schlüssel an.',
 	'compose.sign_as': 'Signieren als',
 	'compose.include_call': 'Rufzeichen {call} mitsenden, {size} mehr',
@@ -58,6 +59,8 @@ export default {
 	'outbox.empty': 'Nichts gesammelt. Schreibe Beiträge unter Verfassen und tippe auf Sammeln: Sie warten hier und gehen zusammen raus, einmal pro Schlüssel signiert, mit dessen Rufzeichen, Namen und Avatar einmal für alle.',
 	'outbox.no_fit': 'Bei diesen Einstellungen passen sie nicht in einen Frame. Senden als',
 	'outbox.send_all': 'Alle senden',
+	'outbox.save_wav': 'Alle als WAV speichern',
+	'outbox.pong_only_file': 'nur ein Pong wartet, und der antwortet den Stationen, die jetzt gefragt haben, keiner Aufnahme',
 	'outbox.parked': 'Geparkt',
 	'outbox.parked_about': 'Was Alle senden gesendet hat, eingefroren, auf bis zu fünf Plätzen, das Neueste zuerst: Alle erneut senden sendet genau dieselben Frames, so behält jeder Beitrag seine ID. Lösche einen, sobald er angekommen ist.',
 	'outbox.parked_one_at_a_time': 'Fragmente einzeln, jedes mit Senden',
@@ -290,6 +293,7 @@ export default {
 	'tx.sent_at': 'Gesendet um {time}.',
 	'tx.stopped': 'Gestoppt.',
 	'tx.cant_send': 'Senden geht nicht: {why}',
+	'tx.cant_save': 'Speichern geht nicht: {why}',
 	'boards.nothing_again': 'Nichts erneut zu senden: kein Thema hier mit einem vertrauten Fingerabdruck, aktiv in den letzten {days} Tagen, das in einem Frame kam.',
 	'boards.wait_already': { one: 'Sein Thema wartet schon im Ausgang.', other: 'Seine {n} Themen warten schon im Ausgang.' },
 	'boards.collected': { one: 'Ein Thema gesammelt, {size}: Alle senden im Ausgang sendet es.', other: '{n} Themen gesammelt, {size}: Alle senden im Ausgang sendet sie.' },
@@ -397,6 +401,7 @@ export default {
 	'tx.what_fragments': { one: '{n} Fragment', other: '{n} Fragmente' },
 	'tx.what_fragment': 'Fragment {i} von {n}',
 	'tx.sent': 'Gesendet.',
+	'tx.saved': 'Gespeichert als {name}, {seconds} s, und als gesendet gezählt: ein Video oder ein Rekorder spielt es den Stationen vor.',
 	'tx.fragment_sent': 'Fragment {i} von {n} gesendet. Bereit für das nächste? Tippe auf Senden.',
 	'tx.fragment_sent_enough': 'Fragment {i} von {n} gesendet, genug zum Dekodieren. Bereit für das nächste? Tippe auf Senden.',
 	'tx.fragment_sent_needed': 'Fragment {i} von {n} gesendet, beliebige {k} nötig. Bereit für das nächste? Tippe auf Senden.',

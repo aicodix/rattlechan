@@ -8,6 +8,7 @@ export default {
 
 	// compose
 	'compose.collect': '收集',
+	'compose.save_wav': '另存为 WAV',
 	'compose.no_keys': '每条帖子都要签名：请先在“电台”中添加密钥。',
 	'compose.sign_as': '签名身份',
 	'compose.include_call': '附上呼号 {call}，多 {size}',
@@ -56,6 +57,8 @@ export default {
 	'outbox.empty': '还没有收集任何内容。在“撰写”中写好帖子后按“收集”：它们在这里等候，然后一起发出，每个密钥只签一次名，呼号、名字和头像也只为所有帖子带一次。',
 	'outbox.no_fit': '按当前设置一帧放不下它们。发送方式',
 	'outbox.send_all': '全部发送',
+	'outbox.save_wav': '全部另存为 WAV',
+	'outbox.pong_only_file': '只有一个 pong 在等待，它回答的是现在询问的电台，不用于录音',
 	'outbox.parked': '已停放',
 	'outbox.parked_about': '“全部发送”发出的内容，冻结保存，最多五个车位，最新的在前：“全部再次发送”会发出完全相同的帧，因此每条帖子保持原有 ID。送达后请删除。',
 	'outbox.parked_one_at_a_time': '分片一次一个，每个都按“发送”',
@@ -288,6 +291,7 @@ export default {
 	'tx.sent_at': '已于 {time} 发送。',
 	'tx.stopped': '已停止。',
 	'tx.cant_send': '无法发送：{why}',
+	'tx.cant_save': '无法保存：{why}',
 	'boards.nothing_again': '没有可再次发送的：这里没有可信指纹、过去 {days} 天内活跃、并以单帧到达的主题。',
 	'boards.wait_already': { other: '它的 {n} 个主题已在发件箱中等候。' },
 	'boards.collected': { other: '已收集 {n} 个主题，{size}：发件箱中的“全部发送”会发出它们。' },
@@ -395,6 +399,7 @@ export default {
 	'tx.what_fragments': { other: '{n} 个分片' },
 	'tx.what_fragment': '第 {i} 个分片，共 {n} 个',
 	'tx.sent': '已发送。',
+	'tx.saved': '已保存为 {name}，{seconds} 秒，并计为已发送：由视频或录音设备播放给电台。',
 	'tx.fragment_sent': '第 {i} 个分片已发送，共 {n} 个。准备好发下一个了吗？请按“发送”。',
 	'tx.fragment_sent_enough': '第 {i} 个分片已发送，共 {n} 个，已足够解码。准备好发下一个了吗？请按“发送”。',
 	'tx.fragment_sent_needed': '第 {i} 个分片已发送，共 {n} 个，需要任意 {k} 个。准备好发下一个了吗？请按“发送”。',

@@ -9,6 +9,7 @@ export default {
 
 	// compose
 	'compose.collect': '모아두기',
+	'compose.save_wav': 'WAV로 저장',
 	'compose.no_keys': '모든 게시물은 서명됩니다. 먼저 무선국에서 키를 추가하세요.',
 	'compose.sign_as': '서명할 키',
 	'compose.include_call': '호출부호 {call} 포함, {size} 추가',
@@ -57,6 +58,8 @@ export default {
 	'outbox.empty': '모아둔 것이 없습니다. 작성에서 게시물을 쓰고 모아두기를 누르세요. 여기서 기다렸다가 함께 나가며, 키마다 한 번만 서명하고 호출부호·이름·아바타도 모두에 한 번만 붙습니다.',
 	'outbox.no_fit': '이 설정으로는 한 프레임에 들어가지 않습니다. 보내는 방법',
 	'outbox.send_all': '모두 보내기',
+	'outbox.save_wav': '모두 WAV로 저장',
+	'outbox.pong_only_file': '퐁만 기다리고 있습니다. 퐁은 지금 요청한 무선국에 답하는 것이라 녹음으로 만들지 않습니다',
 	'outbox.parked': '주차됨',
 	'outbox.parked_about': '모두 보내기로 보낸 것을 얼린 채 최대 다섯 자리에 최신순으로 둡니다. 모두 다시 보내기는 똑같은 프레임을 보내므로 각 게시물의 ID가 유지됩니다. 도착하면 지우세요.',
 	'outbox.parked_one_at_a_time': '조각을 하나씩, 매번 보내기를 눌러서',
@@ -289,6 +292,7 @@ export default {
 	'tx.sent_at': '{time}에 보냈습니다.',
 	'tx.stopped': '중지했습니다.',
 	'tx.cant_send': '보낼 수 없습니다: {why}',
+	'tx.cant_save': '저장할 수 없습니다: {why}',
 	'boards.nothing_again': '다시 보낼 것이 없습니다. 이 게시판에는 신뢰하는 지문이고 지난 {days}일 안에 활동했으며 한 프레임으로 도착한 주제가 없습니다.',
 	'boards.wait_already': { other: '이 게시판의 주제 {n}개가 이미 보낸함에서 기다립니다.' },
 	'boards.collected': { other: '주제 {n}개를 모아두었습니다, {size}. 보낸함의 모두 보내기로 나갑니다.' },
@@ -396,6 +400,7 @@ export default {
 	'tx.what_fragments': { other: '조각 {n}개' },
 	'tx.what_fragment': '조각 {i}/{n}',
 	'tx.sent': '보냈습니다.',
+	'tx.saved': '{name}(으)로 저장했습니다, {seconds}초. 보낸 것으로 칩니다: 동영상이나 녹음기가 무선국에 들려줍니다.',
 	'tx.fragment_sent': '조각 {i}/{n}을(를) 보냈습니다. 다음 것 준비됐나요? 보내기를 누르세요.',
 	'tx.fragment_sent_enough': '조각 {i}/{n}을(를) 보냈습니다. 디코딩하기에 충분합니다. 다음 것 준비됐나요? 보내기를 누르세요.',
 	'tx.fragment_sent_needed': '조각 {i}/{n}을(를) 보냈습니다. 아무 {k}개가 필요합니다. 다음 것 준비됐나요? 보내기를 누르세요.',

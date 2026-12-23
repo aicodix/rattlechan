@@ -10,6 +10,7 @@ export default {
 
 	// compose
 	'compose.collect': 'Guardar',
+	'compose.save_wav': 'Salvar como WAV',
 	'compose.no_keys': 'Toda postagem é assinada: primeiro adicione uma chave em Estação.',
 	'compose.sign_as': 'Assinar como',
 	'compose.include_call': 'Incluir o indicativo {call}, mais {size}',
@@ -58,6 +59,8 @@ export default {
 	'outbox.empty': 'Nada guardado. Escreva postagens em Escrever e aperte Guardar: elas esperam aqui e saem juntas, assinadas uma vez por chave, com o indicativo, o nome e o avatar dela uma vez para todas.',
 	'outbox.no_fit': 'Com estes ajustes não cabem num quadro. Enviá-las como',
 	'outbox.send_all': 'Enviar tudo',
+	'outbox.save_wav': 'Salvar tudo como WAV',
+	'outbox.pong_only_file': 'só um pong espera, que responde às estações que perguntaram agora, não a uma gravação',
 	'outbox.parked': 'Estacionadas',
 	'outbox.parked_about': 'O que Enviar tudo enviou, congelado, em até cinco vagas, o mais novo primeiro: Enviar tudo de novo envia exatamente os mesmos quadros, assim cada postagem mantém seu ID. Apague uma quando tiver chegado.',
 	'outbox.parked_one_at_a_time': 'fragmentos um por vez, apertando Enviar para cada um',
@@ -290,6 +293,7 @@ export default {
 	'tx.sent_at': 'Enviado às {time}.',
 	'tx.stopped': 'Parado.',
 	'tx.cant_send': 'Não dá para enviar: {why}',
+	'tx.cant_save': 'Não dá para salvar: {why}',
 	'boards.nothing_again': 'Nada para enviar de novo: nenhum tópico aqui de uma impressão digital confiável, ativo nos últimos {days} dias, que chegou num quadro.',
 	'boards.wait_already': { one: 'O tópico dele já espera na Saída.', other: 'Os {n} tópicos dele já esperam na Saída.' },
 	'boards.collected': { one: '{n} tópico guardado, {size}: Enviar tudo na Saída o envia.', other: '{n} tópicos guardados, {size}: Enviar tudo na Saída os envia.' },
@@ -397,6 +401,7 @@ export default {
 	'tx.what_fragments': { one: '{n} fragmento', other: '{n} fragmentos' },
 	'tx.what_fragment': 'fragmento {i} de {n}',
 	'tx.sent': 'Enviado.',
+	'tx.saved': 'Salvo como {name}, {seconds} s, e contado como enviado: um vídeo ou um gravador o toca para as estações.',
 	'tx.fragment_sent': 'Fragmento {i} de {n} enviado. Pronto para o próximo? Aperte Enviar.',
 	'tx.fragment_sent_enough': 'Fragmento {i} de {n} enviado, o bastante para decodificar. Pronto para o próximo? Aperte Enviar.',
 	'tx.fragment_sent_needed': 'Fragmento {i} de {n} enviado, são necessários {k} quaisquer. Pronto para o próximo? Aperte Enviar.',
