@@ -791,6 +791,59 @@ for (const tier of TIERS)
 		refreshStorage();
 	};
 
+// A transmission saved as a file: 16-bit mono at FILE_RATE, the rate of a
+// video's sound, a quarter second of silence at both ends, at half the
+// modem's full scale to leave headroom, as examples/session.mjs makes its
+// WAV. Made part by part, each turned to 16 bits as it comes, so a long
+// one is never held as floats whole.
+const FILE_RATE = 48000;
+
+function wavFile(parts, rate) {
+	const silence = new Int16Array(rate / 4);
+	const chunks = [silence];
+	let samples = 2 * silence.length;
+	for (const audio of parts) {
+		const pcm = new Int16Array(audio.length);
+		for (let i = 0; i < audio.length; ++i)
+			pcm[i] = Math.max(-32768, Math.min(32767, Math.round(audio[i] * 0.5 * 32767)));
+		chunks.push(pcm);
+		samples += pcm.length;
+	}
+	chunks.push(silence);
+	const head = new DataView(new ArrayBuffer(44));
+	const ascii = (at, s) => [...s].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+	ascii(0, 'RIFF');
+	head.setUint32(4, 36 + 2 * samples, true);
+	ascii(8, 'WAVEfmt ');
+	head.setUint32(16, 16, true);
+	head.setUint16(20, 1, true);
+	head.setUint16(22, 1, true);
+	head.setUint32(24, rate, true);
+	head.setUint32(28, 2 * rate, true);
+	head.setUint16(32, 2, true);
+	head.setUint16(34, 16, true);
+	ascii(36, 'data');
+	head.setUint32(40, 2 * samples, true);
+	return new Blob([head, ...chunks], { type: 'audio/wav' });
+}
+
+// the local time, for a file's name: 2026-12-23_1405
+function fileTime(time) {
+	const d = new Date(time);
+	const two = (n) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`;
+}
+
+function downloadBlob(blob, name) {
+	const a = view.el('a');
+	a.href = URL.createObjectURL(blob);
+	a.download = name;
+	document.body.append(a);
+	a.click();
+	a.remove();
+	setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
 function download(bytes, name) {
 	const a = view.el('a');
 	a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/gzip' }));
@@ -2905,11 +2958,14 @@ $('hex').oninput = typed;
 // ending early. Resolves to true once it went out or was finished with
 // enough fragments to decode, 'short' if finished with fewer, false if
 // stopped. ctx is the AudioContext from audioOut(), taken first thing in
-// the click handler; each next of step takes a new one.
-async function transmit(ctx, d, how, say, stop, step = null) {
-	if (!ctx || sending || stepping || waitingToSend)
+// the click handler; each next of step takes a new one. With file, the
+// transmission is saved as a WAV instead, for a video or a recorder: the
+// same frames, all at once, without listening first, and it counts as
+// sent as it is made.
+async function transmit(ctx, d, how, say, stop, step = null, file = false) {
+	if (!ctx && !file || sending || stepping || waitingToSend)
 		throw new Error(t('tx.already_sending'));
-	const E = await encoderFor(ctx.sampleRate);
+	const E = await encoderFor(file ? FILE_RATE : ctx.sampleRate);
 	const callSign = d.o.callSign || 'ANONYMOUS';
 	// splitting a large post takes seconds: say so before it starts
 	say(t('tx.preparing'));
@@ -2936,6 +2992,61 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 	// one transmission: frames chained back to back, each made as it is
 	// played, kept once all went out
 	// a pong waiting in the Outbox goes right after the last frame
+	// what went out: logged and stored as the station's own, revocations
+	// and Topics among them counted as sent
+	const wentOut = async (frames, modes, arrival, pong) => {
+		// a revocation among them counts from then on, and is
+		// remembered as sent, however it went out
+		let revoking = false;
+		const repeated = [];
+		// any Topic that went out counts as repeated, however it did
+		const topics = [];
+		for (const [i, f] of frames.entries()) {
+			const e = await station.sent(f, { arrival, callSign: d.o.callSign || null, mode: modes[i] });
+			add(() => view.entry(e));
+			revoking ||= revokes(e);
+			for (const facts of [e.facts, ...(e.fragments ?? []).map((x) => x.facts)])
+				repeated.push(...(facts?.revocations ?? []));
+			for (const nodes of [e.nodes, ...(e.fragments ?? []).map((x) => x.nodes)])
+				for (const [n] of nodes ? walk(nodes) : [])
+					if (n.type === T.TOPIC && n.id)
+						topics.push(view.hex(n.id));
+		}
+		if (pong) {
+			d.pongSent = true;
+			add(() => view.event({ type: 'ping', callSign, value: PING.NORMAL, sent: true, pong: true }, arrival));
+		}
+		if (revoking)
+			await revoked();
+		if (repeated.length) {
+			await station.relayed(repeated);
+			showRelay();
+		}
+		if (topics.length) {
+			await station.topicsRelayed(topics);
+			showTopics();
+		}
+	};
+	if (file) {
+		const frames = s.frames;
+		const pong = !!d.pong;
+		const modes = chainModes(E, frames, opts);
+		const seconds = airtime(E, frames.map((f) => f.length), opts) + (pong ? PONG_SECONDS : 0);
+		const arrival = Date.now();
+		const parts = pong ? withPong(E, chainParts(E, frames, opts), callSign) : chainParts(E, frames, opts);
+		// a call sign like DL1ABC/P is no file name
+		const name = `rattlechan_${callSign.replace(/[^A-Za-z0-9-]/g, '-')}_${fileTime(arrival)}.wav`;
+		downloadBlob(wavFile(parts, E.rate), name);
+		try {
+			await wentOut(frames, modes, arrival, pong);
+		} finally {
+			refreshStorage();
+			estimate();
+			showOutbox();
+		}
+		say(t('tx.saved', { name, seconds: view.decimal(seconds, 1) }));
+		return true;
+	}
 	const air = async (frames, what, pong = false) => {
 		// the context of a later fragment may run at another rate
 		const E = await encoderFor(ctx.sampleRate);
@@ -2958,37 +3069,7 @@ async function transmit(ctx, d, how, say, stop, step = null) {
 			const complete = await sending.done;
 			if (!complete)
 				return false;
-			// a revocation among them counts from then on, and is
-			// remembered as sent, however it went out
-			let revoking = false;
-			const repeated = [];
-			// any Topic that went out counts as repeated, however it did
-			const topics = [];
-			for (const [i, f] of frames.entries()) {
-				const e = await station.sent(f, { arrival, callSign: d.o.callSign || null, mode: c.modes[i] });
-				add(() => view.entry(e));
-				revoking ||= revokes(e);
-				for (const facts of [e.facts, ...(e.fragments ?? []).map((x) => x.facts)])
-					repeated.push(...(facts?.revocations ?? []));
-				for (const nodes of [e.nodes, ...(e.fragments ?? []).map((x) => x.nodes)])
-					for (const [n] of nodes ? walk(nodes) : [])
-						if (n.type === T.TOPIC && n.id)
-							topics.push(view.hex(n.id));
-			}
-			if (pong) {
-				d.pongSent = true;
-				add(() => view.event({ type: 'ping', callSign, value: PING.NORMAL, sent: true, pong: true }, arrival));
-			}
-			if (revoking)
-				await revoked();
-			if (repeated.length) {
-				await station.relayed(repeated);
-				showRelay();
-			}
-			if (topics.length) {
-				await station.topicsRelayed(topics);
-				showTopics();
-			}
+			await wentOut(frames, c.modes, arrival, pong);
 			return true;
 		} finally {
 			sending = null;
@@ -3508,6 +3589,33 @@ const setOneAtATime = (on) => {
 	$('parked-one-at-a-time').checked = on;
 };
 
+// Save as WAV: the post as Send would put it on the air, all at once,
+// as a file instead, for a video or a recorder, and sent once it is made
+$('save-wav').onclick = async () => {
+	$('save-wav').disabled = true;
+	const say = (s) => {
+		$('send-status').textContent = s;
+	};
+	try {
+		const d = await draft();
+		if (!d.payload)
+			throw new Error(d.why);
+		const how = d.raw ? 'longer' : document.querySelector('input[name=how]:checked')?.value ?? 'fragments';
+		if (await transmit(null, d, how, say, $('send-stop'), null, true))
+			clearForm();
+	} catch (err) {
+		say(t('tx.cant_save', { why: err.message }));
+		estimate();
+	}
+};
+
+// Save as WAV and Save all as WAV can whenever Send and Send all can, but
+// not while one fragment at a time waits for its next Send
+for (const [button, wav] of [['send-button', 'save-wav'], ['outbox-send', 'outbox-save-wav']])
+	new MutationObserver(() => {
+		$(wav).disabled = $(button).disabled || stepping;
+	}).observe($(button), { attributes: true, attributeFilter: ['disabled'] });
+
 $('send-button').onclick = async () => {
 	const ctx = audioOut();
 	$('send-button').disabled = true;
@@ -3968,9 +4076,12 @@ $('outbox-one-at-a-time').onchange = () => setOneAtATime($('outbox-one-at-a-time
 // Outbox, ones collected meanwhile staying. With every spot taken, Send
 // all waits for one to be deleted.
 $('outbox-send').onclick = () => sendAll(audioOut());
+// the same as a WAV, parked as if sent
+$('outbox-save-wav').onclick = () => sendAll(null, true);
 
-async function sendAll(ctx) {
+async function sendAll(ctx, file = false) {
 	$('outbox-send').disabled = true;
+	$('outbox-save-wav').disabled = true;
 	const say = (s) => {
 		$('outbox-status').textContent = s;
 	};
@@ -3979,6 +4090,9 @@ async function sendAll(ctx) {
 		// a pong alone isn't parked
 		if (!d.pongOnly && (await parked()).length >= PARK_SPOTS)
 			throw new Error(t('outbox.full_error', { n: PARK_SPOTS }));
+		// a pong answers the stations that asked now, never a recording
+		if (d.pongOnly && file)
+			throw new Error(t('outbox.pong_only_file'));
 		if (d.pongOnly) {
 			if (await sendPong(ctx, say, $('outbox-stop'))) {
 				await setCollected((await collected()).filter((x) => !x.pong));
@@ -3989,9 +4103,9 @@ async function sendAll(ctx) {
 		if (!d.payload)
 			throw new Error(d.why);
 		const how = document.querySelector('input[name=outbox-how]:checked')?.value ?? 'fragments';
-		const step = how === 'fragments' && oneAtATime() ? { next: $('outbox-send'), finish: $('outbox-finish') } : null;
+		const step = !file && how === 'fragments' && oneAtATime() ? { next: $('outbox-send'), finish: $('outbox-finish') } : null;
 		// finished with too few fragments to decode counts: they went out
-		const done = await transmit(ctx, d, how, say, $('outbox-stop'), step);
+		const done = await transmit(ctx, d, how, say, $('outbox-stop'), step, file);
 		if (done === true || done === 'short') {
 			const p = d.planned;
 			const now = Date.now();
@@ -4004,7 +4118,7 @@ async function sendAll(ctx) {
 			showOutbox();
 		}
 	} catch (err) {
-		say(t('tx.cant_send', { why: err.message }));
+		say(t(file ? 'tx.cant_save' : 'tx.cant_send', { why: err.message }));
 		outboxEstimate();
 	}
 }

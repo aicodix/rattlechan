@@ -12,6 +12,7 @@ export default {
 
 	// compose
 	'compose.collect': 'Collect',
+	'compose.save_wav': 'Save as WAV',
 	'compose.no_keys': 'Every post is signed: add a key in Station first.',
 	'compose.sign_as': 'Sign as',
 	'compose.include_call': 'Include the call sign {call}, {size} more',
@@ -60,6 +61,8 @@ export default {
 	'outbox.empty': 'Nothing collected. Write posts in Compose and press Collect: they wait here and go out together, signed once per key, with its call sign, name and avatar once for all of them.',
 	'outbox.no_fit': "They don't fit in one frame at these settings. Send them as",
 	'outbox.send_all': 'Send all',
+	'outbox.save_wav': 'Save all as WAV',
+	'outbox.pong_only_file': 'only a pong waits, which answers the stations that asked now, not a recording',
 	'outbox.parked': 'Parked',
 	'outbox.parked_about': 'What Send all sent, frozen, in up to five spots, newest first: Send all again sends the very same frames, so every post keeps its ID. Delete one once it is through.',
 	'outbox.parked_one_at_a_time': 'fragments one at a time, pressing Send for each',
@@ -292,6 +295,7 @@ export default {
 	'tx.sent_at': 'Sent at {time}.',
 	'tx.stopped': 'Stopped.',
 	'tx.cant_send': "Can't send: {why}",
+	'tx.cant_save': "Can't save: {why}",
 	'boards.nothing_again': 'Nothing to send again: no Topic here by a trusted fingerprint, active in the last {days} days, that came in one frame.',
 	'boards.wait_already': { one: 'Its Topic waits in the Outbox already.', other: 'Its {n} Topics wait in the Outbox already.' },
 	'boards.collected': { one: 'One Topic collected, {size}: Send all in the Outbox sends it.', other: '{n} Topics collected, {size}: Send all in the Outbox sends them.' },
@@ -399,6 +403,7 @@ export default {
 	'tx.what_fragments': { one: '{n} fragment', other: '{n} fragments' },
 	'tx.what_fragment': 'fragment {i} of {n}',
 	'tx.sent': 'Sent.',
+	'tx.saved': 'Saved as {name}, {seconds} s, and counted as sent: a video or a recorder plays it to the stations.',
 	'tx.fragment_sent': 'Fragment {i} of {n} sent. Ready for the next? Press Send.',
 	'tx.fragment_sent_enough': 'Fragment {i} of {n} sent, enough to decode. Ready for the next? Press Send.',
 	'tx.fragment_sent_needed': 'Fragment {i} of {n} sent, any {k} needed. Ready for the next? Press Send.',
