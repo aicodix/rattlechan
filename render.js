@@ -533,6 +533,12 @@ function picture(n, data, label, key) {
 	return el('div.part', b, label === 'avatar' && key ? el('span.dim', ` ${t('post.avatar_for', { key: key.slice(0, 8) })}`) : '', ' ', saveButton(n, key));
 }
 
+// A picture in a post is drawn at least PICTURE_SHOWN pixels on its
+// longer side, scaled smoothly, as a PHOTO of a few KiB is often only a
+// hundred or so; larger ones are drawn as they are, within the width and
+// the height of the class picture.
+const PICTURE_SHOWN = 240;
+
 // a picture as an element of class cls, an animated one still until
 // played, or playing with plays; with opens, tapping it opens it at full
 // size
@@ -547,6 +553,9 @@ async function drawn(data, info, label, cls, opens, plays = false) {
 		e.src = URL.createObjectURL(blob);
 		await e.decode();
 	}
+	const width = e.naturalWidth || e.width, height = e.naturalHeight || e.height;
+	if (cls === 'picture' && width && height && Math.max(width, height) < PICTURE_SHOWN)
+		e.style.width = `${Math.round(width * PICTURE_SHOWN / Math.max(width, height))}px`;
 	if (opens) {
 		e.classList.add('opens');
 		e.onclick = () => fullSize(data, info, label);
@@ -554,21 +563,53 @@ async function drawn(data, info, label, cls, opens, plays = false) {
 	return e;
 }
 
-// the picture at its own size, scrolling if it doesn't fit, closed by its
-// button, Escape or a tap beside it; an animated one plays at once, as the
-// tap that opened it asked to watch it
+// The picture in a dialog, with a magnifier: Fit, as large as the screen
+// allows, at most ZOOM_MAX times, and 1x to 8x its size, scrolling where
+// it doesn't fit. A small one opens fitted, a large one at its own size.
+// Closed by its button, Escape or a tap beside it; an animated one plays
+// at once, as the tap that opened it asked to watch it.
+const ZOOMS = [1, 2, 4, 8];
+const ZOOM_MAX = 8;
+
 async function fullSize(data, info, label) {
 	const close = el('button.small', t('app.close'));
+	const image = await drawn(data, info, label, 'picture-natural', false, true);
+	const width = image.naturalWidth || image.width || info.width, height = image.naturalHeight || image.height || info.height;
+	const frame = el('div.picture-full', image);
+	const fit = () => Math.min(ZOOM_MAX, (innerWidth - 34) / width, (innerHeight - 130) / height);
+	let zoom = fit() > 1 ? 'fit' : 1;
+	const buttons = [['fit', t('picture.fit')], ...ZOOMS.map((z) => [z, t('picture.zoom', { n: z })])].map(([z, text]) => {
+		const b = el('button.small', text);
+		b.onclick = () => show(z);
+		b.zoom = z;
+		return b;
+	});
+	buttons[0].title = t('picture.fit_title');
+	const show = (z) => {
+		zoom = z;
+		const scale = z === 'fit' ? fit() : z;
+		image.style.width = `${Math.max(1, Math.round(width * scale))}px`;
+		image.style.height = 'auto';
+		for (const b of buttons)
+			b.setAttribute('aria-pressed', String(b.zoom === z));
+	};
 	const dialog = el('dialog.picture-dialog', el('div.row', el('span.dim', `${formatName(info)}, ${info.width}x${info.height}, ${bytes(data.length)}`), close),
-		el('div.picture-full', await drawn(data, info, label, 'picture-natural', false, true)));
+		el('div.row.zooms', ...buttons), frame);
 	document.body.append(dialog);
+	const resized = () => zoom === 'fit' && show('fit');
 	const done = () => {
+		removeEventListener('resize', resized);
 		dialog.close();
 		dialog.remove();
 	};
+	addEventListener('resize', resized);
 	close.onclick = done;
 	dialog.onclick = (e) => e.target === dialog && done();
-	dialog.onclose = () => dialog.remove();
+	dialog.onclose = () => {
+		removeEventListener('resize', resized);
+		dialog.remove();
+	};
+	show(zoom);
 	dialog.showModal();
 	close.focus();
 }

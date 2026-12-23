@@ -324,8 +324,10 @@ button.trust { flex: none; }
 }
 .picture-dialog::backdrop { background: rgb(0 0 0 / 0.7); }
 .picture-dialog .row { justify-content: space-between; align-items: center; margin: 0 0 8px; }
-.picture-full { overflow: auto; max-width: calc(100vw - 34px); max-height: calc(100vh - 90px); }
+.picture-full { overflow: auto; max-width: calc(100vw - 34px); max-height: calc(100vh - 130px); }
 .picture-natural { display: block; max-width: none; max-height: none; }
+.picture-dialog .zooms { justify-content: flex-start; gap: 4px; }
+.picture-dialog .zooms button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 /* the avatar cropper: dragging moves the square, never the page */
 .crop-area { position: relative; overflow: hidden; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: move; }
 .crop-area canvas { display: block; }
