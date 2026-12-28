@@ -24,6 +24,10 @@ export const STEPS = 1000;
 // SHOWN_PIXELS and SHOWN_MAX); the bytes then say how much of it arrives
 export const PIXELS_MAX = 1 << 20;
 export const SIDE_MAX = 2048;
+// the most pixels of a received photo decoded to show it: one of more shows
+// its coarser levels, as decoding takes about 70 bytes a pixel, gigabytes
+// for the largest PHOTO allows
+export const DECODED_MAX = 1 << 22;
 // what PHOTO's encoder takes: 8 to 16384 pixels a side, at most 2^25
 const SIDE_MIN = 8, SIDE_LIMIT = 16384, PIXELS_LIMIT = 2 ** 25;
 

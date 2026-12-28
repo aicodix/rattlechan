@@ -5,7 +5,7 @@ import { T, decodeText, isText, TEXT_TABLE, audioInfo, avatarCheck, AVATAR_MAX_B
 import { blake2s } from './blake2s.js';
 import { pictureInfo, small, huge, decodedBytes, FORMATS, WARN_MAX, PHOTO_TYPE } from './pictures.js';
 import { voiceWorker, bitrateOf } from './voice.js';
-import { photoWorker } from './photo.js';
+import { photoWorker, DECODED_MAX } from './photo.js';
 import { t, locale, decimal } from './i18n.js';
 import { PING } from './robusto.js';
 
@@ -197,7 +197,8 @@ export function withAvatar(icon, avatar) {
 }
 
 // What an img element draws of a picture: its bytes as they are, or for a
-// PHOTO, which browsers can't decode, a PNG that photo.js makes of it.
+// PHOTO, which browsers can't decode, a PNG that photo.js makes of it, of
+// at most DECODED_MAX pixels, halved until it has no more.
 // Decoded PHOTOs are kept by their bytes, the last DRAWABLES_KEPT of them,
 // as the same avatar shows beside every post of its key.
 const DRAWABLES_KEPT = 64;
@@ -215,7 +216,7 @@ export function drawable(data, info) {
 	if (made) {
 		drawables.delete(id);
 	} else {
-		made = photoWorker.drawable(data).then((blob) => {
+		made = photoWorker.drawable(data, DECODED_MAX).then((blob) => {
 			if (!blob)
 				throw new Error(t('photo.decoder_refuses'));
 			return blob;

@@ -4,7 +4,7 @@
 // photo_v1.photo and gray_v1.photo the same with v1's.
 
 import { readFile } from 'node:fs/promises';
-import { loadPhoto, loadPhotoV1, isPhotoV1, photoServer, photoSize, photoDivisor, averaged, budgetAt, positionOf, psnr as psnrOf, BUDGET_MIN, BUDGET_MAX, BUDGET_DEFAULT, STEPS, PIXELS_MAX, SIDE_MAX } from './photo.js';
+import { loadPhoto, loadPhotoV1, isPhotoV1, photoServer, photoSize, photoDivisor, averaged, budgetAt, positionOf, psnr as psnrOf, BUDGET_MIN, BUDGET_MAX, BUDGET_DEFAULT, STEPS, PIXELS_MAX, SIDE_MAX, DECODED_MAX } from './photo.js';
 import { pictureInfo, PHOTO_TYPE } from './pictures.js';
 
 let checks = 0, failed = 0;
@@ -96,6 +96,14 @@ check('a few bytes decode smaller', few.width < 160 && few.height < 120, true);
 // maxPixels decodes only the coarser levels
 const preview = photo.decode(whole, 4800);
 check('maxPixels decodes smaller', preview.width * preview.height <= 4800 && preview.width < 160, true);
+{
+	// a small photo whose header claims 8192x4096
+	const bomb = whole.slice();
+	new DataView(bomb.buffer).setUint16(2, 8191, true);
+	new DataView(bomb.buffer).setUint16(4, 4095, true);
+	const shown = photo.decode(bomb, DECODED_MAX);
+	check('a bomb is decoded at most to DECODED_MAX', shown && shown.width * shown.height <= DECODED_MAX && shown.width <= 2048, true);
+}
 check('maxPixels 1 gives the root image', photo.decode(whole, 1).width <= 2, true);
 
 // refusals
