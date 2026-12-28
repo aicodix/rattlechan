@@ -294,6 +294,20 @@ check('4096x4096 drawn without a warning', huge({ width: 4096, height: 4096 }), 
 check('too wide to draw without a warning', huge({ width: 4097, height: 10 }), true);
 check('too tall to draw without a warning', huge({ width: 10, height: 4097 }), true);
 check('memory of a decoded picture', decodedBytes({ width: 20000, height: 20000 }), 1.6e9);
+// a PHOTO is decoded to at most 2^22 pixels, by halves
+for (const [name, bytes] of [['photo', 68], ['gray', 21]]) {
+	const b = await file(`examples/pictures/${name}.photo`);
+	const memory = (width, height) => {
+		const c = b.slice();
+		new DataView(c.buffer, c.byteOffset).setUint16(2, width - 1, true);
+		new DataView(c.buffer, c.byteOffset).setUint16(4, height - 1, true);
+		return decodedBytes(pictureInfo(c), c);
+	};
+	check(`memory of ${name}.photo`, decodedBytes(pictureInfo(b), b), 64 * 48 * bytes);
+	check(`memory of ${name}.photo at 2048x2048`, memory(2048, 2048), 2048 * 2048 * bytes);
+	check(`memory of ${name}.photo at 8192x4096`, memory(8192, 4096), 2048 * 1024 * bytes);
+	check(`memory of ${name}.photo at 4101x3001`, memory(4101, 3001), 2051 * 1501 * bytes);
+}
 {
 	// a bomb: a PNG header claiming 50000x50000 in a few dozen bytes
 	const bomb = await file('examples/pictures/still.png');

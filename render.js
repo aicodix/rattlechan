@@ -516,7 +516,7 @@ function picture(n, data, label, key) {
 	const what = { what: shown, format: formatName(info), size: `${info.width}x${info.height}`, bytes: bytes(data.length) };
 	const b = el(warn ? 'button.small.warn' : 'button.small', warn ? t('post.show_large', what) : t('post.show', what));
 	const draw = async () => {
-		const memory = { size: `${info.width}x${info.height}`, bytes: bytes(data.length), memory: bytes(decodedBytes(info)) };
+		const memory = { size: `${info.width}x${info.height}`, bytes: bytes(data.length), memory: bytes(decodedBytes(info, data)) };
 		if (warn && !await ask(t('post.large_title'), [
 			info.animated ? t('post.large_memory_frames', memory) : t('post.large_memory', memory),
 			t('post.large_rare', { max: WARN_MAX }),

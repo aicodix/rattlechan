@@ -3,6 +3,8 @@
 // size and whether they move, read from their headers without decoding them,
 // so a picture too large to draw is known before anything is drawn.
 
+import { photoMemory } from './photo.js';
+
 // The largest picture drawn right away in a thread: each side, and its
 // pixels in all, as many as 1024x1024
 export const SHOWN_MAX = 2048;
@@ -407,8 +409,9 @@ export const formatOf = (info) => `${info.animated ? 'animated ' : ''}${FORMATS[
 // decoding bomb, SPEC.md, Client policy)
 export const WARN_MAX = 4096;
 
-// the memory a decoded picture takes, four bytes a pixel, for one frame
-export const decodedBytes = (info) => info.width * info.height * 4;
+// the memory decoding a picture b takes at least, info its pictureInfo():
+// four bytes a pixel, for one frame, or what PHOTO's decoder takes of it
+export const decodedBytes = (info, b) => info.type === PHOTO_TYPE ? photoMemory(info.width, info.height, b[1] === 0x35) : info.width * info.height * 4;
 
 // whether drawing a picture needs a warning first
 export const huge = (info) => info.width > WARN_MAX || info.height > WARN_MAX;

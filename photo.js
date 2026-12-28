@@ -26,8 +26,11 @@ export const PIXELS_MAX = 1 << 20;
 export const SIDE_MAX = 2048;
 // the most pixels of a photo decoded, to show a received one or to make an
 // attached one smaller: one of more gives its coarser levels, as decoding
-// takes about 70 bytes a pixel, gigabytes for the largest PHOTO allows
+// takes COLOR_BYTES a pixel, gigabytes for the largest PHOTO allows
 export const DECODED_MAX = 1 << 22;
+// the memory PHOTO v2's decoder takes at least for each pixel it decodes,
+// of a photo in colour and of a gray one, as measured (v1 a tenth less)
+const COLOR_BYTES = 68, GRAY_BYTES = 21;
 // what PHOTO's encoder takes: 8 to 16384 pixels a side, at most 2^25
 const SIDE_MIN = 8, SIDE_LIMIT = 16384, PIXELS_LIMIT = 2 ** 25;
 
@@ -184,6 +187,17 @@ export function photoDivisor(width, height) {
 	while (Math.floor(width / d) * Math.floor(height / d) > PIXELS_MAX || Math.floor(width / d) > SIDE_MAX || Math.floor(height / d) > SIDE_MAX)
 		++d;
 	return d;
+}
+
+// the memory decoding a photo of width by height takes at least, at most
+// DECODED_MAX pixels of it: the decoder leaves out finer levels, each
+// twice as wide and high, until it has no more
+export function photoMemory(width, height, gray) {
+	while (width * height > DECODED_MAX) {
+		width = Math.ceil(width / 2);
+		height = Math.ceil(height / 2);
+	}
+	return width * height * (gray ? GRAY_BYTES : COLOR_BYTES);
 }
 
 // width and height divided by photoDivisor(), as a photo is made of
