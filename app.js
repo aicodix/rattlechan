@@ -21,7 +21,7 @@ import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
 import { voiceWorker, bitrateOf, bitrateAt, stepOf, peel, louder, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
-import { photoWorker, isPhotoV1, photoSize, photoDivisor, averaged, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
+import { photoWorker, isPhotoV1, photoSize, photoDivisor, averaged, DECODED_MAX, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
 import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, locale, LANGUAGES } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2170,9 +2170,10 @@ async function divided(img) {
 	return { width, height, data };
 }
 
-// a picture of any type decoded for drawing, a PHOTO by photo.js
+// a picture of any type decoded for drawing, a PHOTO by photo.js, to at
+// most DECODED_MAX pixels
 async function bitmapOf(bytes, type) {
-	const blob = type === PHOTO_TYPE ? await photoWorker.drawable(bytes) : new Blob([bytes], { type });
+	const blob = type === PHOTO_TYPE ? await photoWorker.drawable(bytes, DECODED_MAX) : new Blob([bytes], { type });
 	if (!blob)
 		throw new Error(t('photo.decoder_refuses'));
 	return createImageBitmap(blob);
