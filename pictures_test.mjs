@@ -17,7 +17,7 @@
 // gray, the ones named _v1 the same with v1's (photo_test.mjs decodes them).
 
 import { readFile } from 'node:fs/promises';
-import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, WARN_MAX, PHOTO_TYPE } from './pictures.js';
+import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, SHOWN_PIXELS, WARN_MAX, PHOTO_TYPE } from './pictures.js';
 
 let checks = 0, failed = 0;
 
@@ -278,11 +278,14 @@ zero.fill(0, 16, 24);
 check('a PNG without a size', pictureInfo(zero), null);
 check('a JPEG cut before its frame header', pictureInfo((await file('examples/pictures/photo.jpg')).subarray(0, 12)), null);
 
-// drawn right away up to SHOWN_MAX on each side
-check('limit', SHOWN_MAX, 1024);
+// drawn right away up to SHOWN_MAX on each side and SHOWN_PIXELS in all
+check('limit', SHOWN_MAX, 2048);
+check('limit of pixels', SHOWN_PIXELS, 1024 * 1024);
 check('small', small({ width: 1024, height: 1024 }), true);
-check('too wide', small({ width: 1025, height: 10 }), false);
-check('too tall', small({ width: 10, height: 1025 }), false);
+check('small and wide', small({ width: 2048, height: 512 }), true);
+check('too many pixels', small({ width: 1025, height: 1024 }), false);
+check('too wide', small({ width: 2049, height: 10 }), false);
+check('too tall', small({ width: 10, height: 2049 }), false);
 check('unknown', small(null), false);
 
 // beyond 4096 on either side, a warning first

@@ -500,11 +500,11 @@ function voicePart(n, key) {
 }
 
 // A picture part: PNG, JPEG, GIF, WebP, JPEG XL, AVIF or PHOTO by its bytes,
-// whatever type it claims. In a thread, one up to 1024x1024 under a trusted
-// key's signature is drawn right away, scaled to fit; any other only when
-// asked for. An avatar under a trusted key's signature is drawn right away
-// anywhere. A drawn picture opens at full size when tapped. null if data is
-// no picture.
+// whatever type it claims. In a thread, one up to a megapixel and 2048
+// pixels on a side (small()) under a trusted key's signature is drawn right
+// away, scaled to fit; any other only when asked for. An avatar under a
+// trusted key's signature is drawn right away anywhere. A drawn picture
+// opens at full size when tapped. null if data is no picture.
 function picture(n, data, label, key) {
 	const info = pictureInfo(data);
 	if (!info)

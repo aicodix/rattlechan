@@ -18,11 +18,12 @@ export const BUDGET_MAX = 64 << 10;
 export const BUDGET_DEFAULT = 16 << 10;
 // the slider's positions, 0 to STEPS, logarithmic in bytes
 export const STEPS = 1000;
-// the most pixels a photo is made of: halved until it has at most these
-// and at most SIDE_MAX on a side, so stations draw it in a thread right
-// away (pictures.js, SHOWN_MAX); the bytes then say how much of it arrives
+// the most pixels a photo is made of, which bound the time and memory it
+// takes, and the most on a side: a larger one is divided by a whole number
+// (photoDivisor), so stations draw it in a thread right away (pictures.js,
+// SHOWN_PIXELS and SHOWN_MAX); the bytes then say how much of it arrives
 export const PIXELS_MAX = 1 << 20;
-export const SIDE_MAX = 1024;
+export const SIDE_MAX = 2048;
 // what PHOTO's encoder takes: 8 to 16384 pixels a side, at most 2^25
 const SIDE_MIN = 8, SIDE_LIMIT = 16384, PIXELS_LIMIT = 2 ** 25;
 
@@ -172,14 +173,48 @@ export const photoWorker = Object.freeze({
 	},
 });
 
-// width and height halved until they have at most PIXELS_MAX pixels and at
-// most SIDE_MAX on a side, as a photo is made of
+// the smallest whole number to divide width and height by for at most
+// PIXELS_MAX pixels and at most SIDE_MAX on a side
+export function photoDivisor(width, height) {
+	let d = 1;
+	while (Math.floor(width / d) * Math.floor(height / d) > PIXELS_MAX || Math.floor(width / d) > SIDE_MAX || Math.floor(height / d) > SIDE_MAX)
+		++d;
+	return d;
+}
+
+// width and height divided by photoDivisor(), as a photo is made of
 export function photoSize(width, height) {
-	while (width * height > PIXELS_MAX || width > SIDE_MAX || height > SIDE_MAX) {
-		width = Math.floor(width / 2);
-		height = Math.floor(height / 2);
+	const d = photoDivisor(width, height);
+	return [Math.max(1, Math.floor(width / d)), Math.max(1, Math.floor(height / d))];
+}
+
+// The averages of the d by d blocks of RGBA data, width pixels wide, put
+// into out from index at on; pixels right of the last whole block and rows
+// under it are left out. Every pixel counts the same, so nothing aliases
+// as when drawn smaller at once, and nothing blurs twice as when halved
+// first and then drawn at a size between.
+export function averaged(data, width, d, out, at = 0) {
+	const w = Math.floor(width / d), h = Math.floor(data.length / (4 * width * d));
+	const n = d * d, half = n >> 1;
+	for (let y = 0; y < h; ++y) {
+		for (let x = 0; x < w; ++x) {
+			let r = half, g = half, b = half, a = half;
+			for (let j = 0; j < d; ++j) {
+				let p = 4 * ((y * d + j) * width + x * d);
+				for (let i = 0; i < d; ++i, p += 4) {
+					r += data[p];
+					g += data[p + 1];
+					b += data[p + 2];
+					a += data[p + 3];
+				}
+			}
+			out[at++] = r / n | 0;
+			out[at++] = g / n | 0;
+			out[at++] = b / n | 0;
+			out[at++] = a / n | 0;
+		}
 	}
-	return [Math.max(1, width), Math.max(1, height)];
+	return out;
 }
 
 // The bytes at a position of the slider, from min to max, logarithmic, so

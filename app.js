@@ -21,7 +21,7 @@ import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
 import { voiceWorker, bitrateOf, bitrateAt, stepOf, peel, louder, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
-import { photoWorker, isPhotoV1, photoSize, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
+import { photoWorker, isPhotoV1, photoSize, photoDivisor, averaged, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
 import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, locale, LANGUAGES } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2110,13 +2110,14 @@ function describeFile(a) {
 }
 
 // A still picture made smaller to save airtime: a PHOTO (photo.js) of a
-// budget of bytes. It is made of the picture halved until it has at most
-// a megapixel and 1024 pixels on a side (photoSize), so stations draw it
-// in a thread right away; halving keeps it sharp. The budget then says
-// how much of it arrives: the coarser levels first, so a smaller budget
-// gives a blurrier picture or one of fewer pixels, never none. Drawn anew
-// on white, so the camera's metadata (and any GPS position in it) stays
-// behind. The budget last chosen is remembered per device.
+// budget of bytes. It is made of the picture divided by the smallest whole
+// number that gives at most a megapixel and 2048 pixels on a side
+// (photoSize), so stations draw it in a thread right away; averaging whole
+// blocks of pixels keeps it sharp. The budget then says how much of it
+// arrives: the coarser levels first, so a smaller budget gives a blurrier
+// picture or one of fewer pixels, never none. Drawn anew on white, so the
+// camera's metadata (and any GPS position in it) stays behind. The budget
+// last chosen is remembered per device.
 const photoBudget = () => {
 	const b = Number(recall('photo-budget'));
 	return Number.isInteger(b) && b >= PHOTO_BUDGET_MIN && b <= PHOTO_BUDGET_MAX ? b : PHOTO_BUDGET_DEFAULT;
@@ -2142,6 +2143,33 @@ function halving(img, x, y, w, h, budget, side = null) {
 	return out;
 }
 
+// the most pixels of a picture divided() reads at once
+const STRIP_PIXELS = 1 << 20;
+
+// A decoded picture on white as a photo is made of it, { width, height,
+// data } with RGBA data: the averages of blocks of photoDivisor() pixels a
+// side, the few left over cut off evenly at the edges. Read in strips, so
+// the whole of a large picture is never on a canvas, which some browsers
+// limit, with a pause after each for the page.
+async function divided(img) {
+	const d = photoDivisor(img.width, img.height);
+	const [width, height] = photoSize(img.width, img.height);
+	const data = new Uint8ClampedArray(4 * width * height);
+	const w = width * d, left = (img.width - w) >> 1, top = (img.height - height * d) >> 1;
+	const rows = Math.min(height, Math.max(1, Math.floor(STRIP_PIXELS / (w * d))));
+	const strip = canvasOf(w, rows * d);
+	const ctx = strip.getContext('2d', { willReadFrequently: true });
+	ctx.fillStyle = '#fff';
+	for (let y = 0; y < height; y += rows) {
+		const h = Math.min(rows, height - y) * d;
+		ctx.fillRect(0, 0, w, h);
+		ctx.drawImage(img, left, top + y * d, w, h, 0, 0, w, h);
+		averaged(ctx.getImageData(0, 0, w, h).data, w, d, data, 4 * width * y);
+		await new Promise((resolve) => setTimeout(resolve));
+	}
+	return { width, height, data };
+}
+
 // a picture of any type decoded for drawing, a PHOTO by photo.js
 async function bitmapOf(bytes, type) {
 	const blob = type === PHOTO_TYPE ? await photoWorker.drawable(bytes) : new Blob([bytes], { type });
@@ -2150,10 +2178,10 @@ async function bitmapOf(bytes, type) {
 	return createImageBitmap(blob);
 }
 
-// a canvas as a PHOTO of at most budget bytes
-async function photoOf(canvas, budget) {
-	const { width, height } = canvas;
-	const made = await photoWorker.encode({ width, height, data: canvas.getContext('2d').getImageData(0, 0, width, height).data }, budget);
+// RGBA pixels, { width, height, data }, as a PHOTO of at most budget bytes
+async function photoOf(source, budget) {
+	const { width, height } = source;
+	const made = await photoWorker.encode(source, budget);
 	if (!made)
 		throw new Error(t('photo.encoder_refuses', { size: `${width}x${height}`, n: budget }));
 	return made;
@@ -2175,11 +2203,8 @@ function coded(a) {
 			return { bytes: a.original.bytes.slice(0, PHOTO_BUDGET_MAX), source };
 		}
 		const img = await bitmapOf(a.original.bytes, a.heic?.type ?? pic.type);
-		const [w, h] = photoSize(img.width, img.height);
-		const out = halving(img, 0, 0, img.width, img.height, w * h);
-		img.close();
-		const { width, height } = out;
-		return { bytes: await photoOf(out, PHOTO_BUDGET_MAX), source: { width, height, data: out.getContext('2d').getImageData(0, 0, width, height).data } };
+		const source = await divided(img).finally(() => img.close());
+		return { bytes: await photoOf(source, PHOTO_BUDGET_MAX), source };
 	})();
 	a.coded.catch(() => a.coded = null);
 	return a.coded;
@@ -2230,11 +2255,12 @@ function avatarSizes(w, h) {
 async function avatarOf(img, x, y, w, h) {
 	const [ow, oh] = avatarSizes(w, h)[0];
 	const out = drawnAt(img, x, y, w, h, ow, oh);
-	const made = await photoOf(out, AVATAR_MAX_BYTES);
+	const source = { width: ow, height: oh, data: out.getContext('2d').getImageData(0, 0, ow, oh).data };
+	const made = await photoOf(source, AVATAR_MAX_BYTES);
 	const problem = view.avatarWhy(made);
 	if (problem)
 		throw new RangeError(t('avatar.ignored', { why: problem }));
-	return { bytes: made, source: { width: ow, height: oh, data: out.getContext('2d').getImageData(0, 0, ow, oh).data } };
+	return { bytes: made, source };
 }
 
 // the fewest bytes the avatar cropper's slider goes down to, an avatar

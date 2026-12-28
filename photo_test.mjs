@@ -4,7 +4,7 @@
 // photo_v1.photo and gray_v1.photo the same with v1's.
 
 import { readFile } from 'node:fs/promises';
-import { loadPhoto, loadPhotoV1, isPhotoV1, photoServer, photoSize, budgetAt, positionOf, psnr as psnrOf, BUDGET_MIN, BUDGET_MAX, BUDGET_DEFAULT, STEPS, PIXELS_MAX, SIDE_MAX } from './photo.js';
+import { loadPhoto, loadPhotoV1, isPhotoV1, photoServer, photoSize, photoDivisor, averaged, budgetAt, positionOf, psnr as psnrOf, BUDGET_MIN, BUDGET_MAX, BUDGET_DEFAULT, STEPS, PIXELS_MAX, SIDE_MAX } from './photo.js';
 import { pictureInfo, PHOTO_TYPE } from './pictures.js';
 
 let checks = 0, failed = 0;
@@ -164,12 +164,23 @@ check('slider of one value', budgetAt(300, 500, 500), 500);
 check('PSNR of the same', psnrOf(Uint8Array.of(1, 2, 3, 0), Uint8Array.of(1, 2, 3, 9)), Infinity);
 check('PSNR ignores alpha, one off in one channel of one pixel', psnrOf(Uint8Array.of(0, 0, 0, 0), Uint8Array.of(1, 0, 0, 255)).toFixed(3), (10 * Math.log10(3 * 255 * 255)).toFixed(3));
 check('12 megapixels', photoSize(4032, 3024).join('x'), '1008x756');
-check('wide panorama', photoSize(8000, 1000).join('x'), '1000x125');
+check('wide panorama', photoSize(8000, 1000).join('x'), '2000x250');
 check('already small enough', photoSize(640, 480).join('x'), '640x480');
 check('one megapixel square', photoSize(1024, 1024).join('x'), '1024x1024');
-check('just over a side', photoSize(1025, 100).join('x'), '512x50');
+check('24 megapixels', photoSize(6000, 4000).join('x'), '1200x800');
+check('divided by five', photoDivisor(6000, 4000), 5);
+check('nothing to divide', photoDivisor(640, 480), 1);
+check('not a multiple', photoSize(4127, 3097).join('x'), '1031x774');
+check('largest side', photoSize(2048, 512).join('x'), '2048x512');
+check('just over a side', photoSize(2049, 100).join('x'), '1024x50');
 const [w, h] = photoSize(3000, 4000);
 check('portrait within the limits', w * h <= PIXELS_MAX && w <= SIDE_MAX && h <= SIDE_MAX, true);
+// blocks of 2 by 2 of a picture 5 wide and 3 high: one column and one row left over
+const gradient = Uint8Array.from({ length: 4 * 5 * 3 }, (_, i) => i % 4 === 3 ? 255 : 10 * (i >> 2) + i % 4);
+check('averages of whole blocks', averaged(gradient, 5, 2, new Uint8ClampedArray(8)).join(), '30,31,32,255,50,51,52,255');
+check('averages by one are the same', averaged(gradient, 5, 1, new Uint8ClampedArray(60)).join(), gradient.join());
+check('averages put further on', averaged(gradient, 5, 2, new Uint8ClampedArray(12), 4).join(), '0,0,0,0,30,31,32,255,50,51,52,255');
+check('averages rounded', averaged(Uint8Array.of(0, 0, 0, 255, 1, 0, 0, 255, 1, 1, 0, 255, 0, 0, 0, 255), 2, 2, new Uint8ClampedArray(4)).join(), '1,0,0,255');
 
 console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);
 process.exit(failed ? 1 : 0);

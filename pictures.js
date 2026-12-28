@@ -3,8 +3,10 @@
 // size and whether they move, read from their headers without decoding them,
 // so a picture too large to draw is known before anything is drawn.
 
-// The largest picture drawn right away in a thread, each side
-export const SHOWN_MAX = 1024;
+// The largest picture drawn right away in a thread: each side, and its
+// pixels in all, as many as 1024x1024
+export const SHOWN_MAX = 2048;
+export const SHOWN_PIXELS = 1 << 20;
 
 const ascii = (b, from, to) => String.fromCharCode(...b.subarray(from, to));
 const be16 = (b, p) => b[p] << 8 | b[p + 1];
@@ -412,4 +414,4 @@ export const decodedBytes = (info) => info.width * info.height * 4;
 export const huge = (info) => info.width > WARN_MAX || info.height > WARN_MAX;
 
 // whether a picture is drawn right away in a thread
-export const small = (info) => !!info && info.width <= SHOWN_MAX && info.height <= SHOWN_MAX;
+export const small = (info) => !!info && info.width <= SHOWN_MAX && info.height <= SHOWN_MAX && info.width * info.height <= SHOWN_PIXELS;
