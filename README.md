@@ -74,7 +74,8 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [voice_44100.wasm](voice_44100.wasm), [voice_48000.wasm](voice_48000.wasm): the [VOICE](https://github.com/xdsopl/voice) modules, copied as they are from its root at commit d6d24b3 (v1)
 * [voice.js](voice.js), [voice_worker.js](voice_worker.js): glue for the VOICE modules: coding a recording at a bitrate, decoding a Voice, and a WAV file to play it, in a worker so the page never waits
 * [voice_test.mjs](voice_test.mjs): both modules code a voice and decode each other's, peeling, refusals, VOICE's own example and the worker's answers, run with `node voice_test.mjs`
-* [photo.wasm](photo.wasm): the [PHOTO](https://github.com/xdsopl/photo) module, copied as it is from its root at commit 2b94aa7 (v1)
+* [photo.wasm](photo.wasm): the [PHOTO](https://github.com/xdsopl/photo) module, copied as it is from its root at commit 67167ce (v2)
+* [photo_v1.wasm](photo_v1.wasm): the same at commit 2b94aa7 (v1), only to decode the photos sent before v2, until Rattlechan v1 at the latest
 * [photo.js](photo.js), [photo_worker.js](photo_worker.js): glue for the PHOTO module: coding a picture into a number of bytes and decoding a PHOTO to a PNG an img element draws, in a worker so the page never waits
 * [photo_test.mjs](photo_test.mjs): coding at capacities, cuts that are what fewer bytes make, previews of the coarser levels, refusals, PHOTO's own examples and the worker's answers, run with `node photo_test.mjs`
 * [scsu.js](scsu.js): the [SCSU](https://github.com/xdsopl/scsu) JavaScript module, copied as it is from its `module/scsu.js` at commit c50f08c
@@ -95,7 +96,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [examples/busy.mjs](examples/busy.mjs): a busy evening of ten stations as one seamless WAV, to fill the Inbox and the Boards: threads several levels deep on the board for everyone and on "contest", "weather" and "club", and direct conversations; import the private key 0808…08 ("08" 32 times) as Petr, OK1ABC, to see his inbox
 * [examples/busy_test.mjs](examples/busy_test.mjs): the busy evening through the decoder, a station and the tree, seen as Petr, run with `node examples/busy_test.mjs`
 * [examples/avatars/](examples/avatars/): the avatars of the busy evening, 128x128 WebP drawn with Pillow, four of them animated
-* [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow, and the same as JPEG XL, made from them with libjxl, and as AVIF, with libavif and Pillow; two PHOTO pictures, made with PHOTO's encoder; and two HEIC photos, made with pillow-heif
+* [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow, and the same as JPEG XL, made from them with libjxl, and as AVIF, with libavif and Pillow; two PHOTO pictures, made with PHOTO's encoder, and the same made with PHOTO v1's; and two HEIC photos, made with pillow-heif
 * [examples/audio/](examples/audio/): two seconds of a tone as Codec2 700C (.c2) and as Opus in Ogg (.opus), made with FFmpeg, and VOICE's example "test one two" at 4000 bit/s (test.voice), for the tests
 * [station.js](station.js): what the station does with a received frame: parse, check signatures, reassemble Fragments, learn about keys, store in the tier trust puts it in, and replay the stored frames at startup; and new blocks of a decoded post, to send it again
 * [station_test.mjs](station_test.mjs): frames through the station into a store in memory, run with `node station_test.mjs`

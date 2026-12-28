@@ -13,8 +13,8 @@
 // The HEIC ones were made with pillow-heif 1.9.0 (libheif 1.23.7, x265)
 // from still.png and photo.jpg: HEVC codes them as 64x64 and 64x48 with a
 // clean aperture of 40x30 for still.heic. The PHOTO ones were made with
-// PHOTO v1's encoder, all bit planes, from photo.jpg and from photo.jpg in
-// gray (photo_test.mjs decodes them).
+// PHOTO v2's encoder, all bit planes, from photo.jpg and from photo.jpg in
+// gray, the ones named _v1 the same with v1's (photo_test.mjs decodes them).
 
 import { readFile } from 'node:fs/promises';
 import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, WARN_MAX, PHOTO_TYPE } from './pictures.js';
@@ -192,6 +192,8 @@ check('format of a moving AVIF', formatOf(JSON.parse(await info('examples/pictur
 
 check('PHOTO from a JPEG', await info('examples/pictures/photo.photo'), want(PHOTO_TYPE, 64, 48, false));
 check('gray PHOTO', await info('examples/pictures/gray.photo'), want(PHOTO_TYPE, 64, 48, false));
+check('PHOTO of v1', await info('examples/pictures/photo_v1.photo'), want(PHOTO_TYPE, 64, 48, false));
+check('gray PHOTO of v1', await info('examples/pictures/gray_v1.photo'), want(PHOTO_TYPE, 64, 48, false));
 check('format of a PHOTO', formatOf(JSON.parse(await info('examples/pictures/photo.photo'))), 'PHOTO');
 // any first bytes of a PHOTO are one, as long as its header is there
 const photoBytes = await file('examples/pictures/photo.photo');

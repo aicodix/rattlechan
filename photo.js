@@ -1,10 +1,13 @@
 // Glue for the PHOTO WebAssembly module (photo.wasm, copied as it is from
-// https://github.com/xdsopl/photo, v1): lossy wavelet compression of
+// https://github.com/xdsopl/photo, v2): lossy wavelet compression of
 // photos into bit planes, the most important first, so any first bytes of
 // a coded photo decode, and the encoder stops where its capacity ends: one
 // encode fits a photo into a number of bytes exactly. Browsers can't
 // decode it, so the page decodes and codes through photoWorker(), in
 // photo_worker.js; photoServer() is what the worker runs.
+// PHOTO v1 (photo_v1.wasm, the same functions) is kept only to decode the
+// photos sent before v2; nothing is made with it. It goes, with isPhotoV1()
+// and what uses it, by Rattlechan v1 at the latest (Open items in CLAUDE.md).
 
 import { instantiate } from './wasm.js';
 
@@ -22,6 +25,9 @@ export const PIXELS_MAX = 1 << 20;
 export const SIDE_MAX = 1024;
 // what PHOTO's encoder takes: 8 to 16384 pixels a side, at most 2^25
 const SIDE_MIN = 8, SIDE_LIMIT = 16384, PIXELS_LIMIT = 2 ** 25;
+
+// whether a coded photo is one of PHOTO v1: F5 or F6, where v2 has A5 or A6
+export const isPhotoV1 = (bytes) => bytes[0] === 0x46;
 
 // source as for instantiate() in wasm.js; without one, the module is
 // fetched from next to this file
@@ -83,22 +89,29 @@ export async function loadPhoto(source) {
 	};
 }
 
+// the module of PHOTO v1, to decode with
+export const loadPhotoV1 = (source) => loadPhoto(source ?? new URL('./photo_v1.wasm', import.meta.url));
+
 // The worker's side: answer(request) for
 //   { encode: { width, height, data }, capacity } -> { bytes } (null when refused)
 //   { decode: bytes, maxPixels }                  -> { image } (null when refused)
-// or { failed: message }. The module is loaded once, by load().
-export function photoServer(load = loadPhoto) {
-	let loaded = null;
-	const module = () => loaded ??= load().catch((err) => {
-		loaded = null;
-		throw err;
-	});
+// or { failed: message }. Each module is loaded once, when first needed,
+// by load() and, for photos of PHOTO v1, by loadV1().
+export function photoServer(load = loadPhoto, loadV1 = loadPhotoV1) {
+	const once = (load) => {
+		let loaded = null;
+		return () => loaded ??= load().catch((err) => {
+			loaded = null;
+			throw err;
+		});
+	};
+	const module = once(load), moduleV1 = once(loadV1);
 	return async (req) => {
 		try {
 			if (req.encode)
 				return { bytes: (await module()).encode(req.encode, req.capacity ?? 0) };
 			if (req.decode)
-				return { image: (await module()).decode(req.decode, req.maxPixels ?? -1) };
+				return { image: (await (isPhotoV1(req.decode) ? moduleV1 : module)()).decode(req.decode, req.maxPixels ?? -1) };
 			return { failed: 'nothing asked' };
 		} catch (err) {
 			return { failed: String(err.message ?? err) };

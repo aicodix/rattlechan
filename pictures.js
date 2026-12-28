@@ -374,16 +374,17 @@ function heifItem(b, meta) {
 	};
 }
 
-// PHOTO v1 (https://github.com/xdsopl/photo): F5 for gray or F6 for colour,
+// PHOTO v2 (https://github.com/xdsopl/photo): A5 for gray or A6 for colour,
+// or F5 or F6 for the same of PHOTO v1, which is only still read,
 // then its width and height, each minus one as 16 bits little-endian, then
 // the coded bit planes, any first bytes of which decode. Its encoder takes
 // 8 to 16384 pixels a side and at most 2^25 in all, so bytes that only
-// start with F5 or F6 rarely pass. It never moves. Browsers can't decode
+// start with these rarely pass. It never moves. Browsers can't decode
 // it: photo.js does (photoWorker).
 export const PHOTO_TYPE = 'image/x-photo';
 
 function photo(b) {
-	if (b.length < 6 || b[0] !== 0x46 || (b[1] !== 0x35 && b[1] !== 0x36))
+	if (b.length < 6 || (b[0] !== 0x41 && b[0] !== 0x46) || (b[1] !== 0x35 && b[1] !== 0x36))
 		return null;
 	const width = le16(b, 2) + 1, height = le16(b, 4) + 1;
 	if (width < 8 || height < 8 || width > 16384 || height > 16384 || width * height > 2 ** 25)

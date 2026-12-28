@@ -67,6 +67,7 @@ const FILES = [
 	'crypto.wasm',
 	'hydra.wasm',
 	'photo.wasm',
+	'photo_v1.wasm',
 	'robusto_decoder_44100.wasm',
 	'robusto_decoder_48000.wasm',
 	'robusto_encoder_44100.wasm',
