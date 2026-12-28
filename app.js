@@ -21,7 +21,7 @@ import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
 import { voiceWorker, bitrateOf, bitrateAt, stepOf, peel, louder, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX as VOICE_SECONDS_MAX, RATES as VOICE_RATES } from './voice.js';
-import { photoWorker, isPhotoV1, photoSize, photoDivisor, averaged, DECODED_MAX, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
+import { photoWorker, isOldPhoto, photoSize, photoDivisor, averaged, DECODED_MAX, budgetAt, positionOf, psnr, STEPS as PHOTO_STEPS, BUDGET_MIN as PHOTO_BUDGET_MIN, BUDGET_MAX as PHOTO_BUDGET_MAX, BUDGET_DEFAULT as PHOTO_BUDGET_DEFAULT } from './photo.js';
 import { t, setLanguage, pick as pickLanguage, translate, direction, current as currentLanguage, locale, LANGUAGES } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2193,11 +2193,11 @@ async function photoOf(source, budget) {
 // with the attachment (not in drafts): any budget is its first bytes, as
 // those are what its encoder writes for fewer. A PHOTO of no more pixels
 // than a photo is made of is only cut, and what it was coded from is all
-// of it decoded; one of PHOTO v1 is coded anew, as new ones are v2.
+// of it decoded; one of PHOTO v1 or v2 is coded anew, as new ones are v3.
 function coded(a) {
 	a.coded ??= (async () => {
 		const pic = pictureInfo(a.original.bytes);
-		if (pic?.type === PHOTO_TYPE && photoSized(pic) && !isPhotoV1(a.original.bytes)) {
+		if (pic?.type === PHOTO_TYPE && photoSized(pic) && !isOldPhoto(a.original.bytes)) {
 			const source = await photoWorker.decode(a.original.bytes);
 			if (!source)
 				throw new Error(t('photo.decoder_refuses'));
@@ -2293,7 +2293,7 @@ const CROP_GRIP = 24;
 // device, with its PSNR: the part is coded once a moment after the frame
 // last changed, and the slider only cuts it. The whole of a picture
 // already within the limits goes as it is, unless that is unticked; the
-// whole of such a PHOTO is cut (one of PHOTO v1 coded anew). Resolves to the avatar's bytes, or null
+// whole of such a PHOTO is cut (one of PHOTO v1 or v2 coded anew). Resolves to the avatar's bytes, or null
 // if cancelled.
 async function cropAvatar(bytes, pic) {
 	const img = await bitmapOf(bytes, pic.type);
@@ -2382,7 +2382,7 @@ async function cropAvatar(bytes, pic) {
 	const coding = () => {
 		const at = [x, y, w, h].map(Math.round).join();
 		if (made.at !== at) {
-			const c = whole() && fits && pic.type === PHOTO_TYPE && !isPhotoV1(bytes)
+			const c = whole() && fits && pic.type === PHOTO_TYPE && !isOldPhoto(bytes)
 				? photoWorker.decode(bytes).then((source) => {
 					if (!source)
 						throw new Error(t('photo.decoder_refuses'));

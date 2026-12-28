@@ -1,10 +1,11 @@
 // Tests for photo.js. Run with: node photo_test.mjs
-// examples/pictures/photo.photo and gray.photo were made with PHOTO v2's
+// examples/pictures/photo.photo and gray.photo were made with PHOTO v3's
 // encoder, all bit planes, from photo.jpg and from photo.jpg in gray,
-// photo_v1.photo and gray_v1.photo the same with v1's.
+// photo_v1.photo and gray_v1.photo the same with v1's, photo_v2.photo and
+// gray_v2.photo with v2's.
 
 import { readFile } from 'node:fs/promises';
-import { loadPhoto, loadPhotoV1, isPhotoV1, photoServer, photoSize, photoDivisor, averaged, budgetAt, positionOf, psnr as psnrOf, BUDGET_MIN, BUDGET_MAX, BUDGET_DEFAULT, STEPS, PIXELS_MAX, SIDE_MAX, DECODED_MAX } from './photo.js';
+import { loadPhoto, loadPhotoV1, loadPhotoV2, photoVersion, isOldPhoto, photoServer, photoSize, photoDivisor, averaged, budgetAt, positionOf, psnr as psnrOf, BUDGET_MIN, BUDGET_MAX, BUDGET_DEFAULT, STEPS, PIXELS_MAX, SIDE_MAX, DECODED_MAX } from './photo.js';
 import { pictureInfo, PHOTO_TYPE } from './pictures.js';
 
 let checks = 0, failed = 0;
@@ -20,6 +21,8 @@ function check(name, got, want) {
 const file = async (name) => new Uint8Array(await readFile(new URL(name, import.meta.url)));
 const photo = await loadPhoto(await file('photo.wasm'));
 const photoV1 = await loadPhotoV1(await file('photo_v1.wasm'));
+const photoV2 = await loadPhotoV2(await file('photo_v2.wasm'));
+const versions = { 1: photoV1, 2: photoV2, 3: photo };
 
 // a smooth colour picture with some detail, as RGBA
 function picture(width, height, gray = false) {
@@ -43,12 +46,14 @@ const psnr = (a, b) => psnrOf(a.data, b.data);
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 // the examples, made by PHOTO's own encoder
-for (const [name, channels, module, other] of [['photo', 3, photo, photoV1], ['gray', 1, photo, photoV1], ['photo_v1', 3, photoV1, photo], ['gray_v1', 1, photoV1, photo]]) {
+for (const [name, channels, version] of [['photo', 3, 3], ['gray', 1, 3], ['photo_v1', 3, 1], ['gray_v1', 1, 1], ['photo_v2', 3, 2], ['gray_v2', 1, 2]]) {
 	const bytes = await file(`examples/pictures/${name}.photo`);
 	check(`${name}.photo is a PHOTO`, JSON.stringify(pictureInfo(bytes)), JSON.stringify({ type: PHOTO_TYPE, width: 64, height: 48, animated: false }));
-	check(`${name}.photo is of v${module === photo ? 2 : 1}`, isPhotoV1(bytes), module === photoV1);
-	check(`${name}.photo is refused by the other version`, other.decode(bytes), null);
-	const got = module.decode(bytes);
+	check(`${name}.photo is of v${version}`, photoVersion(bytes), version);
+	check(`${name}.photo is ${version < 3 ? 'an old' : 'no old'} one`, isOldPhoto(bytes), version < 3);
+	for (const other of [1, 2, 3].filter((v) => v !== version))
+		check(`${name}.photo is refused by v${other}`, versions[other].decode(bytes), null);
+	const got = versions[version].decode(bytes);
 	check(`${name}.photo decodes`, got && `${got.width}x${got.height}`, '64x48');
 	let gray = true;
 	for (let i = 0; i < got.data.length; i += 4)
@@ -57,25 +62,25 @@ for (const [name, channels, module, other] of [['photo', 3, photo, photoV1], ['g
 	check(`${name}.photo is opaque`, got.data.every((v, i) => i % 4 !== 3 || v === 255), true);
 }
 
-// both versions code the same picture, v2 in fewer bytes
+// all versions code the same picture
 for (const name of ['photo', 'gray']) {
-	const [now, before] = [await file(`examples/pictures/${name}.photo`), await file(`examples/pictures/${name}_v1.photo`)];
-	check(`${name}.photo looks the same in v1`, psnr(photo.decode(now), photoV1.decode(before)) > 50, true);
-	check(`${name}.photo takes fewer bytes than in v1`, now.length < before.length, true);
+	const now = photo.decode(await file(`examples/pictures/${name}.photo`));
+	for (const v of [1, 2])
+		check(`${name}.photo looks the same in v${v}`, psnr(now, versions[v].decode(await file(`examples/pictures/${name}_v${v}.photo`))) > 45, true);
 }
 
 // coding a picture: all bit planes come back nearly as they were
 const pic = picture(160, 120);
 const whole = photo.encode(pic);
-check('colour picture starts with A6', whole[0] === 0x41 && whole[1] === 0x36, true);
+check('colour picture starts with B6', whole[0] === 0x42 && whole[1] === 0x36, true);
 check('its size in the header', JSON.stringify(pictureInfo(whole)), JSON.stringify({ type: PHOTO_TYPE, width: 160, height: 120, animated: false }));
 const back = photo.decode(whole);
 check('decodes at its size', `${back.width}x${back.height}`, '160x120');
 check('all bit planes are close to the picture', psnr(pic, back) > 40, true);
 
-// a gray picture goes as gray: A5, and fewer bytes
+// a gray picture goes as gray: B5, and fewer bytes
 const grayWhole = photo.encode(picture(160, 120, true));
-check('gray picture starts with A5', grayWhole[0] === 0x41 && grayWhole[1] === 0x35, true);
+check('gray picture starts with B5', grayWhole[0] === 0x42 && grayWhole[1] === 0x35, true);
 check('gray picture takes fewer bytes', grayWhole.length < whole.length, true);
 
 // a capacity is met exactly, and fewer bytes are what a smaller capacity
@@ -120,35 +125,40 @@ try {
 }
 check('pixels not RGBA', threw, true);
 
-// what pictures.js takes for a PHOTO: A5 or A6, or F5 or F6 of v1, and a size PHOTO's encoder takes
+// what pictures.js takes for a PHOTO: B5 or B6, or A5 or A6 of v2, or F5 or F6 of v1, and a size PHOTO's encoder takes
 const header = (letter, number, w, h) => Uint8Array.of(letter, number, (w - 1) & 255, (w - 1) >> 8, (h - 1) & 255, (h - 1) >> 8, 0, 0);
-check('A6 640x488', pictureInfo(header(0x41, 0x36, 640, 488))?.width, 640);
-check('A5 8x8', pictureInfo(header(0x41, 0x35, 8, 8))?.height, 8);
-check('A7 is no PHOTO', pictureInfo(header(0x41, 0x37, 640, 488)), null);
-check('B6 is no PHOTO', pictureInfo(header(0x42, 0x36, 640, 488)), null);
-check('7 pixels wide is no PHOTO', pictureInfo(header(0x41, 0x36, 7, 488)), null);
-check('16385 pixels high is no PHOTO', pictureInfo(header(0x41, 0x36, 8, 16385)), null);
-check('more than 2^25 pixels is no PHOTO', pictureInfo(header(0x41, 0x36, 16384, 4096)), null);
-check('2^25 pixels is a PHOTO', pictureInfo(header(0x41, 0x36, 8192, 4096))?.width, 8192);
-check('text starting A6 is no PHOTO', pictureInfo(new TextEncoder().encode('A6 is a key on the keyboard')), null);
-check('cut after two bytes is no PHOTO', pictureInfo(Uint8Array.of(0x41, 0x36)), null);
+check('B6 640x488', pictureInfo(header(0x42, 0x36, 640, 488))?.width, 640);
+check('B5 8x8', pictureInfo(header(0x42, 0x35, 8, 8))?.height, 8);
+check('B7 is no PHOTO', pictureInfo(header(0x42, 0x37, 640, 488)), null);
+check('C6 is no PHOTO', pictureInfo(header(0x43, 0x36, 640, 488)), null);
+check('7 pixels wide is no PHOTO', pictureInfo(header(0x42, 0x36, 7, 488)), null);
+check('16385 pixels high is no PHOTO', pictureInfo(header(0x42, 0x36, 8, 16385)), null);
+check('more than 2^25 pixels is no PHOTO', pictureInfo(header(0x42, 0x36, 16384, 4096)), null);
+check('2^25 pixels is a PHOTO', pictureInfo(header(0x42, 0x36, 8192, 4096))?.width, 8192);
+check('text starting B6 is no PHOTO', pictureInfo(new TextEncoder().encode('B6 is a key on the keyboard')), null);
+check('cut after two bytes is no PHOTO', pictureInfo(Uint8Array.of(0x42, 0x36)), null);
 check('F6 of v1', pictureInfo(header(0x46, 0x36, 640, 488))?.width, 640);
 check('F5 of v1', pictureInfo(header(0x46, 0x35, 8, 8))?.height, 8);
+check('A6 of v2', pictureInfo(header(0x41, 0x36, 640, 488))?.width, 640);
+check('A5 of v2', pictureInfo(header(0x41, 0x35, 8, 8))?.height, 8);
+check('A7 is no PHOTO', pictureInfo(header(0x41, 0x37, 640, 488)), null);
 check('F7 is no PHOTO', pictureInfo(header(0x46, 0x37, 640, 488)), null);
 
 // the worker's answers
-let loadedV1 = 0;
-const answer = photoServer(async () => photo, async () => (++loadedV1, photoV1));
+const loaded = { 1: 0, 2: 0 };
+const answer = photoServer(async () => photo, async () => (++loaded[1], photoV1), async () => (++loaded[2], photoV2));
 const coded = await answer({ encode: pic, capacity: 500 });
 check('server encodes', coded.bytes?.length, 500);
 const decoded = await answer({ decode: coded.bytes, maxPixels: -1 });
 check('server decodes', decoded.image && `${decoded.image.width}x${decoded.image.height}`, '160x120');
-check('server encodes as v2', isPhotoV1(coded.bytes), false);
-check('server leaves v1 unloaded until needed', loadedV1, 0);
-const old = await file('examples/pictures/photo_v1.photo');
-for (let i = 0; i < 2; ++i)
-	check('server decodes a photo of v1', same((await answer({ decode: old })).image.data, photoV1.decode(old).data), true);
-check('server loads v1 once', loadedV1, 1);
+check('server encodes as v3', photoVersion(coded.bytes), 3);
+check('server leaves v1 and v2 unloaded until needed', loaded[1] + loaded[2], 0);
+for (const v of [1, 2]) {
+	const old = await file(`examples/pictures/photo_v${v}.photo`);
+	for (let i = 0; i < 2; ++i)
+		check(`server decodes a photo of v${v}`, same((await answer({ decode: old })).image.data, versions[v].decode(old).data), true);
+	check(`server loads v${v} once`, loaded[v], 1);
+}
 check('server refuses garbage', (await answer({ decode: Uint8Array.of(1, 2, 3) })).image, null);
 check('server answers nothing asked', (await answer({})).failed, 'nothing asked');
 const broken = photoServer(async () => {

@@ -13,8 +13,9 @@
 // The HEIC ones were made with pillow-heif 1.9.0 (libheif 1.23.7, x265)
 // from still.png and photo.jpg: HEVC codes them as 64x64 and 64x48 with a
 // clean aperture of 40x30 for still.heic. The PHOTO ones were made with
-// PHOTO v2's encoder, all bit planes, from photo.jpg and from photo.jpg in
-// gray, the ones named _v1 the same with v1's (photo_test.mjs decodes them).
+// PHOTO v3's encoder, all bit planes, from photo.jpg and from photo.jpg in
+// gray, the ones named _v1 and _v2 the same with v1's and v2's
+// (photo_test.mjs decodes them).
 
 import { readFile } from 'node:fs/promises';
 import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, SHOWN_PIXELS, WARN_MAX, warnMax, PHOTO_TYPE } from './pictures.js';
@@ -194,6 +195,8 @@ check('PHOTO from a JPEG', await info('examples/pictures/photo.photo'), want(PHO
 check('gray PHOTO', await info('examples/pictures/gray.photo'), want(PHOTO_TYPE, 64, 48, false));
 check('PHOTO of v1', await info('examples/pictures/photo_v1.photo'), want(PHOTO_TYPE, 64, 48, false));
 check('gray PHOTO of v1', await info('examples/pictures/gray_v1.photo'), want(PHOTO_TYPE, 64, 48, false));
+check('PHOTO of v2', await info('examples/pictures/photo_v2.photo'), want(PHOTO_TYPE, 64, 48, false));
+check('gray PHOTO of v2', await info('examples/pictures/gray_v2.photo'), want(PHOTO_TYPE, 64, 48, false));
 check('format of a PHOTO', formatOf(JSON.parse(await info('examples/pictures/photo.photo'))), 'PHOTO');
 // any first bytes of a PHOTO are one, as long as its header is there
 const photoBytes = await file('examples/pictures/photo.photo');
@@ -301,7 +304,7 @@ check('a PHOTO too wide needs a warning', huge(photoOf(4097, 10)), true);
 check('the side a warning names', `${warnMax({ type: 'image/png' })} ${warnMax(photoOf(4096, 4096))}`, '4096 2048');
 check('memory of a decoded picture', decodedBytes({ width: 20000, height: 20000 }), 1.6e9);
 // a PHOTO is decoded to at most 2^22 pixels, by halves
-for (const [name, bytes] of [['photo', 68], ['gray', 21]]) {
+for (const [name, bytes] of [['photo', 56], ['gray', 17]]) {
 	const b = await file(`examples/pictures/${name}.photo`);
 	const memory = (width, height) => {
 		const c = b.slice();

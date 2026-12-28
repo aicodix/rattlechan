@@ -1,13 +1,14 @@
 // Glue for the PHOTO WebAssembly module (photo.wasm, copied as it is from
-// https://github.com/xdsopl/photo, v2): lossy wavelet compression of
+// https://github.com/xdsopl/photo, v3): lossy wavelet compression of
 // photos into bit planes, the most important first, so any first bytes of
 // a coded photo decode, and the encoder stops where its capacity ends: one
 // encode fits a photo into a number of bytes exactly. Browsers can't
 // decode it, so the page decodes and codes through photoWorker(), in
 // photo_worker.js; photoServer() is what the worker runs.
-// PHOTO v1 (photo_v1.wasm, the same functions) is kept only to decode the
-// photos sent before v2; nothing is made with it. It goes, with isPhotoV1()
-// and what uses it, by Rattlechan v1 at the latest (Open items in CLAUDE.md).
+// PHOTO v1 and v2 (photo_v1.wasm and photo_v2.wasm, the same functions) are
+// kept only to decode the photos sent before v3; nothing is made with them.
+// They go, with isOldPhoto() and what uses it, once Rattlechan v1 is
+// released (Open items in CLAUDE.md).
 
 import { instantiate } from './wasm.js';
 
@@ -28,14 +29,19 @@ export const SIDE_MAX = 2048;
 // attached one smaller: one of more gives its coarser levels, as decoding
 // takes COLOR_BYTES a pixel, gigabytes for the largest PHOTO allows
 export const DECODED_MAX = 1 << 22;
-// the memory PHOTO v2's decoder takes at least for each pixel it decodes,
-// of a photo in colour and of a gray one, as measured (v1 a tenth less)
-const COLOR_BYTES = 68, GRAY_BYTES = 21;
+// the memory PHOTO v3's decoder takes at least for each pixel it decodes,
+// of a photo in colour and of a gray one, as measured (v2's the same, v1's
+// up to a fifth more)
+const COLOR_BYTES = 56, GRAY_BYTES = 17;
 // what PHOTO's encoder takes: 8 to 16384 pixels a side, at most 2^25
 const SIDE_MIN = 8, SIDE_LIMIT = 16384, PIXELS_LIMIT = 2 ** 25;
 
-// whether a coded photo is one of PHOTO v1: F5 or F6, where v2 has A5 or A6
-export const isPhotoV1 = (bytes) => bytes[0] === 0x46;
+// the version of PHOTO a coded photo is of, by its first letter: F for v1,
+// A for v2, B for v3, the one new photos are made with
+export const photoVersion = (bytes) => ({ 0x46: 1, 0x41: 2 })[bytes[0]] ?? 3;
+
+// whether it is one of a version only still decoded
+export const isOldPhoto = (bytes) => photoVersion(bytes) < 3;
 
 // source as for instantiate() in wasm.js; without one, the module is
 // fetched from next to this file
@@ -97,15 +103,16 @@ export async function loadPhoto(source) {
 	};
 }
 
-// the module of PHOTO v1, to decode with
+// the modules of PHOTO v1 and v2, to decode with
 export const loadPhotoV1 = (source) => loadPhoto(source ?? new URL('./photo_v1.wasm', import.meta.url));
+export const loadPhotoV2 = (source) => loadPhoto(source ?? new URL('./photo_v2.wasm', import.meta.url));
 
 // The worker's side: answer(request) for
 //   { encode: { width, height, data }, capacity } -> { bytes } (null when refused)
 //   { decode: bytes, maxPixels }                  -> { image } (null when refused)
 // or { failed: message }. Each module is loaded once, when first needed,
-// by load() and, for photos of PHOTO v1, by loadV1().
-export function photoServer(load = loadPhoto, loadV1 = loadPhotoV1) {
+// by load() and, for photos of PHOTO v1 and v2, by loadV1() and loadV2().
+export function photoServer(load = loadPhoto, loadV1 = loadPhotoV1, loadV2 = loadPhotoV2) {
 	const once = (load) => {
 		let loaded = null;
 		return () => loaded ??= load().catch((err) => {
@@ -113,13 +120,13 @@ export function photoServer(load = loadPhoto, loadV1 = loadPhotoV1) {
 			throw err;
 		});
 	};
-	const module = once(load), moduleV1 = once(loadV1);
+	const module = once(load), modules = { 1: once(loadV1), 2: once(loadV2), 3: module };
 	return async (req) => {
 		try {
 			if (req.encode)
 				return { bytes: (await module()).encode(req.encode, req.capacity ?? 0) };
 			if (req.decode)
-				return { image: (await (isPhotoV1(req.decode) ? moduleV1 : module)()).decode(req.decode, req.maxPixels ?? -1) };
+				return { image: (await modules[photoVersion(req.decode)]()).decode(req.decode, req.maxPixels ?? -1) };
 			return { failed: 'nothing asked' };
 		} catch (err) {
 			return { failed: String(err.message ?? err) };
