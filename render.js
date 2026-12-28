@@ -3,7 +3,7 @@
 
 import { T, decodeText, isText, TEXT_TABLE, audioInfo, avatarCheck, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO } from './records.js';
 import { blake2s } from './blake2s.js';
-import { pictureInfo, small, huge, decodedBytes, FORMATS, WARN_MAX, PHOTO_TYPE } from './pictures.js';
+import { pictureInfo, small, huge, decodedBytes, FORMATS, warnMax, PHOTO_TYPE } from './pictures.js';
 import { voiceWorker, bitrateOf } from './voice.js';
 import { photoWorker, DECODED_MAX } from './photo.js';
 import { t, locale, decimal } from './i18n.js';
@@ -510,7 +510,8 @@ function picture(n, data, label, key) {
 	const info = pictureInfo(data);
 	if (!info)
 		return null;
-	// beyond 4096 on a side only after a warning, never right away
+	// beyond 4096 on a side, or a PHOTO beyond four megapixels, only after a
+	// warning, never right away
 	const warn = huge(info);
 	const shown = label === 'avatar' ? t('chip.avatar') : t('post.picture');
 	const what = { what: shown, format: formatName(info), size: `${info.width}x${info.height}`, bytes: bytes(data.length) };
@@ -519,7 +520,7 @@ function picture(n, data, label, key) {
 		const memory = { size: `${info.width}x${info.height}`, bytes: bytes(data.length), memory: bytes(decodedBytes(info, data)) };
 		if (warn && !await ask(t('post.large_title'), [
 			info.animated ? t('post.large_memory_frames', memory) : t('post.large_memory', memory),
-			t('post.large_rare', { max: WARN_MAX }),
+			t('post.large_rare', { max: warnMax(info) }),
 		], t('post.show_it')))
 			return;
 		try {

@@ -17,7 +17,7 @@
 // gray, the ones named _v1 the same with v1's (photo_test.mjs decodes them).
 
 import { readFile } from 'node:fs/promises';
-import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, SHOWN_PIXELS, WARN_MAX, PHOTO_TYPE } from './pictures.js';
+import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, SHOWN_PIXELS, WARN_MAX, warnMax, PHOTO_TYPE } from './pictures.js';
 
 let checks = 0, failed = 0;
 
@@ -293,6 +293,12 @@ check('warning limit', WARN_MAX, 4096);
 check('4096x4096 drawn without a warning', huge({ width: 4096, height: 4096 }), false);
 check('too wide to draw without a warning', huge({ width: 4097, height: 10 }), true);
 check('too tall to draw without a warning', huge({ width: 10, height: 4097 }), true);
+const photoOf = (width, height) => ({ type: PHOTO_TYPE, width, height });
+check('a PHOTO of 4096x4096 needs a warning', huge(photoOf(4096, 4096)), true);
+check('a PHOTO of 2048x2048 drawn without a warning', huge(photoOf(2048, 2048)), false);
+check('a PHOTO just beyond needs a warning', huge(photoOf(2049, 2048)), true);
+check('a PHOTO too wide needs a warning', huge(photoOf(4097, 10)), true);
+check('the side a warning names', `${warnMax({ type: 'image/png' })} ${warnMax(photoOf(4096, 4096))}`, '4096 2048');
 check('memory of a decoded picture', decodedBytes({ width: 20000, height: 20000 }), 1.6e9);
 // a PHOTO is decoded to at most 2^22 pixels, by halves
 for (const [name, bytes] of [['photo', 68], ['gray', 21]]) {
