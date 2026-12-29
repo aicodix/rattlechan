@@ -377,8 +377,11 @@ check('Request-Root is 19 or 35 bytes', R.requestRoot(1, fill(16, 0)).length + '
 	const post = (rec) => R.payload([R.reply(1, new Uint8Array(32).fill(7), rec)]);
 	const voice = new Uint8Array(await file('examples/audio/test.voice'));
 	const v = parses('Voice', post(R.voice(voice)))[0].parts[0];
-	check('Voice: its type', v.type, 0x53);
+	check('Voice: its type', v.type, 0x54);
 	check('Voice: its bytes', hex(v.body), hex(voice));
+	const v1 = parses('Voice of v1', post(R.voice(voice, 1)))[0].parts[0];
+	check('Voice of v1: its type', v1.type, 0x53);
+	check('Voice of v1: its bytes', hex(v1.body), hex(voice));
 	check('Voice: empty', parses('empty Voice', post(R.voice(new Uint8Array(0))))[0].parts[0].body.length, 0);
 }
 

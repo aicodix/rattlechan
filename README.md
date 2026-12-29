@@ -71,9 +71,10 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [hydra_test.mjs](hydra_test.mjs): tests with HYDRA's planning table and a lossy channel, run with `node hydra_test.mjs`
 * [robusto_encoder_44100.wasm](robusto_encoder_44100.wasm), [robusto_encoder_48000.wasm](robusto_encoder_48000.wasm), [robusto_decoder_44100.wasm](robusto_decoder_44100.wasm), [robusto_decoder_48000.wasm](robusto_decoder_48000.wasm): the ROBUSTO modules from [aicodix/robusto](https://github.com/aicodix/robusto), copied as they are from its root: the decoders at commit d17f899, the encoders at a4affe8
 * [robusto.js](robusto.js): glue for the ROBUSTO modules: picking a mode, encoding frames and pings to audio, and a streaming decoder that turns samples into events and measures the channel for listen before talk
-* [voice_44100.wasm](voice_44100.wasm), [voice_48000.wasm](voice_48000.wasm): the [VOICE](https://github.com/xdsopl/voice) modules, copied as they are from its root at commit d6d24b3 (v1)
+* [voice_44100.wasm](voice_44100.wasm), [voice_48000.wasm](voice_48000.wasm): the [VOICE](https://github.com/xdsopl/voice) modules, copied as they are from its root at commit 3edfb40 (v2)
+* [voice_v1_48000.wasm](voice_v1_48000.wasm): the one for 48000 at commit d6d24b3 (v1), only to decode the voices sent before v2, until Rattlechan v1 is released
 * [voice.js](voice.js), [voice_worker.js](voice_worker.js): glue for the VOICE modules: coding a recording at a bitrate, decoding a Voice, and a WAV file to play it, in a worker so the page never waits
-* [voice_test.mjs](voice_test.mjs): both modules code a voice and decode each other's, peeling, refusals, VOICE's own example and the worker's answers, run with `node voice_test.mjs`
+* [voice_test.mjs](voice_test.mjs): both modules code a voice and decode each other's, peeling, refusals, VOICE's own example, that of v1 and the worker's answers, run with `node voice_test.mjs`
 * [photo.wasm](photo.wasm): the [PHOTO](https://github.com/xdsopl/photo) module, copied as it is from its root at commit a5c26e4 (v3)
 * [photo_v1.wasm](photo_v1.wasm): the same at commit 2b94aa7 (v1), only to decode the photos sent before v2, until Rattlechan v1 is released
 * [photo_v2.wasm](photo_v2.wasm): the same at commit 9f8b8c3 (v2.1), only to decode the photos sent before v3, until Rattlechan v1 is released
@@ -98,7 +99,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [examples/busy_test.mjs](examples/busy_test.mjs): the busy evening through the decoder, a station and the tree, seen as Petr, run with `node examples/busy_test.mjs`
 * [examples/avatars/](examples/avatars/): the avatars of the busy evening, 128x128 WebP drawn with Pillow, four of them animated
 * [examples/pictures/](examples/pictures/): small PNG, JPEG, GIF and WebP test pictures, still and animated, made with Pillow, and the same as JPEG XL, made from them with libjxl, and as AVIF, with libavif and Pillow; two PHOTO pictures, made with PHOTO's encoder, and the same made with PHOTO v1's and v2's; and two HEIC photos, made with pillow-heif
-* [examples/audio/](examples/audio/): two seconds of a tone as Codec2 700C (.c2) and as Opus in Ogg (.opus), made with FFmpeg, and VOICE's example "test one two" at 4000 bit/s (test.voice), for the tests
+* [examples/audio/](examples/audio/): two seconds of a tone as Codec2 700C (.c2) and as Opus in Ogg (.opus), made with FFmpeg, and VOICE's example "test one two" at 4000 bit/s (test.voice), and the same coded by v1 (test_v1.voice), for the tests
 * [station.js](station.js): what the station does with a received frame: parse, check signatures, reassemble Fragments, learn about keys, store in the tier trust puts it in, and replay the stored frames at startup; and new blocks of a decoded post, to send it again
 * [station_test.mjs](station_test.mjs): frames through the station into a store in memory, run with `node station_test.mjs`
 * [tree.js](tree.js): the BBS tree: signed posts gathered into conversations, on boards, direct or elsewhere, and the ones for the station in its inbox; a conversation in the order it was written, the key that answers in it, and the board Topics to repeat for stations that missed them

@@ -101,11 +101,12 @@ export const FILES_MAX_BYTES = 1 << 20;
 // A file as a post part, by its content: a PNG, JPEG, GIF, WebP, JPEG XL or
 // AVIF file as a Picture, a Codec2 (.c2) or Ogg Opus file as Audio, both as
 // they are, anything else as a MIME escape with its type and file name,
-// both made valid. A coded voice can't be told by its bytes: with voice,
-// they go as a Voice record (SPEC.md, Voice).
-export function attachment(bytes, { type = '', name = '', voice = false } = {}) {
+// both made valid. A coded voice can't be told by its bytes: with voice, the
+// version of VOICE it is of, 2 or 1, they go as a Voice record of that
+// version (SPEC.md, Voice).
+export function attachment(bytes, { type = '', name = '', voice = 0 } = {}) {
 	if (voice)
-		return R.voice(bytes);
+		return R.voice(bytes, voice);
 	if (pictureInfo(bytes))
 		return R.picture(bytes);
 	if (R.audioInfo(bytes))

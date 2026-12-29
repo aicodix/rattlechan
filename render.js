@@ -471,7 +471,7 @@ function audioPart(n, key) {
 	return el('div.part', `🔊 ${info.channels === 2 ? t('post.opus_stereo', { size: bytes(n.body.length) }) : t('post.opus', { size: bytes(n.body.length) })} `, play, ' ', saveButton(n, key));
 }
 
-// A Voice part: VOICE v1, decoded (in the voice worker) only when Play is
+// A Voice part: VOICE v2, or v1 in the type before it, decoded (in the voice worker) only when Play is
 // pressed and then played as a WAV file, nothing plays by itself; one its decoder refuses
 // can still be saved
 function voicePart(n, key) {
@@ -482,7 +482,7 @@ function voicePart(n, key) {
 		play.textContent = t('post.decoding');
 		let got = null;
 		try {
-			got = await voiceWorker.decode(n.body);
+			got = await voiceWorker.decode(n.body, n.type === T.VOICE_V1 ? 1 : 2);
 		} catch (err) {
 			console.log('voice', err.message);
 		}
@@ -646,6 +646,11 @@ export function fileOf(n) {
 		data = n.body;
 		ext = { codec2: 'c2', opus: 'opus' }[audioInfo(n.body)?.format] ?? 'bin';
 		break;
+	case T.VOICE_V1:
+		// told by its name, as its bytes don't
+		data = n.body;
+		ext = 'v1.voice';
+		break;
 	case T.VOICE:
 		data = n.body;
 		ext = 'voice';
@@ -768,6 +773,7 @@ function leaf(n, key = null) {
 		return picture(n, n.body, 'avatar', key);
 	case T.AUDIO:
 		return audioPart(n, key);
+	case T.VOICE_V1:
 	case T.VOICE:
 		return voicePart(n, key);
 	case T.MIME:

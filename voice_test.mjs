@@ -1,11 +1,12 @@
 // Tests for voice.js. Run with: node voice_test.mjs
 // Both modules code a synthetic voice and decode each other's, any first
 // bytes are what a lower bitrate gives, the decoder refuses what it can't
-// take, VOICE's own example decodes as on its page, the worker's side
-// answers, and a Voice goes into a post and back as it is.
+// take, VOICE's own example decodes as on its page, and that of v1 by the
+// module of v1, the worker's side answers, and a Voice of either goes into a
+// post and back as it is.
 
 import { readFile } from 'node:fs/promises';
-import { loadVoice, voiceServer, wav, bitrateOf, bitrateAt, stepOf, peel, louder, RATES, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX } from './voice.js';
+import { loadVoice, loadVoiceV1, voiceServer, wav, bitrateOf, bitrateAt, stepOf, peel, louder, RATES, BITRATE_MIN, BITRATE_MAX, BITRATE_STEPS, BITRATE_DEFAULT, SECONDS_MAX } from './voice.js';
 import { attachment, compose } from './sender.js';
 import { fileOf } from './render.js';
 import * as R from './records.js';
@@ -94,6 +95,14 @@ for (const rate of RATES) {
 const example = new Uint8Array(await readFile(new URL('./examples/audio/test.voice', import.meta.url)));
 const decoded = voices[48000].decode(example);
 check('the example at 48000', decoded.length, 59039);
+// the same coded by VOICE v1, which only its own module may decode: v2 takes
+// some voices of v1 for its own and makes noise of them
+const voiceV1 = await loadVoiceV1(await readFile(new URL('./voice_v1_48000.wasm', import.meta.url)));
+const exampleV1 = new Uint8Array(await readFile(new URL('./examples/audio/test_v1.voice', import.meta.url)));
+const peak = (samples) => samples.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+check('the example sounds', peak(decoded) > 0.01 && peak(decoded) < 1, true);
+check('the example of v1', voiceV1.decode(exampleV1).length, 59039);
+check('the example of v1 sounds', peak(voiceV1.decode(exampleV1)) > 0.01 && peak(voiceV1.decode(exampleV1)) < 1, true);
 check('the example at 44100', Math.abs(voices[44100].decode(example).length / 44100 - 59039 / 48000) < 0.01, true);
 check('the example peeled to 500 bit/s', voices[48000].decode(example.subarray(0, Math.floor(500 * 59039 / 48000 / 8))).length, 59039);
 // the same samples from a module used for another voice before
@@ -121,6 +130,15 @@ check('the example again', again.every((x, i) => x === decoded[i]), true);
 	check('server: a rate it lacks', typeof (await answer({ encode: samples, rate: 16000, bitrate: 500 })).failed, 'string');
 	const fresh = voiceServer(async (rate) => voices[rate]);
 	check('server: decodes at 48000 when none is loaded', (await fresh({ decode: example })).seconds, 59039 / 48000);
+	// a voice of v1 by its own module, loaded only when the first one comes
+	let loadedV1 = 0;
+	const both = voiceServer(async (rate) => voices[rate], async () => (++loadedV1, voiceV1));
+	await both({ decode: example, version: 2 });
+	check('server: v1 unloaded until needed', loadedV1, 0);
+	for (let i = 0; i < 2; ++i)
+		check('server: decodes a voice of v1', hex((await both({ decode: exampleV1, version: 1 })).wav), hex(wav(voiceV1.decode(exampleV1), 48000)));
+	check('server: v1 loaded once', loadedV1, 1);
+	check('server: v2 after v1', hex((await both({ decode: example, version: 2 })).wav), hex(wav(voices[48000].decode(example), 48000)));
 	check('server: nothing asked', (await fresh({})).failed, 'nothing asked');
 }
 
@@ -137,13 +155,17 @@ check('the example again', again.every((x, i) => x === decoded[i]), true);
 
 // as a post part: a Voice record, never told by its bytes
 {
-	const part = attachment(example, { voice: true });
+	const part = attachment(example, { voice: 2 });
 	check('attached as a Voice', part[0], R.T.VOICE);
 	check('without voice, not a Voice', attachment(example)[0], R.T.MIME);
 	const parsed = R.parse(compose({ kind: 'message', parts: [part] }));
 	check('a Voice in a post', parsed[0].type, R.T.VOICE);
 	check('as it was', hex(parsed[0].body), hex(example));
-	check('saved as .voice', fileOf(parsed[0]).name.endsWith('.voice'), true);
+	check('saved as .voice', /^[0-9a-f]+\.voice$/.test(fileOf(parsed[0]).name), true);
+	const old = R.parse(compose({ kind: 'message', parts: [attachment(exampleV1, { voice: 1 })] }))[0];
+	check('a Voice of v1 in a post', old.type, R.T.VOICE_V1);
+	check('of v1 as it was', hex(old.body), hex(exampleV1));
+	check('of v1 saved as .v1.voice', /^[0-9a-f]+\.v1\.voice$/.test(fileOf(old).name), true);
 }
 
 console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);

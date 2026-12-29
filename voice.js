@@ -1,11 +1,15 @@
 // Glue for the VOICE WebAssembly modules (voice_*.wasm, copied as they are
-// from https://github.com/xdsopl/voice, v1): a harmonic speech codec for
+// from https://github.com/xdsopl/voice, v2): a harmonic speech codec for
 // store and forward, a few hundred bits per second up to a few thousand.
 // The coded voice has no header: the Voice record (SPEC.md) says what its
 // bytes are. Any first bytes of it are what an encoder at a lower bitrate
 // writes. Each module holds one voice at a time, up to SECONDS_MAX.
 // The page codes and decodes through voiceWorker(), in voice_worker.js,
 // as a minute takes seconds; voiceServer() is what the worker runs.
+// VOICE v1 (voice_v1_48000.wasm, the same functions) is kept only to decode
+// the voices sent before v2, which their record tells; nothing is coded with
+// it. It goes, with loadVoiceV1() and what uses it, once Rattlechan v1 is
+// released (Open items in CLAUDE.md).
 
 import { instantiate } from './wasm.js';
 
@@ -63,14 +67,23 @@ export async function loadVoice(rate, source) {
 	};
 }
 
+// the module of VOICE v1, to decode with, at 48000 only, as a voice decodes
+// at any rate
+export const loadVoiceV1 = (source) => loadVoice(48000, source ?? new URL('./voice_v1_48000.wasm', import.meta.url));
+
 // The worker's side: answer(request) for
 //   { encode: samples, rate, bitrate }  -> { bytes } (null without a voice)
-//   { decode: bytes }                   -> { seconds, wav } (null when refused)
+//   { decode: bytes, version }          -> { seconds, wav } (null when refused)
 // or { failed: message }. Each module is loaded once, by load(rate); a
 // voice is decoded by one already loaded, as each holds tens of MB, else
-// by the one for 48000.
-export function voiceServer(load = loadVoice) {
+// by the one for 48000, and one of version 1 by its own, by loadV1().
+export function voiceServer(load = loadVoice, loadV1 = loadVoiceV1) {
 	const loaded = new Map();
+	let v1 = null;
+	const voiceV1 = () => v1 ??= loadV1().catch((err) => {
+		v1 = null;
+		throw err;
+	});
 	const voiceFor = (rate) => {
 		if (!loaded.has(rate))
 			loaded.set(rate, load(rate).catch((err) => {
@@ -84,7 +97,7 @@ export function voiceServer(load = loadVoice) {
 			if (req.encode)
 				return { bytes: (await voiceFor(req.rate)).encode(req.encode, req.bitrate) };
 			if (req.decode) {
-				const v = await (loaded.values().next().value ?? voiceFor(48000));
+				const v = await (req.version === 1 ? voiceV1() : loaded.values().next().value ?? voiceFor(48000));
 				const samples = v.decode(req.decode);
 				return samples ? { seconds: samples.length / v.rate, wav: wav(samples, v.rate) } : { seconds: 0, wav: null };
 			}
@@ -97,8 +110,8 @@ export function voiceServer(load = loadVoice) {
 
 // The page's side: one worker (voice_worker.js), started when first asked
 // and again after it failed. encode(samples, rate, bitrate) resolves to the
-// coded bytes or null, decode(bytes) to { seconds, wav } or null; both
-// reject when the worker fails. The samples are copied, so they stay.
+// coded bytes or null, decode(bytes, version) to { seconds, wav } or
+// null; both reject when the worker fails. The samples are copied, so they stay.
 let worker = null;
 const pending = new Map();
 let nextId = 0;
@@ -131,8 +144,8 @@ function ask(req, transfer = []) {
 
 export const voiceWorker = Object.freeze({
 	encode: async (samples, rate, bitrate) => (await ask({ encode: samples, rate, bitrate })).bytes,
-	decode: async (bytes) => {
-		const r = await ask({ decode: bytes });
+	decode: async (bytes, version = 2) => {
+		const r = await ask({ decode: bytes, version });
 		return r.wav ? { seconds: r.seconds, wav: r.wav } : null;
 	},
 });

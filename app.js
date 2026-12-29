@@ -2813,7 +2813,7 @@ $('record-voice').onclick = async () => {
 	}
 	$('record-info').textContent = t('voice.coding');
 	try {
-		const a = { type: '', name: '', voice: true };
+		const a = { type: '', name: '', voice: 2 };
 		await encodeVoice(a, louder(samples.subarray(0, Math.min(samples.length, VOICE_SECONDS_MAX * rec.rate))).samples, rec.rate);
 		voiceAt(a, voiceBitrate());
 		if (attachments.length >= FILES_MAX)
@@ -2879,7 +2879,7 @@ function voiceListen(a) {
 	const b = view.el('button.small', t('station.listen'));
 	let player = null, url = null, done = null, busy = false;
 	const decoded = async (bytes) => {
-		const got = await voiceWorker.decode(bytes);
+		const got = await voiceWorker.decode(bytes, a.voice);
 		if (!got)
 			throw new Error(t('voice.decoder_refuses'));
 		return URL.createObjectURL(new Blob([got.wav], { type: 'audio/wav' }));
@@ -2934,13 +2934,15 @@ function voiceListen(a) {
 // brings the original back. A HEIC photo always becomes one, where the
 // browser decodes it (heicInfo); elsewhere it stays a file, and
 // describeFile() says so. A coded voice can't be told by its bytes: a
-// file named .voice that the decoder takes goes as a Voice.
+// file named .voice that the decoder takes goes as a Voice, one named
+// .v1.voice, as those of VOICE v1 are saved, as one of that version.
 async function attachFile(f) {
 	if (/\.voice$/i.test(f.name)) {
 		const bytes = new Uint8Array(await f.arrayBuffer());
-		const got = await voiceWorker.decode(bytes);
+		const version = /\.v1\.voice$/i.test(f.name) ? 1 : 2;
+		const got = await voiceWorker.decode(bytes, version);
 		if (got)
-			return { bytes, type: '', name: '', voice: true, seconds: got.seconds };
+			return { bytes, type: '', name: '', voice: version, seconds: got.seconds };
 	}
 	const file = { bytes: trimmed(new Uint8Array(await f.arrayBuffer())), type: f.type, name: fileName(f.name) };
 	const a = { ...file, original: file, budget: null };
@@ -4276,7 +4278,8 @@ $('parked-one-at-a-time').onchange = () => setOneAtATime($('parked-one-at-a-time
 // parent in hex, each file as { bytes, type, name, budget, original,
 // voice, seconds } with the bytes in base64, original, the picture before
 // it was made smaller, only when it was, and voice and seconds only for a
-// Voice (its samples stay behind, so its bitrate stays as it was).
+// Voice (its samples stay behind, so its bitrate stays as it was), voice
+// being the version of VOICE, and true in drafts from before v2, for v1.
 const drafts = async () => (await store.getData('drafts'))?.drafts ?? [];
 const setDrafts = (list) => store.putData('drafts', { drafts: list });
 
@@ -4329,7 +4332,7 @@ async function openDraft(d) {
 	const file = (x) => {
 		const now = { bytes: fromBase64(x.bytes), type: x.type, name: x.name };
 		const original = x.original ? { bytes: fromBase64(x.original.bytes), type: x.original.type, name: x.original.name } : now;
-		return { ...now, original, budget: x.budget, voice: x.voice, seconds: x.seconds };
+		return { ...now, original, budget: x.budget, voice: x.voice === true ? 1 : x.voice, seconds: x.seconds };
 	};
 	clearForm();
 	if ([...$('signer').options].some((o) => o.value === d.signer))

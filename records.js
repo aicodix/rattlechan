@@ -46,7 +46,8 @@ export const T = Object.freeze({
 	AUDIO: 0x50,
 	PICTURE: 0x51,
 	AVATAR: 0x52,
-	VOICE: 0x53,
+	VOICE_V1: 0x53,
+	VOICE: 0x54,
 	MIME: 0xEF,
 });
 
@@ -956,8 +957,9 @@ export const wind = ({ direction, speed }) => fixed(T.WIND, intBytes(direction, 
 export const audio = (bytes) => record(T.AUDIO, bytesOf(bytes, undefined, 'audio'));
 export const picture = (bytes) => record(T.PICTURE, bytesOf(bytes, undefined, 'picture'));
 export const avatar = (bytes) => record(T.AVATAR, bytesOf(bytes, undefined, 'avatar'));
-// a coded voice of VOICE v1 as its encoder wrote it (SPEC.md, Voice)
-export const voice = (bytes) => record(T.VOICE, bytesOf(bytes, undefined, 'voice'));
+// a coded voice of VOICE v2 as its encoder wrote it, or of v1, whose type is
+// only there for the voices coded before v2 (SPEC.md, Voice)
+export const voice = (bytes, version = 2) => record(version === 1 ? T.VOICE_V1 : T.VOICE, bytesOf(bytes, undefined, 'voice'));
 
 export function mime(type, name, content) {
 	const halves = type.split('/');

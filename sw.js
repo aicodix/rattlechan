@@ -75,6 +75,7 @@ const FILES = [
 	'robusto_encoder_48000.wasm',
 	'voice_44100.wasm',
 	'voice_48000.wasm',
+	'voice_v1_48000.wasm',
 ];
 
 // every file, fetched past the browser's HTTP cache

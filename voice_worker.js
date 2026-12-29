@@ -1,6 +1,6 @@
 // Worker running the VOICE modules off the main thread (voice.js,
 // voiceServer()): messages in are { id, encode, rate, bitrate } or
-// { id, decode }, answered with the same id; a WAV file is handed over,
+// { id, decode, version }, answered with the same id; a WAV file is handed over,
 // not copied.
 
 import { voiceServer } from './voice.js';
