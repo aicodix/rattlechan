@@ -731,16 +731,15 @@ function ask(title, lines, yes) {
 }
 
 // The buttons that save a part. Galleries can't show a PHOTO, so it has
-// two: as a PNG with its bytes in it, and as those bytes alone; they say
+// two: embedded in a PNG drawn of it, and as its bytes alone; they say
 // so when it is of an old version and coded anew.
 function saveButton(n, key) {
 	const f = fileOf(n);
 	if (pictureInfo(f.data)?.type !== PHOTO_TYPE)
 		return saving(trusted(key) ? t('save.save') : t('save.ask'), key, () => f);
 	const old = isOldPhoto(f.data);
-	const as = (format, ext) => saving(`${old ? t('save.as_recoded', { format }) : t('save.as', { format })}${trusted(key) ? '' : '…'}`, key,
-		() => photoFile(f.data, n.fileName ?? '', ext));
-	return el('span', as('PNG', 'png'), ' ', as('.photo', 'photo'));
+	const as = (label, ext) => saving(`${label}${trusted(key) ? '' : '…'}`, key, () => photoFile(f.data, n.fileName ?? '', ext));
+	return el('span', as(old ? t('save.png_recoded') : t('save.png'), 'png'), ' ', as(old ? t('save.photo_recoded') : t('save.photo'), 'photo'));
 }
 
 // A button saving the file make() gives: right away under a trusted key's
