@@ -634,7 +634,8 @@ const EXTENSIONS = Object.freeze({
 // own name; everything else is named by the BLAKE2s-256 of the file, hex,
 // with the extension of its type. Pictures and audio are saved as they
 // came, a Codec2 file as .c2, Opus in Ogg as .opus and a Voice as .voice.
-// A PHOTO is given as it came too; saveButton() makes the files of it.
+// A PHOTO and a Voice of v1 are given as they came too; saveButton() makes
+// the files of them.
 export function fileOf(n) {
 	let data, ext;
 	switch (n.type) {
@@ -696,6 +697,19 @@ async function photoFile(data, name, ext) {
 	return { name: `${stem}.png`, data: withPhoto(new Uint8Array(await blob.arrayBuffer()), data) };
 }
 
+// A Voice of VOICE v1 as a file: coded anew as v2, in as many bytes, as v1
+// goes once Rattlechan v1 is released, and named by its hash; as it came,
+// .v1.voice, when that fails, so it can always be saved
+async function voiceFile(n) {
+	let data = null;
+	try {
+		data = await voiceWorker.recode(n.body);
+	} catch (err) {
+		console.log('voice', err.message);
+	}
+	return data ? { name: `${hex(blake2s(data))}.voice`, data } : fileOf(n);
+}
+
 function download(f) {
 	const a = el('a');
 	a.href = URL.createObjectURL(new Blob([f.data], { type: 'application/octet-stream' }));
@@ -732,8 +746,11 @@ function ask(title, lines, yes) {
 
 // The buttons that save a part. Galleries can't show a PHOTO, so it has
 // two: embedded in a PNG drawn of it, and as its bytes alone; they say
-// so when it is of an old version and coded anew.
+// so when it is of an old version and coded anew, as does the one of a
+// Voice of v1.
 function saveButton(n, key) {
+	if (n.type === T.VOICE_V1)
+		return saving(`${t('save.voice_recoded')}${trusted(key) ? '' : '…'}`, key, () => voiceFile(n));
 	const f = fileOf(n);
 	if (pictureInfo(f.data)?.type !== PHOTO_TYPE)
 		return saving(trusted(key) ? t('save.save') : t('save.ask'), key, () => f);

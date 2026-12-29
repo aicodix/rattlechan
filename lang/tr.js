@@ -526,6 +526,7 @@ export default {
 	'save.png_recoded': 'PHOTO v3 olarak yeniden kodlayıp PNG içine gömülü kaydet',
 	'save.photo': '.photo olarak kaydet',
 	'save.photo_recoded': 'PHOTO v3 olarak yeniden kodlayıp .photo olarak kaydet',
+	'save.voice_recoded': 'VOICE v2 olarak yeniden kodlayıp .voice olarak kaydet',
 	'save.stranger_title': 'Bir yabancıdan gelen dosya kaydedilsin mi?',
 	'save.untrusted_key': 'Güvenmediğiniz bir anahtarla imzalanmış.',
 	'save.no_key': 'Güvendiğiniz hiçbir anahtar onu imzalamadı.',

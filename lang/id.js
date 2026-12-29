@@ -526,6 +526,7 @@ export default {
 	'save.png_recoded': 'Simpan tertanam dalam PNG, dikodekan ulang sebagai PHOTO v3',
 	'save.photo': 'Simpan sebagai .photo',
 	'save.photo_recoded': 'Simpan sebagai .photo, dikodekan ulang sebagai PHOTO v3',
+	'save.voice_recoded': 'Simpan sebagai .voice, dikodekan ulang sebagai VOICE v2',
 	'save.stranger_title': 'Simpan berkas dari orang tak dikenal?',
 	'save.untrusted_key': 'Berkas ini ditandatangani kunci yang tidak Anda percayai.',
 	'save.no_key': 'Tidak ada kunci yang Anda percayai yang menandatanganinya.',

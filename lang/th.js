@@ -525,6 +525,7 @@ export default {
 	'save.png_recoded': 'บันทึกโดยฝังใน PNG และแปลงใหม่เป็น PHOTO v3',
 	'save.photo': 'บันทึกเป็น .photo',
 	'save.photo_recoded': 'บันทึกเป็น .photo โดยแปลงใหม่เป็น PHOTO v3',
+	'save.voice_recoded': 'บันทึกเป็น .voice โดยแปลงใหม่เป็น VOICE v2',
 	'save.stranger_title': 'บันทึกไฟล์จากคนแปลกหน้าไหม',
 	'save.untrusted_key': 'ไฟล์นี้ลงนามด้วยคีย์ที่คุณไม่เชื่อถือ',
 	'save.no_key': 'ไม่มีคีย์ที่คุณเชื่อถือลงนามไฟล์นี้',

@@ -528,6 +528,7 @@ export default {
 	'save.png_recoded': 'Save embedded in PNG, recoded as PHOTO v3',
 	'save.photo': 'Save as .photo',
 	'save.photo_recoded': 'Save as .photo, recoded as PHOTO v3',
+	'save.voice_recoded': 'Save as .voice, recoded as VOICE v2',
 	'save.stranger_title': 'Save a file from a stranger?',
 	'save.untrusted_key': "It is signed by a key you don't trust.",
 	'save.no_key': 'No key you trust signed it.',

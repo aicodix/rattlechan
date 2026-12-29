@@ -139,6 +139,17 @@ check('the example again', again.every((x, i) => x === decoded[i]), true);
 		check('server: decodes a voice of v1', hex((await both({ decode: exampleV1, version: 1 })).wav), hex(wav(voiceV1.decode(exampleV1), 48000)));
 	check('server: v1 loaded once', loadedV1, 1);
 	check('server: v2 after v1', hex((await both({ decode: example, version: 2 })).wav), hex(wav(voices[48000].decode(example), 48000)));
+	// a voice of v1 coded anew as v2, in as many bytes, to save it
+	for (const n of [exampleV1.length, 150, 20]) {
+		const old = exampleV1.subarray(0, n);
+		const { bytes } = await both({ recode: old });
+		check(`server: ${n} bytes of v1 as v2, no larger`, bytes.length > 0 && bytes.length <= n, true);
+		const [was, is] = [voiceV1.decode(old), voices[48000].decode(bytes)];
+		const rms = (s) => Math.sqrt(s.reduce((sum, x) => sum + x * x, 0) / s.length);
+		check(`server: ${n} bytes of v1 as v2, its length`, is.length, was.length);
+		check(`server: ${n} bytes of v1 as v2, about as loud`, Math.abs(rms(is) / rms(was) - 1) < 0.25, true);
+	}
+	check('server: v1 refused, not recoded', (await both({ recode: exampleV1.subarray(0, 1) })).bytes, null);
 	check('server: nothing asked', (await fresh({})).failed, 'nothing asked');
 }
 

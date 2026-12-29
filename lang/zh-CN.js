@@ -524,6 +524,7 @@ export default {
 	'save.png_recoded': '重新编码为 PHOTO v3，嵌入 PNG 保存',
 	'save.photo': '保存为 .photo',
 	'save.photo_recoded': '重新编码为 PHOTO v3，保存为 .photo',
+	'save.voice_recoded': '重新编码为 VOICE v2，保存为 .voice',
 	'save.stranger_title': '保存来自陌生人的文件？',
 	'save.untrusted_key': '它由你不信任的密钥签名。',
 	'save.no_key': '没有你信任的密钥签署它。',

@@ -526,6 +526,7 @@ export default {
 	"save.png_recoded": "Enregistrer intégrée dans un PNG, réencodée en PHOTO v3",
 	"save.photo": "Enregistrer en .photo",
 	"save.photo_recoded": "Enregistrer en .photo, réencodée en PHOTO v3",
+	"save.voice_recoded": "Enregistrer en .voice, réencodée en VOICE v2",
 	"save.stranger_title": "Enregistrer un fichier d'un inconnu ?",
 	"save.untrusted_key": "Il est signé par une clé à laquelle vous ne faites pas confiance.",
 	"save.no_key": "Aucune clé de confiance ne l'a signé.",

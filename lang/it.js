@@ -526,6 +526,7 @@ export default {
 	"save.png_recoded": "Salva incorporata in PNG, ricodificata come PHOTO v3",
 	"save.photo": "Salva come .photo",
 	"save.photo_recoded": "Salva come .photo, ricodificata come PHOTO v3",
+	"save.voice_recoded": "Salva come .voice, ricodificata come VOICE v2",
 	"save.stranger_title": "Salvare un file da uno sconosciuto?",
 	"save.untrusted_key": "È firmato da una chiave di cui non ti fidi.",
 	"save.no_key": "Nessuna chiave di cui ti fidi l'ha firmato.",

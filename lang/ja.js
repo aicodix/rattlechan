@@ -525,6 +525,7 @@ export default {
 	'save.png_recoded': 'PHOTO v3に再符号化し、PNGに埋め込んで保存',
 	'save.photo': '.photoとして保存',
 	'save.photo_recoded': 'PHOTO v3に再符号化して.photoとして保存',
+	'save.voice_recoded': 'VOICE v2に再符号化して.voiceとして保存',
 	'save.stranger_title': '知らない相手からのファイルを保存しますか？',
 	'save.untrusted_key': '信頼していない鍵で署名されています。',
 	'save.no_key': '信頼している鍵は署名していません。',

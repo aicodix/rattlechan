@@ -73,7 +73,7 @@ Early. The protocol is a v0 draft in [SPEC.md](SPEC.md) and will change while th
 * [robusto.js](robusto.js): glue for the ROBUSTO modules: picking a mode, encoding frames and pings to audio, and a streaming decoder that turns samples into events and measures the channel for listen before talk
 * [voice_44100.wasm](voice_44100.wasm), [voice_48000.wasm](voice_48000.wasm): the [VOICE](https://github.com/xdsopl/voice) modules, copied as they are from its root at commit 3edfb40 (v2)
 * [voice_v1_48000.wasm](voice_v1_48000.wasm): the one for 48000 at commit d6d24b3 (v1), only to decode the voices sent before v2, until Rattlechan v1 is released
-* [voice.js](voice.js), [voice_worker.js](voice_worker.js): glue for the VOICE modules: coding a recording at a bitrate, decoding a Voice, and a WAV file to play it, in a worker so the page never waits
+* [voice.js](voice.js), [voice_worker.js](voice_worker.js): glue for the VOICE modules: coding a recording at a bitrate, decoding a Voice, coding one of v1 anew as v2 to save it, and a WAV file to play it, in a worker so the page never waits
 * [voice_test.mjs](voice_test.mjs): both modules code a voice and decode each other's, peeling, refusals, VOICE's own example, that of v1 and the worker's answers, run with `node voice_test.mjs`
 * [photo.wasm](photo.wasm): the [PHOTO](https://github.com/xdsopl/photo) module, copied as it is from its root at commit a5c26e4 (v3)
 * [photo_v1.wasm](photo_v1.wasm): the same at commit 2b94aa7 (v1), only to decode the photos sent before v2, until Rattlechan v1 is released
