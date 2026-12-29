@@ -58,12 +58,15 @@ check('MiB', bytes(3 * 1048576), '3.0 MiB');
 	const png = Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 128, 0, 0, 0, 128, 8, 6, 0, 0, 0, 0, 0, 0, 0);
 	check('Avatar, a PNG', fileOf(part(R.avatar(png))).name, `${hex(blake2s(png))}.png`);
 	check('Picture, a PNG', fileOf(part(R.picture(png))).name, `${hex(blake2s(png))}.png`);
-	// a PHOTO is saved as it came, as .photo
+	// a PHOTO is saved as a PNG made of it, named by the PHOTO's own hash
 	const photo = new Uint8Array(await readFile(new URL('examples/pictures/photo.photo', import.meta.url)));
 	const saved = fileOf(part(R.picture(photo)));
-	check('Picture, a PHOTO', saved.name, `${hex(blake2s(photo))}.photo`);
-	check('Picture, a PHOTO as it came', hex(saved.data) === hex(photo), true);
-	check('Avatar, a PHOTO', fileOf(part(R.avatar(photo))).name, `${hex(blake2s(photo))}.photo`);
+	check('Picture, a PHOTO', saved.name, `${hex(blake2s(photo))}.png`);
+	check('Picture, a PHOTO to make a PNG of', saved.photo, true);
+	check('Picture, a PHOTO with its bytes', hex(saved.data) === hex(photo), true);
+	check('Avatar, a PHOTO', fileOf(part(R.avatar(photo))).name, `${hex(blake2s(photo))}.png`);
+	check('a PNG as it came', fileOf(part(R.picture(png))).photo, undefined);
+	check('MIME of image/x-photo as it came', fileOf(part(R.mime('image/x-photo', '', photo))).name, `${hex(blake2s(photo))}.photo`);
 	// a JPEG XL by its bytes: a codestream of 128x128, its metadata all default
 	const jxl = Uint8Array.of(0xFF, 0x0A, 0x5F, 0x02, 0, 0, 0, 0);
 	check('Picture, a JPEG XL', fileOf(part(R.picture(jxl))).name, `${hex(blake2s(jxl))}.jxl`);

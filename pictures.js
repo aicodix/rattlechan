@@ -396,6 +396,64 @@ function photo(b) {
 	return { type: PHOTO_TYPE, width, height, animated: false };
 }
 
+// A PHOTO saved as a PNG, so galleries show it, keeps its bytes in a chunk
+// of its own right after IHDR, as Assempix writes them too: phTO, by its
+// letters ancillary (others ignore it), private, and unsafe to copy, so an
+// editor that changes the pixels has to drop it. Only PHOTO v3 goes in or
+// comes out: PHOTO v1 and v2 are never kept in a PNG.
+const PHOTO_CHUNK = 'phTO';
+const PNG_IHDR_END = 33;
+
+// CRC-32 as PNG has it, over a chunk's type and data
+function crc32(b) {
+	let crc = ~0;
+	for (const v of b) {
+		crc ^= v;
+		for (let i = 0; i < 8; ++i)
+			crc = crc >>> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+	}
+	return ~crc >>> 0;
+}
+
+const isPhotoV3 = (b) => b[0] === 0x42 && photo(b) !== null;
+
+// a PNG file with the bytes of the PHOTO it was drawn from in it
+export function withPhoto(file, bytes) {
+	if (!png(file) || !isPhotoV3(bytes))
+		throw new RangeError('expected a PNG and a PHOTO v3');
+	const chunk = new Uint8Array(12 + bytes.length);
+	const view = new DataView(chunk.buffer);
+	view.setUint32(0, bytes.length);
+	for (let i = 0; i < 4; ++i)
+		chunk[4 + i] = PHOTO_CHUNK.charCodeAt(i);
+	chunk.set(bytes, 8);
+	view.setUint32(8 + bytes.length, crc32(chunk.subarray(4, 8 + bytes.length)));
+	const out = new Uint8Array(file.length + chunk.length);
+	out.set(file.subarray(0, PNG_IHDR_END));
+	out.set(chunk, PNG_IHDR_END);
+	out.set(file.subarray(PNG_IHDR_END), PNG_IHDR_END + chunk.length);
+	return out;
+}
+
+// the bytes of the PHOTO a PNG file was drawn from, or null if it has none
+// before its pixels, or damaged ones
+export function photoWithin(b) {
+	const info = png(b);
+	if (!info || info.animated)
+		return null;
+	for (let p = 8; p + 12 <= b.length;) {
+		const type = ascii(b, p + 4, p + 8), end = p + 8 + be32(b, p);
+		if (type === 'IDAT' || type === 'IEND' || end + 4 > b.length)
+			return null;
+		if (type === PHOTO_CHUNK) {
+			const bytes = b.subarray(p + 8, end);
+			return isPhotoV3(bytes) && crc32(b.subarray(p + 4, end)) === be32(b, end) ? bytes.slice() : null;
+		}
+		p = end + 4;
+	}
+	return null;
+}
+
 // A WebP file without the bytes after its RIFF container, so they never
 // go on the air; any other file as it is
 export const trimmed = (b) => webpSize(b) ? b.subarray(0, riffLength(b)) : b;

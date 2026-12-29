@@ -3,9 +3,9 @@
 
 import { T, decodeText, isText, TEXT_TABLE, audioInfo, avatarCheck, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO } from './records.js';
 import { blake2s } from './blake2s.js';
-import { pictureInfo, small, huge, decodedBytes, FORMATS, warnMax, PHOTO_TYPE } from './pictures.js';
+import { pictureInfo, small, huge, decodedBytes, FORMATS, warnMax, PHOTO_TYPE, SHOWN_PIXELS, withPhoto } from './pictures.js';
 import { voiceWorker, bitrateOf } from './voice.js';
-import { photoWorker, DECODED_MAX } from './photo.js';
+import { photoWorker, isOldPhoto, DECODED_MAX } from './photo.js';
 import { t, locale, decimal } from './i18n.js';
 import { PING } from './robusto.js';
 
@@ -634,13 +634,18 @@ const EXTENSIONS = Object.freeze({
 // own name; everything else is named by the BLAKE2s-256 of the file, hex,
 // with the extension of its type. Pictures and audio are saved as they
 // came, a Codec2 file as .c2, Opus in Ogg as .opus and a Voice as .voice.
+// Only a PHOTO, which galleries can't show, is saved as a PNG named by the
+// PHOTO's hash, as each browser makes another PNG: then photo is set, and
+// photoPng() makes it of data.
 export function fileOf(n) {
 	let data, ext;
 	switch (n.type) {
 	case T.PICTURE:
 	case T.AVATAR:
 		data = n.body;
-		ext = EXTENSIONS[pictureInfo(n.body)?.type] ?? 'bin';
+		if (pictureInfo(data)?.type === PHOTO_TYPE)
+			return { name: `${hex(blake2s(data))}.png`, data, photo: true };
+		ext = EXTENSIONS[pictureInfo(data)?.type] ?? 'bin';
 		break;
 	case T.AUDIO:
 		data = n.body;
@@ -665,6 +670,19 @@ export function fileOf(n) {
 		return null;
 	}
 	return { name: `${hex(blake2s(data))}.${ext}`, data };
+}
+
+// A PHOTO as the PNG to save, its own bytes in it, so whoever picks it in
+// Compose again, or in Shredpix, sends the same ones; one of PHOTO v1 or v2
+// as a PNG only, as those go once Rattlechan v1 is released. One beyond the
+// warning (huge()) is drawn of its coarser levels, a megapixel at most, as
+// nobody was asked for the memory; its bytes are whole all the same.
+async function photoPng(data) {
+	const blob = await photoWorker.drawable(data, huge(pictureInfo(data)) ? SHOWN_PIXELS : DECODED_MAX);
+	if (!blob)
+		throw new Error(t('photo.decoder_refuses'));
+	const png = new Uint8Array(await blob.arrayBuffer());
+	return isOldPhoto(data) ? png : withPhoto(png, data);
 }
 
 function download(f) {
@@ -715,13 +733,24 @@ function saveButton(n, key) {
 				t('save.harm'),
 			], t('save.continue')))
 				return;
-			if (!await ask(t('save.sure_title'), [
-				`${f.name}, ${bytes(f.data.length)}`,
-				t('save.proves_nothing'),
-			], t('save.save_file')))
-				return;
 		}
-		download(f);
+		let data = f.data;
+		if (f.photo) {
+			b.disabled = true;
+			try {
+				data = await photoPng(data);
+			} catch {
+				b.replaceWith(el('span.bad', t('post.cant_show', { what: t('post.picture') })));
+				return;
+			}
+			b.disabled = false;
+		}
+		if (!sure && !await ask(t('save.sure_title'), [
+			`${f.name}, ${bytes(data.length)}`,
+			t('save.proves_nothing'),
+		], t('save.save_file')))
+			return;
+		download({ name: f.name, data });
 	};
 	return b;
 }

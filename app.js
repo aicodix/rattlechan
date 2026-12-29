@@ -16,7 +16,7 @@ import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
 import { channel as lbtChannel, backoff } from './lbt.js';
 import { posts as treePosts, conversations, boards, chat, replyKey, repeatable, REPEAT_DAYS } from './tree.js';
-import { pictureInfo, heicInfo, huge, trimmed, FORMATS, PHOTO_TYPE } from './pictures.js';
+import { pictureInfo, heicInfo, huge, trimmed, photoWithin, FORMATS, PHOTO_TYPE } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
 import { simd } from './wasm.js';
@@ -1286,6 +1286,7 @@ function keyCard(k) {
 			return;
 		try {
 			let bytes = trimmed(new Uint8Array(await f.arrayBuffer()));
+			bytes = photoWithin(bytes) ?? bytes;
 			const heic = heicInfo(bytes);
 			const pic = pictureInfo(bytes) ?? heic;
 			if (!pic)
@@ -2694,6 +2695,9 @@ function photoPicker(a, what) {
 // whether a picture has no more pixels than a photo is made of
 const photoSized = (pic) => photoSize(pic.width, pic.height).join('x') === `${pic.width}x${pic.height}`;
 
+// what a file is called once it is a PHOTO
+const photoName = (name) => fileName(name.replace(/\.[a-z0-9]+$/, '') + '.photo');
+
 // An attachment as a PHOTO of a budget of bytes, the first bytes of the
 // one coded once (coded), or the original with null
 async function resize(a, budget) {
@@ -2702,7 +2706,7 @@ async function resize(a, budget) {
 		return;
 	}
 	const { bytes } = await coded(a);
-	Object.assign(a, { bytes: bytes.slice(0, budget), type: PHOTO_TYPE, name: a.original.name && fileName(a.original.name.replace(/\.[a-z0-9]+$/, '') + '.photo'), budget });
+	Object.assign(a, { bytes: bytes.slice(0, budget), type: PHOTO_TYPE, name: a.original.name && photoName(a.original.name), budget });
 }
 
 function showAttachments() {
@@ -2931,7 +2935,9 @@ function voiceListen(a) {
 // A file as an attachment. A still picture larger than the budget last
 // chosen (photoBudget), or of more pixels than a photo is made of
 // (photoSize), becomes a PHOTO of that budget right away; the Size picker
-// brings the original back. A HEIC photo always becomes one, where the
+// brings the original back. A PNG saved from a PHOTO, here or by Assempix,
+// is that PHOTO again, its bytes as they were (photoWithin), so no part of
+// it is coded anew. A HEIC photo always becomes one, where the
 // browser decodes it (heicInfo); elsewhere it stays a file, and
 // describeFile() says so. A coded voice can't be told by its bytes: a
 // file named .voice that the decoder takes goes as a Voice, one named
@@ -2944,7 +2950,8 @@ async function attachFile(f) {
 		if (got)
 			return { bytes, type: '', name: '', voice: version, seconds: got.seconds };
 	}
-	const file = { bytes: trimmed(new Uint8Array(await f.arrayBuffer())), type: f.type, name: fileName(f.name) };
+	const bytes = trimmed(new Uint8Array(await f.arrayBuffer())), photo = photoWithin(bytes);
+	const file = photo ? { bytes: photo, type: PHOTO_TYPE, name: photoName(f.name) } : { bytes, type: f.type, name: fileName(f.name) };
 	const a = { ...file, original: file, budget: null };
 	const pic = pictureInfo(file.bytes);
 	const budget = photoBudget();

@@ -18,7 +18,7 @@
 // (photo_test.mjs decodes them).
 
 import { readFile } from 'node:fs/promises';
-import { pictureInfo, heicInfo, trimmed, formatOf, small, huge, decodedBytes, SHOWN_MAX, SHOWN_PIXELS, WARN_MAX, warnMax, PHOTO_TYPE } from './pictures.js';
+import { pictureInfo, heicInfo, trimmed, withPhoto, photoWithin, formatOf, small, huge, decodedBytes, SHOWN_MAX, SHOWN_PIXELS, WARN_MAX, warnMax, PHOTO_TYPE } from './pictures.js';
 
 let checks = 0, failed = 0;
 
@@ -204,6 +204,53 @@ check('PHOTO cut after its header', JSON.stringify(pictureInfo(photoBytes.subarr
 check('PHOTO cut inside its header', pictureInfo(photoBytes.subarray(0, 5)), null);
 check('a PHOTO is no HEIC', heicInfo(photoBytes), null);
 check('trimmed leaves a PHOTO as it is', trimmed(photoBytes), photoBytes);
+// a PHOTO kept in the PNG it is saved as
+{
+	const { crc32 } = await import('node:zlib');
+	const still = await file('examples/pictures/still.png');
+	const same = (a, b) => a !== null && Buffer.compare(a, b) === 0;
+	const saved = withPhoto(still, photoBytes);
+	check('a PNG with a PHOTO is still that PNG', JSON.stringify(pictureInfo(saved)), JSON.stringify(pictureInfo(still)));
+	check('the PHOTO comes out as it was', same(photoWithin(saved), photoBytes), true);
+	check('chunk right after IHDR', Buffer.from(saved.subarray(33, 41)).toString('latin1'), `\0\0${String.fromCharCode(photoBytes.length >> 8, photoBytes.length & 255)}phTO`);
+	const end = 41 + photoBytes.length;
+	if (crc32)
+		check('chunk CRC', Buffer.from(saved).readUInt32BE(end), crc32(saved.subarray(37, end)));
+	check('the rest of the PNG untouched', same(saved.subarray(0, 33), still.subarray(0, 33)) && same(saved.subarray(end + 4), still.subarray(33)), true);
+	check('trimmed leaves it as it is', trimmed(saved), saved);
+	const gray = await file('examples/pictures/gray.photo');
+	check('a gray PHOTO comes out too', same(photoWithin(withPhoto(still, gray)), gray), true);
+	check('a PNG without one', photoWithin(still), null);
+	check('a moving PNG without one', photoWithin(await file('examples/pictures/moving.png')), null);
+	check('a moving PNG is not that PHOTO', photoWithin(withPhoto(await file('examples/pictures/moving.png'), photoBytes)), null);
+	check('no PNG at all', photoWithin(photoBytes), null);
+	const damaged = saved.slice();
+	damaged[60] ^= 1;
+	check('a damaged one stays out', photoWithin(damaged), null);
+	let cut = true;
+	for (let n = 0; n < end + 4; ++n)
+		cut &&= photoWithin(saved.subarray(0, n)) === null;
+	check('a PNG cut short gives none', cut, true);
+	// one after the pixels isn't looked for
+	const late = Buffer.concat([still.subarray(0, -12), saved.subarray(33, end + 4), still.subarray(-12)]);
+	check('one after the pixels stays out', photoWithin(new Uint8Array(late)), null);
+	// PHOTO v1 and v2 neither go in nor come out
+	for (const v of [1, 2]) {
+		const old = await file(`examples/pictures/photo_v${v}.photo`);
+		let refused = false;
+		try {
+			withPhoto(still, old);
+		} catch {
+			refused = true;
+		}
+		check(`PHOTO v${v} is not put in`, refused, true);
+		const chunk = Buffer.concat([Buffer.alloc(4), Buffer.from('phTO'), old, Buffer.alloc(4)]);
+		chunk.writeUInt32BE(old.length);
+		if (crc32)
+			chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+		check(`PHOTO v${v} doesn't come out`, photoWithin(new Uint8Array(Buffer.concat([still.subarray(0, 33), chunk, still.subarray(33)]))), null);
+	}
+}
 // none of the other formats is taken for a PHOTO
 for (const name of ['still.png', 'photo.jpg', 'still.gif', 'still.jxl', 'still.avif', 'photo.heic'])
 	check(`${name} is no PHOTO`, pictureInfo(await file(`examples/pictures/${name}`))?.type === PHOTO_TYPE, false);
