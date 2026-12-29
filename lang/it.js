@@ -522,6 +522,8 @@ export default {
 	"post.animated_format": "{format} animato",
 	"save.save": "Salva",
 	"save.ask": "Salva…",
+	"save.as": "Salva come {format}",
+	"save.as_recoded": "Salva come {format}, ricodificata come PHOTO v3",
 	"save.stranger_title": "Salvare un file da uno sconosciuto?",
 	"save.untrusted_key": "È firmato da una chiave di cui non ti fidi.",
 	"save.no_key": "Nessuna chiave di cui ti fidi l'ha firmato.",

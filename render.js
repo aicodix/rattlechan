@@ -634,17 +634,13 @@ const EXTENSIONS = Object.freeze({
 // own name; everything else is named by the BLAKE2s-256 of the file, hex,
 // with the extension of its type. Pictures and audio are saved as they
 // came, a Codec2 file as .c2, Opus in Ogg as .opus and a Voice as .voice.
-// Only a PHOTO, which galleries can't show, is saved as a PNG named by the
-// PHOTO's hash, as each browser makes another PNG: then photo is set, and
-// photoPng() makes it of data.
+// A PHOTO is given as it came too; saveButton() makes the files of it.
 export function fileOf(n) {
 	let data, ext;
 	switch (n.type) {
 	case T.PICTURE:
 	case T.AVATAR:
 		data = n.body;
-		if (pictureInfo(data)?.type === PHOTO_TYPE)
-			return { name: `${hex(blake2s(data))}.png`, data, photo: true };
 		ext = EXTENSIONS[pictureInfo(data)?.type] ?? 'bin';
 		break;
 	case T.AUDIO:
@@ -672,17 +668,32 @@ export function fileOf(n) {
 	return { name: `${hex(blake2s(data))}.${ext}`, data };
 }
 
-// A PHOTO as the PNG to save, its own bytes in it, so whoever picks it in
-// Compose again, or in Shredpix, sends the same ones; one of PHOTO v1 or v2
-// as a PNG only, as those go once Rattlechan v1 is released. One beyond the
-// warning (huge()) is drawn of its coarser levels, a megapixel at most, as
-// nobody was asked for the memory; its bytes are whole all the same.
-async function photoPng(data) {
-	const blob = await photoWorker.drawable(data, huge(pictureInfo(data)) ? SHOWN_PIXELS : DECODED_MAX);
+// A PHOTO as a file, named name but for its extension, or by its hash:
+// with ext photo its bytes, with png a PNG drawn of them that has them in
+// it, so whoever picks either in Compose again, or the PNG in Shredpix,
+// sends the same ones. One of PHOTO v1 or v2 is coded anew as v3 first, in
+// as many bytes, as the old versions go once Rattlechan v1 is released. One
+// beyond the warning (huge()) is decoded only up to a megapixel, as nobody
+// was asked for the memory; the bytes of one of v3 are whole all the same.
+async function photoFile(data, name, ext) {
+	const max = huge(pictureInfo(data)) ? SHOWN_PIXELS : DECODED_MAX;
+	const refused = () => new Error(t('photo.decoder_refuses'));
+	if (isOldPhoto(data)) {
+		const image = await photoWorker.decode(data, max);
+		if (!image)
+			throw refused();
+		const size = data.length;
+		data = await photoWorker.encode(image, size);
+		if (!data)
+			throw new Error(t('photo.encoder_refuses', { size: `${image.width}x${image.height}`, n: size }));
+	}
+	const stem = name.replace(/\.[^.]*$/, '') || hex(blake2s(data));
+	if (ext === 'photo')
+		return { name: `${stem}.photo`, data };
+	const blob = await photoWorker.drawable(data, max);
 	if (!blob)
-		throw new Error(t('photo.decoder_refuses'));
-	const png = new Uint8Array(await blob.arrayBuffer());
-	return isOldPhoto(data) ? png : withPhoto(png, data);
+		throw refused();
+	return { name: `${stem}.png`, data: withPhoto(new Uint8Array(await blob.arrayBuffer()), data) };
 }
 
 function download(f) {
@@ -719,38 +730,45 @@ function ask(title, lines, yes) {
 	});
 }
 
-// Save a part: right away under a trusted key's signature, otherwise only
-// after two questions (SPEC.md, Downloads)
+// The buttons that save a part. Galleries can't show a PHOTO, so it has
+// two: as a PNG with its bytes in it, and as those bytes alone; they say
+// so when it is of an old version and coded anew.
 function saveButton(n, key) {
 	const f = fileOf(n);
+	if (pictureInfo(f.data)?.type !== PHOTO_TYPE)
+		return saving(trusted(key) ? t('save.save') : t('save.ask'), key, () => f);
+	const old = isOldPhoto(f.data);
+	const as = (format, ext) => saving(`${old ? t('save.as_recoded', { format }) : t('save.as', { format })}${trusted(key) ? '' : '…'}`, key,
+		() => photoFile(f.data, n.fileName ?? '', ext));
+	return el('span', as('PNG', 'png'), ' ', as('.photo', 'photo'));
+}
+
+// A button saving the file make() gives: right away under a trusted key's
+// signature, otherwise only after two questions (SPEC.md, Downloads)
+function saving(label, key, make) {
 	const sure = trusted(key);
-	const b = el('button.small', sure ? t('save.save') : t('save.ask'));
-	b.title = f.name;
+	const b = el('button.small', label);
 	b.onclick = async () => {
-		if (!sure) {
-			if (!await ask(t('save.stranger_title'), [
-				key ? t('save.untrusted_key') : t('save.no_key'),
-				t('save.harm'),
-			], t('save.continue')))
-				return;
+		if (!sure && !await ask(t('save.stranger_title'), [
+			key ? t('save.untrusted_key') : t('save.no_key'),
+			t('save.harm'),
+		], t('save.continue')))
+			return;
+		let f;
+		b.disabled = true;
+		try {
+			f = await make();
+		} catch {
+			b.replaceWith(el('span.bad', t('post.cant_show', { what: t('post.picture') })));
+			return;
 		}
-		let data = f.data;
-		if (f.photo) {
-			b.disabled = true;
-			try {
-				data = await photoPng(data);
-			} catch {
-				b.replaceWith(el('span.bad', t('post.cant_show', { what: t('post.picture') })));
-				return;
-			}
-			b.disabled = false;
-		}
+		b.disabled = false;
 		if (!sure && !await ask(t('save.sure_title'), [
-			`${f.name}, ${bytes(data.length)}`,
+			`${f.name}, ${bytes(f.data.length)}`,
 			t('save.proves_nothing'),
 		], t('save.save_file')))
 			return;
-		download({ name: f.name, data });
+		download(f);
 	};
 	return b;
 }

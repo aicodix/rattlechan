@@ -522,6 +522,8 @@ export default {
 	"post.animated_format": "{format} animé",
 	"save.save": "Enregistrer",
 	"save.ask": "Enregistrer…",
+	"save.as": "Enregistrer en {format}",
+	"save.as_recoded": "Enregistrer en {format}, réencodée en PHOTO v3",
 	"save.stranger_title": "Enregistrer un fichier d'un inconnu ?",
 	"save.untrusted_key": "Il est signé par une clé à laquelle vous ne faites pas confiance.",
 	"save.no_key": "Aucune clé de confiance ne l'a signé.",

@@ -522,6 +522,8 @@ export default {
 	'post.animated_format': '{format} animasi',
 	'save.save': 'Simpan',
 	'save.ask': 'Simpan…',
+	'save.as': 'Simpan sebagai {format}',
+	'save.as_recoded': 'Simpan sebagai {format}, dikodekan ulang sebagai PHOTO v3',
 	'save.stranger_title': 'Simpan berkas dari orang tak dikenal?',
 	'save.untrusted_key': 'Berkas ini ditandatangani kunci yang tidak Anda percayai.',
 	'save.no_key': 'Tidak ada kunci yang Anda percayai yang menandatanganinya.',

@@ -524,6 +524,8 @@ export default {
 	'post.animated_format': 'animated {format}',
 	'save.save': 'Save',
 	'save.ask': 'Save…',
+	'save.as': 'Save as {format}',
+	'save.as_recoded': 'Save as {format}, recoded as PHOTO v3',
 	'save.stranger_title': 'Save a file from a stranger?',
 	'save.untrusted_key': "It is signed by a key you don't trust.",
 	'save.no_key': 'No key you trust signed it.',

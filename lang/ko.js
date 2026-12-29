@@ -521,6 +521,8 @@ export default {
 	'post.animated_format': '애니메이션 {format}',
 	'save.save': '저장',
 	'save.ask': '저장…',
+	'save.as': '{format}(으)로 저장',
+	'save.as_recoded': 'PHOTO v3로 다시 인코딩해 {format}(으)로 저장',
 	'save.stranger_title': '모르는 사람의 파일을 저장할까요?',
 	'save.untrusted_key': '신뢰하지 않는 키로 서명되었습니다.',
 	'save.no_key': '신뢰하는 키 중 어느 것도 서명하지 않았습니다.',

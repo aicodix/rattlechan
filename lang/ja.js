@@ -521,6 +521,8 @@ export default {
 	'post.animated_format': 'アニメーション {format}',
 	'save.save': '保存',
 	'save.ask': '保存…',
+	'save.as': '{format}として保存',
+	'save.as_recoded': 'PHOTO v3に再符号化して{format}として保存',
 	'save.stranger_title': '知らない相手からのファイルを保存しますか？',
 	'save.untrusted_key': '信頼していない鍵で署名されています。',
 	'save.no_key': '信頼している鍵は署名していません。',

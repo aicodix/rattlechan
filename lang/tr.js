@@ -522,6 +522,8 @@ export default {
 	'post.animated_format': 'hareketli {format}',
 	'save.save': 'Kaydet',
 	'save.ask': 'Kaydet…',
+	'save.as': '{format} olarak kaydet',
+	'save.as_recoded': 'PHOTO v3 olarak yeniden kodlayıp {format} olarak kaydet',
 	'save.stranger_title': 'Bir yabancıdan gelen dosya kaydedilsin mi?',
 	'save.untrusted_key': 'Güvenmediğiniz bir anahtarla imzalanmış.',
 	'save.no_key': 'Güvendiğiniz hiçbir anahtar onu imzalamadı.',

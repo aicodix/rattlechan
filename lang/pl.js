@@ -522,6 +522,8 @@ export default {
 	'post.animated_format': 'animowany {format}',
 	'save.save': 'Zapisz',
 	'save.ask': 'Zapisz…',
+	'save.as': 'Zapisz jako {format}',
+	'save.as_recoded': 'Zapisz jako {format}, przekodowane do PHOTO v3',
 	'save.stranger_title': 'Zapisać plik od nieznajomego?',
 	'save.untrusted_key': 'Jest podpisany kluczem, któremu nie ufasz.',
 	'save.no_key': 'Nie podpisał go żaden klucz, któremu ufasz.',

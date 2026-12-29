@@ -522,6 +522,8 @@ export default {
 	'post.animated_format': 'анимированный {format}',
 	'save.save': 'Сохранить',
 	'save.ask': 'Сохранить…',
+	'save.as': 'Сохранить как {format}',
+	'save.as_recoded': 'Сохранить как {format}, перекодировав в PHOTO v3',
 	'save.stranger_title': 'Сохранить файл от незнакомца?',
 	'save.untrusted_key': 'Он подписан ключом, которому вы не доверяете.',
 	'save.no_key': 'Его не подписал ни один ключ, которому вы доверяете.',

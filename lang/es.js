@@ -522,6 +522,8 @@ export default {
 	'post.animated_format': '{format} animado',
 	'save.save': 'Guardar',
 	'save.ask': 'Guardar…',
+	'save.as': 'Guardar como {format}',
+	'save.as_recoded': 'Guardar como {format}, recodificada como PHOTO v3',
 	'save.stranger_title': '¿Guardar un archivo de un desconocido?',
 	'save.untrusted_key': 'Está firmado por una clave en la que no confías.',
 	'save.no_key': 'Ninguna clave en la que confíes lo firmó.',
