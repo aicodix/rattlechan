@@ -470,8 +470,9 @@ button.replied {
 	cursor: pointer;
 }
 button.replied:hover { color: var(--fg); }
-.post[data-post] { outline: none; border-radius: 6px; }
-.post[data-post]:focus { outline: 2px solid var(--accent); outline-offset: 4px; }
+.post[data-post], .outbox-post[data-post] { outline: none; }
+.post[data-post] { border-radius: 6px; }
+.post[data-post]:focus, .outbox-post[data-post]:focus { outline: 2px solid var(--accent); outline-offset: 4px; }
 #inbox-reply { border-top: 1px solid var(--line); margin-top: 12px; }
 #inbox-reply-to { overflow-wrap: anywhere; }
 #inbox-reply p:empty { display: none; }

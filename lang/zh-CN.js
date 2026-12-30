@@ -28,7 +28,8 @@ export default {
 	'compose.topic': '主题',
 	'compose.reply': '回复',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': '在日志中的帖子上点“回复”即可回复它。',
+	'compose.reply_hint': '在日志或发件箱中的帖子上点“回复”即可回复它。',
+	'compose.parent_waits': '该帖子仍在发件箱中等待：这条回复也请点“收集”，让两者一起发出。',
 	'compose.to': '发给',
 	'compose.to_everyone': '所有人',
 	'compose.to_call': '一个呼号',
@@ -465,6 +466,7 @@ export default {
 	'outbox.again_head': '再次发送，按到达时的样子',
 	'outbox.by': '来自 {key}',
 	'outbox.remove_unsignable': '请先移除无法签名的密钥的帖子。',
+	'outbox.has_replies': '对它的回复也在这里等待：请先移除那些回复。',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { other: '{n} 条帖子' },

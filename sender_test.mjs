@@ -3,7 +3,7 @@
 // ROBUSTO decoder and reassembled with HYDRA.
 
 import { readFile } from 'node:fs/promises';
-import { sizes, chainParts, compose, composeAvatar, bundled, attachment, fileName, mimeType, fill, pack, frameCapacity, split, chain, pick, secondsFor, airtime, chainModes, needs, THRESHOLDS, SECONDS_DEFAULT, SNR_DEFAULT } from './sender.js';
+import { unsent, sizes, chainParts, compose, composeAvatar, bundled, attachment, fileName, mimeType, fill, pack, frameCapacity, split, chain, pick, secondsFor, airtime, chainModes, needs, THRESHOLDS, SECONDS_DEFAULT, SNR_DEFAULT } from './sender.js';
 import { loadEncoder, loadDecoder } from './robusto.js';
 import { loadHydra, Reassembler } from './hydra.js';
 import { loadCrypto } from './crypto.js';
@@ -352,6 +352,24 @@ for (const rate of [48000, 44100]) {
 }
 
 check('26 thresholds, rising', THRESHOLDS.length === 26 && THRESHOLDS.every((t, i) => !i || THRESHOLDS[i - 1] < t), true);
+
+// ------------------------------------------------- replies to unsent posts
+
+{
+	const C = await loadCrypto(await file('crypto.wasm'));
+	const k = C.newPrivateKey(), key = C.fingerprint(k);
+	const sign = (...records) => C.signRecords(k, ...records);
+	const topic = { kind: 'topic', subject: 'Test signal', text: 'first', timestamp: 1763380000, to: { group: 'memes' } };
+	const parent = unsent(topic, key);
+	const reply = { kind: 'reply', text: 'second', parent: parent.id, timestamp: 1763380001 };
+	const second = unsent(reply, key);
+	const last = { kind: 'reply', text: 'third', parent: second.id, timestamp: 1763380002 };
+	const sent = R.parse(R.payload([bundled({ posts: [topic, reply, last], callSign: 'DL1ABC', sign })]), { verify: C.verify });
+	const ids = [...R.walk(sent)].map(([n]) => n).filter((n) => n.type === R.T.TOPIC || n.type === R.T.REPLY);
+	const same = (a, b) => a.join() === b.join();
+	check('unsent: the ID it is sent with', ids.length === 3 && same(ids[0].id, parent.id) && same(ids[1].id, second.id), true);
+	check('unsent: replies answer it', same(ids[1].parent, ids[0].id) && same(ids[2].parent, ids[1].id), true);
+}
 
 console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);
 if (failed)

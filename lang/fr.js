@@ -30,7 +30,8 @@ export default {
 	"compose.topic": "Sujet",
 	"compose.reply": "Réponse",
 	"compose.hex": "Hex",
-	"compose.reply_hint": "Touchez Réponse sur un message du journal pour y répondre.",
+	"compose.reply_hint": "Touchez Réponse sur un message du journal ou des Envois pour y répondre.",
+	"compose.parent_waits": "Ce message attend encore dans Envois : touchez Mettre de côté pour cette réponse aussi, afin que les deux partent ensemble.",
 	"compose.to": "À",
 	"compose.to_everyone": "tout le monde",
 	"compose.to_call": "un indicatif",
@@ -467,6 +468,7 @@ export default {
 	"outbox.again_head": "Renvoyés, tels qu'ils sont arrivés",
 	"outbox.by": "par {key}",
 	"outbox.remove_unsignable": "Retirez d'abord les messages des clés qui ne peuvent pas signer.",
+	"outbox.has_replies": "Des réponses à ce message attendent aussi ici : retirez-les d'abord.",
 
 	// app.js: Send all, parked, drafts, version
 	"outbox.posts": { one: "{n} message", other: "{n} messages" },

@@ -30,7 +30,8 @@ export default {
 	'compose.topic': 'Topik',
 	'compose.reply': 'Balasan',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'Ketuk Balasan pada kiriman di log untuk membalasnya.',
+	'compose.reply_hint': 'Ketuk Balasan pada kiriman di log atau di Keluar untuk membalasnya.',
+	'compose.parent_waits': 'Kiriman itu masih menunggu di Keluar: pakai Simpan dulu untuk balasan ini juga, agar keduanya terkirim bersama.',
 	'compose.to': 'Kepada',
 	'compose.to_everyone': 'semua',
 	'compose.to_call': 'tanda panggil',
@@ -467,6 +468,7 @@ export default {
 	'outbox.again_head': 'Dikirim ulang, apa adanya',
 	'outbox.by': 'dari {key}',
 	'outbox.remove_unsignable': 'Hapus dulu kiriman dari kunci yang tidak bisa menandatangani.',
+	'outbox.has_replies': 'Balasan untuknya juga menunggu di sini: hapus dulu balasan itu.',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { other: '{n} kiriman' },

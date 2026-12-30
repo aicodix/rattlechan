@@ -30,7 +30,8 @@ export default {
 	'compose.topic': 'Temat',
 	'compose.reply': 'Odpowiedź',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'Dotknij Odpowiedź przy wpisie w dzienniku, aby na niego odpowiedzieć.',
+	'compose.reply_hint': 'Dotknij Odpowiedź przy wpisie w dzienniku lub w Nadawcze, aby na niego odpowiedzieć.',
+	'compose.parent_waits': 'Ten wpis wciąż czeka w Nadawcze: użyj Odłóż także dla tej odpowiedzi, aby wyszły razem.',
 	'compose.to': 'Do',
 	'compose.to_everyone': 'wszystkich',
 	'compose.to_call': 'znaku wywoławczego',
@@ -467,6 +468,7 @@ export default {
 	'outbox.again_head': 'Wysyłane ponownie, tak jak przyszły',
 	'outbox.by': 'od {key}',
 	'outbox.remove_unsignable': 'Najpierw usuń wpisy kluczy, które nie mogą podpisywać.',
+	'outbox.has_replies': 'Odpowiedzi na niego też tu czekają: najpierw je usuń.',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { one: '{n} wpis', few: '{n} wpisy', many: '{n} wpisów', other: '{n} wpisu' },

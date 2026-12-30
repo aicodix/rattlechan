@@ -29,7 +29,8 @@ export default {
 	'compose.topic': 'หัวข้อ',
 	'compose.reply': 'ตอบกลับ',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'แตะ ตอบกลับ ที่โพสต์ในบันทึกเพื่อตอบโพสต์นั้น',
+	'compose.reply_hint': 'แตะ ตอบกลับ ที่โพสต์ในบันทึกหรือในขาออกเพื่อตอบโพสต์นั้น',
+	'compose.parent_waits': 'โพสต์นั้นยังรออยู่ในขาออก: แตะ เก็บไว้ก่อน กับคำตอบนี้ด้วย เพื่อให้ส่งไปพร้อมกัน',
 	'compose.to': 'ถึง',
 	'compose.to_everyone': 'ทุกคน',
 	'compose.to_call': 'สัญญาณเรียกขาน',
@@ -466,6 +467,7 @@ export default {
 	'outbox.again_head': 'ส่งอีกครั้ง ตามที่ได้รับมา',
 	'outbox.by': 'จาก {key}',
 	'outbox.remove_unsignable': 'ลบโพสต์ของคีย์ที่ลงนามไม่ได้ออกก่อน',
+	'outbox.has_replies': 'คำตอบของโพสต์นี้ก็รออยู่ที่นี่: ลบคำตอบเหล่านั้นก่อน',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { other: '{n} โพสต์' },

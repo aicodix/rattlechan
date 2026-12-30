@@ -29,7 +29,8 @@ export default {
 	'compose.topic': '주제',
 	'compose.reply': '답글',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': '로그의 게시물에서 답글을 누르면 그 게시물에 답할 수 있습니다.',
+	'compose.reply_hint': '로그나 보낸함의 게시물에서 답글을 누르면 그 게시물에 답할 수 있습니다.',
+	'compose.parent_waits': '그 게시물은 아직 보낸함에서 기다리고 있습니다: 이 답글도 모아두기를 눌러 함께 보내세요.',
 	'compose.to': '받는 쪽',
 	'compose.to_everyone': '모두',
 	'compose.to_call': '호출부호',
@@ -466,6 +467,7 @@ export default {
 	'outbox.again_head': '도착한 그대로 다시 보내기',
 	'outbox.by': '{key}에서',
 	'outbox.remove_unsignable': '먼저 서명할 수 없는 키의 게시물을 지우세요.',
+	'outbox.has_replies': '이 게시물에 대한 답글도 여기서 기다리고 있습니다: 먼저 답글을 지우세요.',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { other: '게시물 {n}개' },

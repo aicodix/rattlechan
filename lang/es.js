@@ -30,7 +30,8 @@ export default {
 	'compose.topic': 'Tema',
 	'compose.reply': 'Respuesta',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'Toca Respuesta en una publicación del registro para contestarla.',
+	'compose.reply_hint': 'Toca Respuesta en una publicación del registro o de Salida para contestarla.',
+	'compose.parent_waits': 'Esa publicación aún espera en Salida: usa Juntar también con esta respuesta, para que salgan juntas.',
 	'compose.to': 'Para',
 	'compose.to_everyone': 'todos',
 	'compose.to_call': 'un indicativo',
@@ -467,6 +468,7 @@ export default {
 	'outbox.again_head': 'Enviadas de nuevo, tal como llegaron',
 	'outbox.by': 'de {key}',
 	'outbox.remove_unsignable': 'Primero quita las publicaciones de claves que no pueden firmar.',
+	'outbox.has_replies': 'Aquí también esperan respuestas a ella: quítalas primero.',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { one: '{n} publicación', other: '{n} publicaciones' },

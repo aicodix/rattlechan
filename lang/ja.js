@@ -29,7 +29,8 @@ export default {
 	'compose.topic': 'トピック',
 	'compose.reply': '返信',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'ログの投稿で「返信」を押すと、その投稿に返信できます。',
+	'compose.reply_hint': 'ログか送信箱の投稿で「返信」を押すと、その投稿に返信できます。',
+	'compose.parent_waits': 'その投稿はまだ送信箱で待っています：この返信も「保留」にすると、一緒に送信されます。',
 	'compose.to': '宛先',
 	'compose.to_everyone': '全員',
 	'compose.to_call': 'コールサイン',
@@ -466,6 +467,7 @@ export default {
 	'outbox.again_head': '届いたままの再送信',
 	'outbox.by': '{key} から',
 	'outbox.remove_unsignable': '先に、署名できない鍵の投稿を削除してください。',
+	'outbox.has_replies': 'この投稿への返信もここで待っています：先にそれらを削除してください。',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { other: '{n} 件の投稿' },

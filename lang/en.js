@@ -32,7 +32,8 @@ export default {
 	'compose.topic': 'Topic',
 	'compose.reply': 'Reply',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'Tap Reply on a post in the log to answer it.',
+	'compose.reply_hint': 'Tap Reply on a post in the log or the Outbox to answer it.',
+	'compose.parent_waits': 'That post still waits in the Outbox: Collect this reply too, so both go out together.',
 	'compose.to': 'To',
 	'compose.to_everyone': 'everyone',
 	'compose.to_call': 'a call sign',
@@ -469,6 +470,7 @@ export default {
 	'outbox.again_head': 'Sent again, as they came',
 	'outbox.by': 'by {key}',
 	'outbox.remove_unsignable': "Remove the posts of keys that can't sign first.",
+	'outbox.has_replies': 'Replies to it wait here too: remove them first.',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { one: 'One post', other: '{n} posts' },

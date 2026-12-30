@@ -30,7 +30,8 @@ export default {
 	'compose.topic': 'Konu',
 	'compose.reply': 'Yanıt',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'Yanıtlamak için kayıttaki bir gönderide Yanıt düğmesine dokunun.',
+	'compose.reply_hint': 'Yanıtlamak için kayıttaki ya da Giden bölümündeki bir gönderide Yanıt düğmesine dokunun.',
+	'compose.parent_waits': 'O gönderi hâlâ Giden bölümünde bekliyor: bu yanıt için de Topla düğmesini kullanın, ikisi birlikte gitsin.',
 	'compose.to': 'Alıcı',
 	'compose.to_everyone': 'herkes',
 	'compose.to_call': 'bir çağrı işareti',
@@ -467,6 +468,7 @@ export default {
 	'outbox.again_head': 'Yeniden gönderilenler, geldikleri gibi',
 	'outbox.by': 'gönderen {key}',
 	'outbox.remove_unsignable': 'Önce imzalayamayan anahtarların gönderilerini kaldırın.',
+	'outbox.has_replies': 'Ona verilen yanıtlar da burada bekliyor: önce onları kaldırın.',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { one: 'Bir gönderi', other: '{n} gönderi' },

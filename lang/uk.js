@@ -30,7 +30,8 @@ export default {
 	'compose.topic': 'Тема',
 	'compose.reply': 'Відповідь',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'Натисніть Відповідь біля повідомлення в журналі, щоб відповісти на нього.',
+	'compose.reply_hint': 'Натисніть Відповідь біля повідомлення в журналі або у Вихідних, щоб відповісти на нього.',
+	'compose.parent_waits': 'Це повідомлення ще чекає у Вихідних: натисніть Відкласти й для цієї відповіді, щоб вони пішли разом.',
 	'compose.to': 'Кому',
 	'compose.to_everyone': 'всім',
 	'compose.to_call': 'позивному',
@@ -467,6 +468,7 @@ export default {
 	'outbox.again_head': 'Надсилаються знову, як прийшли',
 	'outbox.by': 'від {key}',
 	'outbox.remove_unsignable': 'Спершу видаліть повідомлення ключів, які не можуть підписувати.',
+	'outbox.has_replies': 'Відповіді на нього теж чекають тут: спершу видаліть їх.',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { one: '{n} повідомлення', few: '{n} повідомлення', many: '{n} повідомлень', other: '{n} повідомлення' },

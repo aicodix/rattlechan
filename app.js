@@ -8,7 +8,7 @@ import { loadCrypto } from './crypto.js';
 import { loadHydra } from './hydra.js';
 import { openStation } from './station.js';
 import { listen, inputs, decodeRecording } from './receiver.js';
-import { sizes, chainParts, chainModes, compose, composeAvatar, bundled, attachment, fileName, FILES_MAX, FILES_MAX_BYTES, fill, pack, split, pick, secondsFor, airtime, needs, SECONDS_DEFAULT, SNR_DEFAULT, REDUNDANCY_DEFAULT } from './sender.js';
+import { sizes, chainParts, chainModes, compose, composeAvatar, bundled, unsent, attachment, fileName, FILES_MAX, FILES_MAX_BYTES, fill, pack, split, pick, secondsFor, airtime, needs, SECONDS_DEFAULT, SNR_DEFAULT, REDUNDANCY_DEFAULT } from './sender.js';
 import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN, TONE_DEFAULT, TONE_MIN } from './transmitter.js';
 import { PING } from './robusto.js';
 import { encodeCall, decodeText, fromCall, fromName, position as positionRecord, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
@@ -433,6 +433,7 @@ function showReading() {
 // a fresh station on the store, its frames in the log
 async function restart() {
 	station = await openStation({ store, crypto, hydra });
+	await findPending();
 	watchHeard = null;
 	items = [];
 	$('entries').replaceChildren();
@@ -451,13 +452,42 @@ let signedOf = { all: null, n: -1, map: new Map() };
 // the signed posts by ID, as tree.js has them, for naming a post by who
 // wrote it and what it says (view.postRef), made again as frames arrive
 let postsOf = { all: null, n: -1, map: new Map() };
+// the station's own posts waiting in the Outbox, by the ID they will have,
+// in its order, as tree.js has posts: so replies to them can be written
+// before they went out
+let pending = new Map();
+async function findPending() {
+	const found = new Map();
+	for (const p of (await store.getData('outbox'))?.posts ?? []) {
+		if (p.again || p.pong)
+			continue;
+		try {
+			const node = unsent(asComposed(p), fromHex(p.key));
+			found.set(view.hex(node.id), { id: view.hex(node.id), node, key: p.key, parent: p.parent ?? null, collected: p.collected });
+		} catch {}
+	}
+	pending = found;
+}
+// a collected post as compose() takes it
+function asComposed(p) {
+	return {
+		kind: p.kind, subject: p.subject, text: p.text, timestamp: p.timestamp,
+		parts: (p.parts ?? []).map(fromBase64),
+		position: p.position ?? null,
+		parent: p.parent && fromHex(p.parent),
+		to: p.to?.key ? { key: fromHex(p.to.key) } : p.to,
+	};
+}
+function fromBase64(s) {
+	return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+}
 function postOf(h) {
 	if (!station)
 		return null;
 	const all = station.entries();
 	if (postsOf.all !== all || postsOf.n !== all.length)
 		postsOf = { all, n: all.length, map: treePosts(all) };
-	return postsOf.map.get(h) ?? null;
+	return postsOf.map.get(h) ?? pending.get(h) ?? null;
 }
 view.configure({
 	// an own key says who it is from the key list, before any post has
@@ -481,10 +511,7 @@ view.configure({
 			$('inbox-text').focus();
 			return;
 		}
-		replyTo = id;
-		setKind('reply');
-		showTab('send');
-		$('text').focus();
+		replyInCompose(id);
 	},
 	setOf: (id) => setOfPost(view.hex(id)),
 	resend: (set) => sendAgain(set),
@@ -1180,7 +1207,10 @@ function watchCards(list, all) {
 // ------------------------------------------------------------------ keys
 
 const keys = crypto ? await openKeys(store, crypto) : null;
-const fromHex = (h) => Uint8Array.from(h.match(/../g), (b) => parseInt(b, 16));
+// hoisted, as findPending() needs it at startup already
+function fromHex(h) {
+	return Uint8Array.from(h.match(/../g), (b) => parseInt(b, 16));
+}
 
 // keys held here count as trusted, also those an import brought
 async function trustOwn() {
@@ -1786,9 +1816,22 @@ function setKind(k) {
 	$('hex-preview').hidden = k !== 'hex';
 	$('reply-to').hidden = k !== 'reply' || !replyTo;
 	$('reply-hint').hidden = k !== 'reply' || !!replyTo;
-	if (replyTo)
-		$('reply-to').replaceChildren(view.postRef(replyTo, `${t('compose.reply_to')} `));
+	showReplyTo();
 	estimate();
+}
+
+// the post a reply answers, and whether it hasn't gone out itself
+function showReplyTo() {
+	if (replyTo)
+		$('reply-to').replaceChildren(view.postRef(replyTo, `${t('compose.reply_to')} `),
+			pending.has(view.hex(replyTo)) ? view.el('div.warn', t('compose.parent_waits')) : '');
+}
+
+function replyInCompose(id) {
+	replyTo = id;
+	setKind('reply');
+	showTab('send');
+	$('text').focus();
 }
 
 for (const b of document.querySelectorAll('.segmented [role=radio]'))
@@ -3861,11 +3904,12 @@ const toBase64 = (b) => {
 		s += String.fromCharCode(...b.subarray(i, i + 32768));
 	return btoa(s);
 };
-const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 // what the Compose tab says waits in the Outbox
 const waiting = (n) => n ? t('outbox.collected', { n }) : '';
 const setCollected = async (posts) => {
 	await store.putData('outbox', { posts });
+	await findPending();
+	showReplyTo();
 	// a note on the Compose tab about what waits stays true once posts are
 	// sent or removed
 	if (notes.send !== null && $('send-status').textContent === notes.send)
@@ -3946,14 +3990,18 @@ function showInboxReply(c) {
 }
 
 // how many replies to the open conversation wait in the Outbox
-async function inboxWaiting() {
+function inboxWaiting() {
 	const c = inboxReply.c;
 	if (!c || !store)
 		return;
 	const ids = new Set(c.posts.map((p) => p.id));
-	const n = (await collected()).filter((p) => !p.again && p.parent && ids.has(p.parent)).length;
-	if (c !== inboxReply.c)
-		return;
+	let n = 0;
+	// replies to those waiting count too
+	for (const p of pending.values())
+		if (ids.has(p.parent)) {
+			ids.add(p.id);
+			++n;
+		}
 	$('inbox-waiting').hidden = !n;
 	const go = view.el('button.small', t('tab.outbox'));
 	go.onclick = () => showTab('outbox');
@@ -4062,6 +4110,9 @@ async function showOutbox() {
 		if (!p.again && !p.pong)
 			byKey.set(p.key, [...byKey.get(p.key) ?? [], p]);
 	const again = posts.filter((p) => p.again);
+	// the posts that replies waiting here answer
+	const answered = new Set(posts.map((p) => p.parent).filter(Boolean));
+	const idOf = (p) => [...pending.values()].find((x) => x.key === p.key && x.collected === p.collected)?.id ?? null;
 	const pong = posts.find((p) => p.pong);
 	$('outbox-empty').hidden = posts.length > 0;
 	$('outbox-groups').replaceChildren(...[...byKey].map(([key, mine]) => {
@@ -4099,22 +4150,39 @@ async function showOutbox() {
 		}
 		for (const p of mine) {
 			const remove = view.el('button.small.remove', t('app.remove'));
-			remove.disabled = stepping;
+			const id = idOf(p);
+			// its replies would answer a post nobody ever gets
+			const hasReplies = answered.has(id);
+			remove.disabled = stepping || hasReplies;
 			remove.onclick = async () => {
+				if (replyTo && view.hex(replyTo) === id) {
+					replyTo = null;
+					setKind(kind);
+				}
 				await setCollected((await collected()).filter((x) => !(x.key === p.key && x.collected === p.collected)));
 				showOutbox();
 			};
+			const answer = view.el('button.small', t('compose.reply'));
+			answer.disabled = stepping || !id;
+			answer.onclick = () => replyInCompose(fromHex(id));
 			const [to, handle] = p.to ? Object.entries(p.to)[0] : [];
 			const where = p.kind === 'reply' ? []
 				: to ? [`${TO_SHOWN[to]()} `, to === 'key' ? view.el('span.key', handle.slice(0, 8)) : typedText('span', handle), ' · ']
 				: [`${t('outbox.to_everyone')} · `];
-			out.push(view.el('div.outbox-post',
+			const box = view.el('div.outbox-post',
 				p.kind === 'topic' ? typedText('strong', p.subject) : view.postRef(p.parent, `↩ ${t('outbox.reply_to')} `),
 				view.el('span.dim', ...where, t('outbox.collected_at', { when: view.when(p.collected) })),
 				p.text ? typedText('p.outbox-text', p.text.length > 300 ? `${p.text.slice(0, 300)} …` : p.text) : '',
 				p.parts?.length ? view.el('span.dim', t('outbox.files', { n: p.parts.length, size: view.bytes(p.parts.reduce((n, x) => n + fromBase64(x).length, 0)) })) : '',
 				p.position ? view.el('span.dim', `📍 ${degrees(p.position.lat)}, ${degrees(p.position.lon)}`) : '',
-				view.el('div.row', remove)));
+				hasReplies ? view.el('span.dim', t('outbox.has_replies')) : '',
+				view.el('div.row', answer, remove));
+			// where postRef() finds it
+			if (id) {
+				box.dataset.post = id;
+				box.tabIndex = -1;
+			}
+			out.push(box);
 		}
 		return view.el('div.key-card', ...out);
 	}), ...again.length ? [againCard(again)] : [], ...pong ? [pongCard(pong)] : []);
@@ -4188,13 +4256,7 @@ async function outboxDraft(dry = false) {
 			return { why: t('outbox.remove_unsignable') };
 		const w = outboxWith.get(key) ?? {};
 		records.push(bundled({
-			posts: mine.map((p) => ({
-				kind: p.kind, subject: p.subject, text: p.text, timestamp: p.timestamp,
-				parts: (p.parts ?? []).map(fromBase64),
-				position: p.position ?? null,
-				parent: p.parent && fromHex(p.parent),
-				to: p.to?.key ? { key: fromHex(p.to.key) } : p.to,
-			})),
+			posts: mine.map(asComposed),
 			callSign: w.call ? k.callSign : null,
 			name: w.name ? sendableName(k) : null,
 			avatar: w.avatar ? k.avatar : null,

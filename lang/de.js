@@ -30,7 +30,8 @@ export default {
 	'compose.topic': 'Thema',
 	'compose.reply': 'Antwort',
 	'compose.hex': 'Hex',
-	'compose.reply_hint': 'Tippe im Log bei einem Beitrag auf Antworten, um darauf zu antworten.',
+	'compose.reply_hint': 'Tippe im Log oder im Ausgang bei einem Beitrag auf Antwort, um darauf zu antworten.',
+	'compose.parent_waits': 'Dieser Beitrag wartet noch im Ausgang: Nimm auch diese Antwort mit Sammeln auf, damit beide zusammen hinausgehen.',
 	'compose.to': 'An',
 	'compose.to_everyone': 'alle',
 	'compose.to_call': 'ein Rufzeichen',
@@ -467,6 +468,7 @@ export default {
 	'outbox.again_head': 'Erneut gesendet, so wie sie kamen',
 	'outbox.by': 'von {key}',
 	'outbox.remove_unsignable': 'Entferne zuerst die Beiträge von Schlüsseln, die nicht signieren können.',
+	'outbox.has_replies': 'Antworten darauf warten auch hier: Entferne sie zuerst.',
 
 	// app.js: Send all, parked, drafts, version
 	'outbox.posts': { one: 'Ein Beitrag', other: '{n} Beiträge' },

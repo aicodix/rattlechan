@@ -51,6 +51,15 @@ export function compose({ kind, subject = '', text = '', parent = null, callSign
 	return R.payload(sign ? [sign(...records)] : records);
 }
 
+// The node of a post not sent yet, as the parser will give it once key (32
+// bytes) signed it, its ID included: neither the prefixes nor the
+// signature change it, so replies can name it before it goes out
+export function unsent(p, key) {
+	const node = R.parse(R.payload(post({ ...p, callSign: null, name: null, to: null })))[0];
+	node.id = R.postId(node.raw, key);
+	return node;
+}
+
 // An Avatar for the signing key, with From-Call and From-Name when given,
 // as a bare record inside one Signed record (SPEC.md: sent now and then,
 // not with every post)
