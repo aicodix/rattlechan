@@ -1328,6 +1328,24 @@ function keyCard(k) {
 	remove.onclick = () => {
 		removeArea.hidden = !removeArea.hidden;
 	};
+	// the private key alone in a text file, as Add a key imports it
+	const exportNow = view.el('button.small.danger', t('keys.export_now'));
+	const exportArea = view.el('div.export-confirm',
+		view.el('p.warn', t('keys.export_warning')),
+		view.el('div.row', exportNow));
+	exportArea.hidden = true;
+	exportNow.onclick = async () => {
+		try {
+			downloadBlob(new Blob([`${await keys.privateKey(k.key)}\n`], { type: 'text/plain' }), `rattlechan-private-key-${k.key.slice(0, 8)}.txt`);
+			exportArea.hidden = true;
+		} catch (err) {
+			$('new-key-result').textContent = err.message;
+		}
+	};
+	const exportKey = view.el('button.small', t('keys.export'));
+	exportKey.onclick = () => {
+		exportArea.hidden = !exportArea.hidden;
+	};
 	// what the station knows of its revocations
 	const { revoked } = station.keyInfo(k.key);
 	const state = revoked.compromised !== null ? view.el('p.bad', t('keys.compromised_since', { when: view.when(revoked.compromised) }))
@@ -1469,7 +1487,8 @@ function keyCard(k) {
 		view.el('div.row', choose, dropAvatar, sendAvatar, avatarStop, avatarFinish, file),
 		stepField,
 		avatarInfo,
-		view.el('div.row', print, revoke, remove),
+		view.el('div.row', print, exportKey, revoke, remove),
+		exportArea,
 		revokeArea,
 		removeArea);
 	view.touchToPlay(card);

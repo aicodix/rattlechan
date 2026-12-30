@@ -43,6 +43,15 @@ check('created: no private key shown', 'private' in anna, false);
 check('stored in secrets', (await store.getSecret('keys')).keys[0].key, anna.key);
 check('not in data', await store.getData('keys'), null);
 
+// the private key by itself, as import() takes it
+{
+	const priv = await K.privateKey(anna.key);
+	check('exported: 64 hex characters', /^[0-9a-f]{64}$/.test(priv), true);
+	const K2 = await openKeys(await openStore(memoryBackend()), C);
+	check('exported: imports as the same key', (await K2.import(`${priv}\n`, { label: 'Again' })).key, anna.key);
+	await rejects('exporting a key not held', () => K.privateKey('00'.repeat(32)));
+}
+
 // both revocations: 99 bytes, signed by the key, effective
 for (const reason of ['retired', 'compromised']) {
 	const bytes = fromHex(anna.revocations[reason]);

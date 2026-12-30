@@ -2,8 +2,8 @@
 // label for the user, the From-Call and From-Name its posts carry, and
 // both of its revocations, signed when the key arrives (SPEC.md, Client
 // policy: printed so others can send them when the key falls silent or is
-// lost). Private keys never leave secrets/: exports put them only in the
-// secrets archive.
+// lost). Private keys leave secrets/ only in the secrets archive, or one
+// by itself when the user exports it.
 
 import { avatarProblem, shortText, SHORT_TEXT_MAX } from './records.js';
 import { smallestText } from './encodings.js';
@@ -31,7 +31,7 @@ function checkFields({ label, callSign, name, avatar }) {
 // objects: { key (fingerprint hex), label, callSign, name, created,
 // revocations: { retired, compromised } (hex), avatar (picture bytes
 // within the limits of records.js, or null) }; the avatar is kept as hex; the private key stays
-// inside, reachable only through signer().
+// inside, reachable only through signer() and privateKey().
 export async function openKeys(store, crypto) {
 	const load = async () => (await store.getSecret('keys'))?.keys ?? [];
 	const save = (keys) => store.putSecret('keys', { keys });
@@ -67,6 +67,15 @@ export async function openKeys(store, crypto) {
 			if (!/^[0-9a-f]{64}$/.test(h))
 				throw new RangeError('a private key is 64 hex characters');
 			return add(fromHex(h), fields);
+		},
+
+		// the private key as 64 hex characters, as import() takes it: whoever
+		// has it signs as this key
+		privateKey: async (key) => {
+			const k = (await load()).find((x) => x.key === key);
+			if (!k)
+				throw new RangeError('no such key');
+			return k.private;
 		},
 
 		// change label, call sign, name or avatar (null removes it)
