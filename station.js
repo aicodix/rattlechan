@@ -141,7 +141,7 @@ export async function openStation({ store, crypto = null, hydra = null }) {
 	// frame name -> entry; fragment set -> { names, facts of its payload }
 	const frames = new Map();
 	const sets = new Map();
-	const all = [];
+	let all = [];
 
 	const keyOf = (k) => {
 		if (!keys.has(k))
@@ -164,13 +164,15 @@ export async function openStation({ store, crypto = null, hydra = null }) {
 
 	// hand the frame's verified Fragments to the reassembler, as they
 	// arrived; returns what became of each set and the payloads decoded
-	// from them, parsed
-	const reassemble = (nodes, arrival) => {
+	// from them, parsed; with only, a Set of set keys, just those sets
+	const reassemble = (nodes, arrival, only = null) => {
 		const out = [];
 		if (!reassembler)
 			return out;
 		for (const [node] of walk(nodes)) {
 			if (node.type !== T.FRAGMENT || node.verified !== true)
+				continue;
+			if (only && !only.has(setKey(node.block)))
 				continue;
 			const r = reassembler.add(node.block, arrival);
 			if (!r)
@@ -369,6 +371,48 @@ export async function openStation({ store, crypto = null, hydra = null }) {
 		return all;
 	};
 
+	// Delete the frames of a list of entries, from the store and from what
+	// the station learned: the sets their Fragments belong to are put
+	// together again from the blocks left, and the keys' call signs, names
+	// and avatars come from the entries left. Kept revocations stay.
+	// entries() is a new array after. Returns how many were there.
+	const remove = async (list) => {
+		const gone = new Set(all.filter((e) => list.includes(e)));
+		if (!gone.size)
+			return 0;
+		const cut = new Set();
+		for (const e of gone) {
+			if (e.name)
+				await store.removeFrame(e.name);
+			frames.delete(e.name);
+			for (const f of e.fragments)
+				cut.add(f.key);
+		}
+		all = all.filter((e) => !gone.has(e));
+		for (const key of cut) {
+			reassembler.forget(key);
+			sets.delete(key);
+		}
+		for (const x of all)
+			if (x.fragments.some((f) => cut.has(f.key))) {
+				x.fragments = [...x.fragments.filter((f) => !cut.has(f.key)), ...reassemble(x.nodes, x.arrival, cut)];
+				if (frames.has(x.name))
+					register(x);
+			}
+		keys.clear();
+		all.forEach(learn);
+		const left = new Set(all.map((e) => e.hash));
+		const forgotten = [...gone].filter((e) => !left.has(e.hash) && own.delete(e.hash));
+		if (forgotten.length)
+			await saveOwn();
+		// what they said of keys not trusted yet is forgotten with them
+		unkept.clear();
+		for (const x of all)
+			await revocations(x);
+		await retier();
+		return gone.size;
+	};
+
 	// Trust or stop trusting a key (hex); moves its frames. Returns how
 	// many frames moved.
 	const setTrust = async (key, on) => {
@@ -504,5 +548,5 @@ export async function openStation({ store, crypto = null, hydra = null }) {
 		return out.map(keyInfo);
 	};
 
-	return { analyze, receive, sent, replay, waiting, resend, entries: () => all, keyInfo, seen, setTrust, isTrusted: (k) => trusted.has(k), relayable, relayed, relayFill, setRelayFill, topicsSent, topicsRelayed, topicFill, setTopicFill };
+	return { analyze, receive, sent, remove, replay, waiting, resend, entries: () => all, keyInfo, seen, setTrust, isTrusted: (k) => trusted.has(k), relayable, relayed, relayFill, setRelayFill, topicsSent, topicsRelayed, topicFill, setTopicFill };
 }

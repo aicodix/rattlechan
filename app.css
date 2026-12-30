@@ -250,6 +250,19 @@ td input { width: 6em; min-height: 36px; padding: 4px 8px; }
 .call { font-family: ui-monospace, monospace; font-weight: 600; }
 .key, .hash { font-family: ui-monospace, monospace; font-size: 0.9em; color: var(--dim); }
 
+/* room for a finger around the checkbox, without making the line taller */
+.mark { display: inline-block; padding: 12px; margin: -12px -4px -12px -12px; vertical-align: middle; cursor: pointer; }
+.mark input { display: block; min-height: 0; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+
+/* always there, so marking never moves the log; stays in view, below the
+   header, while frames are marked */
+#marked { background: var(--bg); padding: 4px 0; margin: 0 0 8px; border-bottom: 1px solid transparent; }
+#marked.some { position: sticky; top: calc(41px + env(safe-area-inset-top)); z-index: 1; border-bottom-color: var(--line); }
+#marked[hidden] { display: none; }
+#marked .row { margin: 4px 0; }
+#marked-count { flex: 1; }
+#marked-confirm { flex: 1; min-width: 0; }
+
 .badge {
 	float: right;
 	font-size: 12px;

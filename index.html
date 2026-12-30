@@ -287,6 +287,20 @@
 		<div id="log">
 			<h2 data-t="station.log">Log</h2>
 			<p id="log-empty" class="dim" data-t="station.log_empty">Nothing received yet. Start listening under Receiver.</p>
+			<div id="marked" hidden>
+				<div class="row">
+					<span id="marked-count" class="dim"></span>
+					<button id="unmark" class="small" disabled data-t="log.unmark">Unmark all</button>
+					<button id="marked-delete" class="small" disabled aria-expanded="false" aria-controls="marked-area" data-t="log.delete">Delete marked…</button>
+				</div>
+				<div id="marked-area" hidden>
+					<p class="warn" data-t="log.delete_warning">Deletes the marked frames from this station only: others keep theirs, and a frame received again is kept again. Type DELETE to delete them.</p>
+					<div class="row">
+						<input id="marked-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE" aria-label="type DELETE to delete the marked frames" data-t-aria-label="log.delete_label">
+						<button id="marked-now" class="small danger" disabled></button>
+					</div>
+				</div>
+			</div>
 			<div id="entries"></div>
 			<p id="log-more" class="dim" hidden></p>
 		</div>

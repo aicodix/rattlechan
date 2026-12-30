@@ -253,6 +253,74 @@ check('bad block dropped', typeof (await S.receive(bad)).error, 'string');
 	check('replay: evicted own frames are forgotten', (await st.getData('own')).frames.length, 0);
 }
 
+// ------------------------------------------------------ deleting frames
+
+{
+	const st = await openStore(memoryBackend());
+	const S1 = await openStation({ store: st, crypto: C, hydra: H });
+	const k = C.newPrivateKey(), id = hex(C.fingerprint(k));
+	const said = (call, t) => R.payload([C.signRecords(k, R.fromCall(call), R.topic(1763380000, t, R.textUTF8(t)))]);
+	await S1.setTrust(id, true);
+	const one = await S1.receive(said('DL1ABC', 'one'), { arrival: 1000 });
+	const two = await S1.receive(said('DL2ABC', 'two'), { arrival: 2000 });
+	const list = S1.entries();
+	check('remove: there', await S1.remove([two]), 1);
+	check('remove: gone from the store', (await st.frames()).map((f) => f.name).join(), one.name);
+	check('remove: gone from the entries', S1.entries().length === 1 && S1.entries()[0] === one, true);
+	check('remove: a new array, for caches', S1.entries() !== list, true);
+	check('remove: call sign from what is left', S1.keyInfo(id).callSign, 'DL1ABC');
+	check('remove: twice does nothing', await S1.remove([two]), 0);
+	const bad = await S1.receive(Uint8Array.of(0xFF, 1, 2, 3));
+	check('remove: a dropped frame', await S1.remove([bad]) && S1.entries().length, 1);
+
+	// own frames are forgotten with their last copy
+	const mine = await S1.sent(said('DL1ABC', 'mine'), { arrival: 3000 });
+	await S1.remove([mine]);
+	check('remove: own frame forgotten', (await st.getData('own')).frames.length, 0);
+
+	// Fragments: a set short of blocks waits again, one with enough left
+	// is put together from those
+	const enc = H.encode(R.payload([C.signRecords(k, R.topic(1763380200, 'Long', R.textUTF8('y'.repeat(2000))))]), { budget: 300 });
+	const now = Date.now(), parts = [];
+	for (let i = 0; i < enc.K + 1; ++i)
+		parts.push(R.payload([enc.fragment(i)]));
+	const got = [];
+	for (const [i, p] of parts.entries())
+		got.push(await S1.receive(p, { arrival: now + i }));
+	const whole = () => S1.entries().filter((x) => x.fragments.some((f) => f.nodes)).length;
+	check('remove: set decoded', whole(), 1);
+	await S1.remove([got[0]]);
+	check('remove: decoded from the blocks left', whole(), 1);
+	check('remove: by the last one now', got[enc.K].fragments.some((f) => f.nodes), true);
+	check('remove: its frames stay precious', got.slice(1).every((x) => x.tier === 'precious'), true);
+	await S1.remove([got[1]]);
+	check('remove: too few blocks', whole(), 0);
+	check('remove: one block needed', S1.waiting().map((w) => w.needed).join(), '1');
+	check('remove: its frames are logged', got.slice(2).every((x) => x.tier === 'logged'), true);
+	await S1.receive(parts[0], { arrival: now + 100 });
+	check('remove: decoded again once it comes', whole(), 1);
+
+	// several at once, one of them already gone
+	await S1.receive(parts[1], { arrival: now + 101 });
+	const some = S1.entries().filter((x) => x.fragments.length);
+	check('remove: several at once', await S1.remove([got[0], ...some]), some.length);
+	check('remove: only the others left', S1.entries().length === 1 && S1.entries()[0] === one, true);
+	check('remove: several gone from the store', (await st.frames()).map((f) => f.arrival).join(), '1000');
+	check('remove: no set waits', S1.waiting().length, 0);
+
+	// revocations: kept ones stay, ones of keys not trusted go
+	await S1.remove([await S1.receive(R.payload([C.revocations(k).retired]), { arrival: 6000 })]);
+	check('remove: kept revocation stays', S1.keyInfo(id).revoked.retired, 6000);
+	const k2 = C.newPrivateKey(), id2 = hex(C.fingerprint(k2));
+	const r2 = await S1.receive(R.payload([C.revocations(k2).retired]), { arrival: 7000 });
+	check('remove: revocation seen', S1.keyInfo(id2).unkept.join(), 'retired');
+	await S1.remove([r2]);
+	check('remove: revocation forgotten', S1.keyInfo(id2).unkept.length, 0);
+
+	const S2 = await openStation({ store: st, crypto: C, hydra: H });
+	check('remove: the same after a restart', (await S2.replay()).length, S1.entries().length);
+}
+
 // ---------------------------------------------------------- revocations
 
 {

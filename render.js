@@ -85,7 +85,9 @@ const reading = (v, scale, digits) => decimal(v / scale, digits);
 //   postAgain(id) whether a post that came in one frame can go out again
 //   resendPost(id) when the user wants to send that post again
 //   post(hex) -> the signed post of that ID as tree.js has it, or null
-let station = { keyInfo: (key) => ({ key, trusted: false }), trust: () => {}, reply: () => {}, setOf: () => null, resend: () => {}, postAgain: () => false, resendPost: () => {}, post: () => null };
+//   marked(entry) whether its frame is marked for deleting
+//   mark(entry, on) when the user marks or unmarks it
+let station = { keyInfo: (key) => ({ key, trusted: false }), trust: () => {}, reply: () => {}, setOf: () => null, resend: () => {}, postAgain: () => false, resendPost: () => {}, post: () => null, marked: () => false, mark: () => {} };
 export const configure = (s) => {
 	station = s;
 };
@@ -994,8 +996,19 @@ function entryBox(e) {
 		else if (f.have)
 			box.append(el('div.dim', t('entry.blocks', { have: f.have, n: f.K })));
 	}
+	box.firstChild.prepend(marking(e));
 	touchToPlay(box);
 	return box;
+}
+
+// the checkbox marking an entry's frame for deleting
+function marking(e) {
+	const mark = el('input');
+	mark.type = 'checkbox';
+	mark.checked = station.marked(e);
+	mark.setAttribute('aria-label', t('entry.mark'));
+	mark.onchange = () => station.mark(e, mark.checked);
+	return el('label.mark', mark);
 }
 
 // a decoder event that isn't a frame: pings and errors

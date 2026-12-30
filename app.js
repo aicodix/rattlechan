@@ -144,8 +144,15 @@ async function revoked() {
 }
 
 // what the log shows, newest last: () => element, so it can be drawn
-// again when trust changes what an entry looks like
+// again when trust changes what an entry looks like; a frame's has its
+// station entry as entry. Only the newest SHOWN are drawn, older ones move
+// up as frames are deleted.
 let items = [];
+
+function showMore() {
+	$('log-more').hidden = items.length <= SHOWN;
+	$('log-more').textContent = t('log.only_newest', { n: SHOWN });
+}
 
 function add(draw) {
 	items.push(draw);
@@ -153,16 +160,55 @@ function add(draw) {
 	$('log-empty').hidden = true;
 	$('entries').prepend(draw());
 	if (items.length > SHOWN) {
-		items.shift();
 		$('entries').lastElementChild.remove();
-		$('log-more').hidden = false;
-		$('log-more').textContent = t('log.only_newest', { n: SHOWN });
+		showMore();
 	}
 }
 
+const addEntry = (e) => {
+	add(Object.assign(() => view.entry(e), { entry: e }));
+	$('marked').hidden = false;
+};
+
+// the entries whose frames are marked for deleting, all at once behind
+// typing DELETE, which starts over when the marks change
+const marked = new Set();
+
+function showMarked() {
+	const n = marked.size;
+	$('marked').hidden = !items.some((draw) => draw.entry);
+	$('marked').classList.toggle('some', n > 0);
+	$('marked-count').textContent = t('log.marked', { n });
+	$('unmark').disabled = $('marked-delete').disabled = n === 0;
+	if (!n) {
+		$('marked-area').hidden = true;
+		$('marked-delete').setAttribute('aria-expanded', 'false');
+	}
+	$('marked-confirm').value = '';
+	$('marked-now').disabled = true;
+	$('marked-now').textContent = t('log.delete_now', { n });
+}
+
+$('unmark').onclick = () => {
+	marked.clear();
+	redraw();
+	showMarked();
+};
+$('marked-delete').onclick = () => {
+	const open = $('marked-area').hidden;
+	$('marked-area').hidden = !open;
+	$('marked-delete').setAttribute('aria-expanded', String(open));
+	if (open)
+		$('marked-confirm').focus({ preventScroll: true });
+};
+$('marked-confirm').oninput = () => {
+	$('marked-now').disabled = $('marked-confirm').value !== 'DELETE';
+};
+
 function redraw() {
-	$('entries').replaceChildren(...items.map((draw) => draw()).reverse());
+	$('entries').replaceChildren(...items.slice(-SHOWN).map((draw) => draw()).reverse());
 	$('log-empty').hidden = items.length > 0;
+	showMore();
 	readingChanged();
 }
 
@@ -390,8 +436,10 @@ async function restart() {
 	$('entries').replaceChildren();
 	$('log-more').hidden = true;
 	for (const e of await station.replay())
-		add(() => view.entry(e));
+		addEntry(e);
 	$('log-empty').hidden = items.length > 0;
+	marked.clear();
+	showMarked();
 }
 
 // asking before trusting, then moving the key's frames
@@ -441,6 +489,14 @@ view.configure({
 	postAgain: (id) => signedOfPost(view.hex(id)) !== null,
 	resendPost: (id) => sendPostAgain(view.hex(id)),
 	post: (h) => postOf(h),
+	marked: (e) => marked.has(e),
+	mark: (e, on) => {
+		if (on)
+			marked.add(e);
+		else
+			marked.delete(e);
+		showMarked();
+	},
 });
 
 await restart();
@@ -473,7 +529,7 @@ async function handle(events) {
 				const e = await station.receive(ev.payload, {
 					arrival, callSign: ev.callSign || null, mode: ev.mode, snr: ev.snr, bitFlips: ev.bitFlips,
 				});
-				add(() => view.entry(e));
+				addEntry(e);
 				if (revokes(e))
 					await revoked();
 				status(t('rx.frame_from', { call: ev.callSign || '—' }));
@@ -499,6 +555,24 @@ let queue = Promise.resolve();
 const enqueue = (events) => {
 	queue = queue.then(() => handle(events)).catch((err) => status(err.message, 'bad'));
 	return queue;
+};
+
+// delete the marked frames, between reports so the station isn't receiving
+// meanwhile
+$('marked-now').onclick = () => {
+	const list = [...marked];
+	$('marked-confirm').value = '';
+	$('marked-now').disabled = true;
+	queue = queue.then(async () => {
+		const n = await station.remove(list);
+		items = items.filter((draw) => !list.includes(draw.entry));
+		list.forEach((e) => marked.delete(e));
+		redraw();
+		showMarked();
+		showTopics();
+		refreshStorage();
+		status(t('log.deleted', { n }));
+	}).catch((err) => status(t('danger.cant_delete', { why: err.message }), 'bad'));
 };
 
 let receiver = null;
@@ -3039,7 +3113,7 @@ async function transmit(ctx, d, how, say, stop, step = null, file = false) {
 		const topics = [];
 		for (const [i, f] of frames.entries()) {
 			const e = await station.sent(f, { arrival, callSign: d.o.callSign || null, mode: modes[i] });
-			add(() => view.entry(e));
+			addEntry(e);
 			revoking ||= revokes(e);
 			for (const facts of [e.facts, ...(e.fragments ?? []).map((x) => x.facts)])
 				repeated.push(...(facts?.revocations ?? []));
