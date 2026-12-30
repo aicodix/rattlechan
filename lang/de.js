@@ -104,6 +104,7 @@ export default {
 	'station.import_key': 'Privater Schlüssel zum Importieren, 64 Hex-Zeichen',
 	'station.import_key_empty': 'leer: neuen Schlüssel erzeugen',
 	'station.add_key_button': 'Schlüssel hinzufügen',
+	'station.open_key_file': 'Schlüsseldatei öffnen …',
 	'station.revocations': 'Aufbewahrte Widerrufe',
 	'station.revocations_about': 'Widerrufe von Schlüsseln, denen du vertraust, deine eigenen eingeschlossen, für immer aufbewahrt. Die Station wiederholt sie, damit Stationen, die einen verpasst haben, ihn später hören.',
 	'station.relay_fill': 'Den freien Platz jeder Aussendung damit füllen, den am längsten nicht gesendeten zuerst: kein Frame wird länger',

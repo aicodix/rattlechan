@@ -43,13 +43,26 @@ check('created: no private key shown', 'private' in anna, false);
 check('stored in secrets', (await store.getSecret('keys')).keys[0].key, anna.key);
 check('not in data', await store.getData('keys'), null);
 
-// the private key by itself, as import() takes it
+// a key in a file, with all that belongs to it
 {
-	const priv = await K.privateKey(anna.key);
-	check('exported: 64 hex characters', /^[0-9a-f]{64}$/.test(priv), true);
 	const K2 = await openKeys(await openStore(memoryBackend()), C);
-	check('exported: imports as the same key', (await K2.import(`${priv}\n`, { label: 'Again' })).key, anna.key);
-	await rejects('exporting a key not held', () => K.privateKey('00'.repeat(32)));
+	const picture = new Uint8Array(await readFile(new URL('./examples/avatar.webp', import.meta.url)));
+	const made = await K2.create({ label: 'Claude', callSign: 'CLAUDE', name: 'Cloud ☁' });
+	await K2.update(made.key, { avatar: picture });
+	const text = await K2.exported(made.key);
+	const K3 = await openKeys(await openStore(memoryBackend()), C);
+	const back = await K3.importFile(text, 'unused');
+	check('key file: the same key', back.key, made.key);
+	check('key file: label, call sign and name', [back.label, back.callSign, back.name].join(), 'Claude,CLAUDE,Cloud ☁');
+	check('key file: avatar', hex((await K3.list())[0].avatar), hex(picture));
+	check('key file: revocations made again', back.revocations.compromised, made.revocations.compromised);
+	await rejects('key file: twice', () => K3.importFile(text, 'x'));
+	const K4 = await openKeys(await openStore(memoryBackend()), C);
+	const bare = await K4.importFile(`${JSON.parse(text).private}\n`, 'Bare');
+	check('key file: the hex characters alone', `${bare.key === made.key} ${bare.label}`, 'true Bare');
+	await rejects('key file: broken', () => K4.importFile('{ "private": ', 'x'));
+	await rejects('key file: no private key', () => K4.importFile('{}', 'x'));
+	await rejects('exporting a key not held', () => K.exported('00'.repeat(32)));
 }
 
 // both revocations: 99 bytes, signed by the key, effective

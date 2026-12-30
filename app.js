@@ -1328,7 +1328,8 @@ function keyCard(k) {
 	remove.onclick = () => {
 		removeArea.hidden = !removeArea.hidden;
 	};
-	// the private key alone in a text file, as Add a key imports it
+	// the key with its label, call sign, name and avatar in a file, as Add a
+	// key opens it
 	const exportNow = view.el('button.small.danger', t('keys.export_now'));
 	const exportArea = view.el('div.export-confirm',
 		view.el('p.warn', t('keys.export_warning')),
@@ -1336,7 +1337,7 @@ function keyCard(k) {
 	exportArea.hidden = true;
 	exportNow.onclick = async () => {
 		try {
-			downloadBlob(new Blob([`${await keys.privateKey(k.key)}\n`], { type: 'text/plain' }), `rattlechan-private-key-${k.key.slice(0, 8)}.txt`);
+			downloadBlob(new Blob([await keys.exported(k.key)], { type: 'application/json' }), `rattlechan-private-key-${k.key.slice(0, 8)}.json`);
 			exportArea.hidden = true;
 		} catch (err) {
 			$('new-key-result').textContent = err.message;
@@ -1727,14 +1728,34 @@ $('new-key-button').onclick = async () => {
 	const fields = { label: $('new-label').value.trim() || t('station.label_example'), callSign: call, name: $('new-name').value.trim() };
 	try {
 		const priv = $('new-private').value.trim();
-		const k = priv ? await keys.import(priv, fields) : await keys.create(fields);
-		for (const id of ['new-label', 'new-call', 'new-name', 'new-private'])
-			$(id).value = '';
-		$('new-key').open = false;
-		$('new-key-result').textContent = t('keys.added', { label: k.label });
-		remember('signer', k.key);
-		await trustOwn();
-		await fillKeys();
+		await keyAdded(priv ? await keys.import(priv, fields) : await keys.create(fields));
+	} catch (err) {
+		$('new-key-result').textContent = err.message;
+	}
+};
+
+async function keyAdded(k) {
+	for (const id of ['new-label', 'new-call', 'new-name', 'new-private'])
+		$(id).value = '';
+	$('new-key').open = false;
+	$('new-key-result').textContent = t('keys.added', { label: k.label });
+	remember('signer', k.key);
+	await trustOwn();
+	await fillKeys();
+}
+
+// a key exported from another station, with all that belongs to it
+$('new-key-file').onchange = async () => {
+	const f = $('new-key-file').files[0];
+	$('new-key-file').value = '';
+	if (!f)
+		return;
+	if (!keys) {
+		$('new-key-result').textContent = t('keys.no_crypto');
+		return;
+	}
+	try {
+		await keyAdded(await keys.importFile(await f.text(), $('new-label').value.trim() || t('station.label_example')));
 	} catch (err) {
 		$('new-key-result').textContent = err.message;
 	}

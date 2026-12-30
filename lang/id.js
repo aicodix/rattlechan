@@ -104,6 +104,7 @@ export default {
 	'station.import_key': 'Kunci privat untuk diimpor, 64 karakter hex',
 	'station.import_key_empty': 'kosong: buat kunci baru',
 	'station.add_key_button': 'Tambah kunci',
+	'station.open_key_file': 'Buka berkas kunci …',
 	'station.revocations': 'Pencabutan tersimpan',
 	'station.revocations_about': 'Pencabutan kunci yang Anda percayai, termasuk milik Anda, disimpan selamanya. Stasiun mengulangnya, agar stasiun yang terlewat bisa mendengarnya nanti.',
 	'station.relay_fill': 'Isi ruang kosong setiap pancaran dengan pencabutan ini, yang paling lama tidak dikirim lebih dulu: tidak ada frame yang bertambah panjang',

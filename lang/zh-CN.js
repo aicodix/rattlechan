@@ -102,6 +102,7 @@ export default {
 	'station.import_key': '要导入的私钥，64 个 hex 字符',
 	'station.import_key_empty': '留空：生成新密钥',
 	'station.add_key_button': '添加密钥',
+	'station.open_key_file': '打开密钥文件 …',
 	'station.revocations': '保存的吊销',
 	'station.revocations_about': '你信任的密钥（包括你自己的）的吊销，永久保存。本台会重复发送它们，让错过的电台之后也能收到。',
 	'station.relay_fill': '用它们填满每次发射的空余位置，最久未发的优先：不会让任何帧变长',

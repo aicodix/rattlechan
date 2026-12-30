@@ -103,6 +103,7 @@ export default {
 	'station.import_key': 'インポートする秘密鍵（16 進 64 文字）',
 	'station.import_key_empty': '空欄：新しい鍵を生成',
 	'station.add_key_button': '鍵を追加',
+	'station.open_key_file': '鍵ファイルを開く …',
 	'station.revocations': '保管中の失効',
 	'station.revocations_about': '信頼している鍵（自分のものを含む）の失効を永久に保管します。局はこれを繰り返し送るので、聞き逃した局も後で受信できます。',
 	'station.relay_fill': '毎回の送信の空きをこれで埋める（送ってから最も時間がたったものから）。フレームは長くなりません',

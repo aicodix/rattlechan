@@ -104,6 +104,7 @@ export default {
 	'station.import_key': 'İçe aktarılacak özel anahtar, 64 hex karakter',
 	'station.import_key_empty': 'boş: yeni bir anahtar üret',
 	'station.add_key_button': 'Anahtar ekle',
+	'station.open_key_file': 'Anahtar dosyası aç …',
 	'station.revocations': 'Saklanan iptaller',
 	'station.revocations_about': 'Güvendiğiniz anahtarların iptalleri, kendinizinkiler dahil, sonsuza dek saklanır. İstasyon onları tekrarlar, böylece birini kaçıran istasyonlar daha sonra duyar.',
 	'station.relay_fill': 'Her yayının boş yerini bunlarla doldur, en uzun süredir gönderilmeyen önce: hiçbir çerçeve uzamaz',

@@ -103,6 +103,7 @@ export default {
 	'station.import_key': '가져올 개인 키, 16진수 64자',
 	'station.import_key_empty': '비우면 새 키 생성',
 	'station.add_key_button': '키 추가',
+	'station.open_key_file': '키 파일 열기 …',
 	'station.revocations': '보관 중인 폐기',
 	'station.revocations_about': '신뢰하는 키(내 키 포함)의 폐기를 영구히 보관합니다. 무선국이 이를 반복해서 보내므로, 놓친 무선국도 나중에 들을 수 있습니다.',
 	'station.relay_fill': '모든 송신의 빈 공간을 이것으로 채우기, 가장 오래전에 보낸 것부터: 어떤 프레임도 길어지지 않음',

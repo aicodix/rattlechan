@@ -31,14 +31,14 @@ function checkFields({ label, callSign, name, avatar }) {
 // objects: { key (fingerprint hex), label, callSign, name, created,
 // revocations: { retired, compromised } (hex), avatar (picture bytes
 // within the limits of records.js, or null) }; the avatar is kept as hex; the private key stays
-// inside, reachable only through signer() and privateKey().
+// inside, reachable only through signer() and exported().
 export async function openKeys(store, crypto) {
 	const load = async () => (await store.getSecret('keys'))?.keys ?? [];
 	const save = (keys) => store.putSecret('keys', { keys });
 	const visible = (k) => ({ key: k.key, label: k.label, callSign: k.callSign, name: k.name, created: k.created, revocations: { ...k.revocations }, avatar: k.avatar ? fromHex(k.avatar) : null });
 
-	const add = async (priv, { label, callSign = null, name = null, created = Date.now() }) => {
-		checkFields({ label, callSign, name });
+	const add = async (priv, { label, callSign = null, name = null, avatar = null, created = Date.now() }) => {
+		checkFields({ label, callSign, name, avatar });
 		const keys = await load();
 		const key = hex(crypto.fingerprint(priv));
 		if (keys.some((k) => k.key === key))
@@ -48,10 +48,19 @@ export async function openKeys(store, crypto) {
 			key, label: label.trim(), callSign: callSign || null, name: name || null, created,
 			private: hex(priv),
 			revocations: { retired: hex(r.retired), compromised: hex(r.compromised) },
+			avatar: avatar ? hex(avatar) : null,
 		};
 		keys.push(entry);
 		await save(keys);
 		return visible(entry);
+	};
+
+	// a private key given as 64 hex characters
+	const fromPrivate = async (privHex, fields) => {
+		const h = String(privHex).trim().toLowerCase().replace(/\s+/g, '');
+		if (!/^[0-9a-f]{64}$/.test(h))
+			throw new RangeError('a private key is 64 hex characters');
+		return add(fromHex(h), fields);
 	};
 
 	return {
@@ -61,21 +70,32 @@ export async function openKeys(store, crypto) {
 		// a new key from the browser's random numbers
 		create: (fields) => add(crypto.newPrivateKey(), fields),
 
-		// a private key given as 64 hex characters
-		import: (privHex, fields) => {
-			const h = String(privHex).trim().toLowerCase().replace(/\s+/g, '');
-			if (!/^[0-9a-f]{64}$/.test(h))
-				throw new RangeError('a private key is 64 hex characters');
-			return add(fromHex(h), fields);
-		},
+		import: fromPrivate,
 
-		// the private key as 64 hex characters, as import() takes it: whoever
-		// has it signs as this key
-		privateKey: async (key) => {
+		// A key as the text of a file for importFile(), JSON with the private
+		// key, label, call sign, name and avatar, bytes in hex: whoever has
+		// it signs as this key. The revocations are made again from it.
+		exported: async (key) => {
 			const k = (await load()).find((x) => x.key === key);
 			if (!k)
 				throw new RangeError('no such key');
-			return k.private;
+			return `${JSON.stringify({ private: k.private, label: k.label, callSign: k.callSign, name: k.name, avatar: k.avatar ?? null }, null, '\t')}\n`;
+		},
+
+		// the text of such a file, or of one with the 64 hex characters
+		// alone, which takes label
+		importFile: async (text, label) => {
+			if (!text.trim().startsWith('{'))
+				return fromPrivate(text, { label });
+			let f;
+			try {
+				f = JSON.parse(text);
+			} catch {
+				throw new RangeError('not a key file');
+			}
+			if (f.avatar && !/^([0-9a-f]{2})+$/.test(f.avatar))
+				throw new RangeError('not a key file');
+			return fromPrivate(f.private, { label: f.label || label, callSign: f.callSign, name: f.name, avatar: f.avatar ? fromHex(f.avatar) : null });
 		},
 
 		// change label, call sign, name or avatar (null removes it)

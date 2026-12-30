@@ -104,6 +104,7 @@ export default {
 	'station.import_key': 'Klucz prywatny do importu, 64 znaki hex',
 	'station.import_key_empty': 'puste: wygeneruj nowy klucz',
 	'station.add_key_button': 'Dodaj klucz',
+	'station.open_key_file': 'Otwórz plik klucza …',
 	'station.revocations': 'Przechowywane unieważnienia',
 	'station.revocations_about': 'Unieważnienia kluczy, którym ufasz, łącznie z twoimi, przechowywane na zawsze. Stacja je powtarza, aby stacje, które jakieś przegapiły, usłyszały je później.',
 	'station.relay_fill': 'Wypełniaj nimi wolne miejsce każdej transmisji, najdawniej wysłane najpierw: żadna ramka się nie wydłuża',

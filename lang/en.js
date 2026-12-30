@@ -106,6 +106,7 @@ export default {
 	'station.import_key': 'Private key to import, 64 hex characters',
 	'station.import_key_empty': 'empty: generate a new key',
 	'station.add_key_button': 'Add key',
+	'station.open_key_file': 'Open key file …',
 	'station.revocations': 'Kept revocations',
 	'station.revocations_about': 'Revocations of keys you trust, your own included, kept forever. The station repeats them, so stations that missed one hear it later.',
 	'station.relay_fill': 'Fill the spare room of every transmission with them, the one sent longest ago first: no frame gets longer',

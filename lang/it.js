@@ -104,6 +104,7 @@ export default {
 	"station.import_key": "Chiave privata da importare, 64 caratteri hex",
 	"station.import_key_empty": "vuoto: genera una nuova chiave",
 	"station.add_key_button": "Aggiungi chiave",
+	"station.open_key_file": "Apri file della chiave …",
 	"station.revocations": "Revoche conservate",
 	"station.revocations_about": "Le revoche delle chiavi di cui ti fidi, le tue comprese, conservate per sempre. La stazione le ripete, così le stazioni che ne hanno persa una la sentono più tardi.",
 	"station.relay_fill": "Riempi con esse lo spazio libero di ogni trasmissione, quella inviata da più tempo prima: nessun frame si allunga",
