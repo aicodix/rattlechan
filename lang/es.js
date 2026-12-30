@@ -450,7 +450,6 @@ export default {
 	'inbox.replying_to': 'Respondiendo a {who}: {what}',
 	'inbox.newest_instead': 'mejor a la más nueva',
 	'inbox.no_key': 'No hay clave para firmar: agrega una en Estación.',
-	'inbox.signed_as': 'Firmada como {label}.',
 	'inbox.waiting': { one: '{n} respuesta espera en la {outbox}.', other: '{n} respuestas esperan en la {outbox}.' },
 	'inbox.write_first': 'Primero escribe algo.',
 	'inbox.collected': 'Juntada: sale con Enviar todo en la Salida.',

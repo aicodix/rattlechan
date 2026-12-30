@@ -450,7 +450,6 @@ export default {
 	'inbox.replying_to': 'Відповідь для {who}: {what}',
 	'inbox.newest_instead': 'краще на останнє',
 	'inbox.no_key': 'Немає ключа для підпису: додайте його на вкладці Станція.',
-	'inbox.signed_as': 'Підписано як {label}.',
 	'inbox.waiting': { one: '{n} відповідь чекає: {outbox}.', few: '{n} відповіді чекають: {outbox}.', many: '{n} відповідей чекають: {outbox}.', other: '{n} відповіді чекають: {outbox}.' },
 	'inbox.write_first': 'Спершу напишіть щось.',
 	'inbox.collected': 'Відкладено: піде з Надіслати все у Вихідних.',

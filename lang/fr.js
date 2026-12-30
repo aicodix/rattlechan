@@ -450,7 +450,6 @@ export default {
 	"inbox.replying_to": "Réponse à {who} : {what}",
 	"inbox.newest_instead": "plutôt au plus récent",
 	"inbox.no_key": "Aucune clé pour signer : ajoutez-en une dans Station.",
-	"inbox.signed_as": "Signé en tant que {label}.",
 	"inbox.waiting": { one: "{n} réponse attend dans les {outbox}.", other: "{n} réponses attendent dans les {outbox}." },
 	"inbox.write_first": "Écrivez d'abord quelque chose.",
 	"inbox.collected": "Mis de côté : part avec Tout envoyer dans les Envois.",

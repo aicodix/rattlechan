@@ -450,7 +450,6 @@ export default {
 	'inbox.replying_to': 'Ответ для {who}: {what}',
 	'inbox.newest_instead': 'лучше на последнее',
 	'inbox.no_key': 'Нет ключа для подписи: добавьте его на вкладке Станция.',
-	'inbox.signed_as': 'Подписано как {label}.',
 	'inbox.waiting': { one: '{n} ответ ждёт: {outbox}.', few: '{n} ответа ждут: {outbox}.', many: '{n} ответов ждут: {outbox}.', other: '{n} ответа ждут: {outbox}.' },
 	'inbox.write_first': 'Сначала напишите что-нибудь.',
 	'inbox.collected': 'Отложено: уйдёт с Отправить всё в Исходящих.',

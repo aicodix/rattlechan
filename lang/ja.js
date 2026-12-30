@@ -449,7 +449,6 @@ export default {
 	'inbox.replying_to': '{who} への返信：{what}',
 	'inbox.newest_instead': '代わりに最新の投稿へ',
 	'inbox.no_key': '署名する鍵がありません。「局」で追加してください。',
-	'inbox.signed_as': '{label} で署名します。',
 	'inbox.waiting': { other: '{outbox} で {n} 件の返信が待っています。' },
 	'inbox.write_first': 'まず何か書いてください。',
 	'inbox.collected': '保留しました：送信箱の「すべて送信」で送られます。',

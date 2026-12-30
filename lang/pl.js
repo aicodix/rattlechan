@@ -450,7 +450,6 @@ export default {
 	'inbox.replying_to': 'Odpowiedź do {who}: {what}',
 	'inbox.newest_instead': 'lepiej na najnowszy',
 	'inbox.no_key': 'Brak klucza do podpisu: dodaj go w zakładce Stacja.',
-	'inbox.signed_as': 'Podpisane jako {label}.',
 	'inbox.waiting': { one: '{n} odpowiedź czeka w {outbox}.', few: '{n} odpowiedzi czekają w {outbox}.', many: '{n} odpowiedzi czeka w {outbox}.', other: '{n} odpowiedzi czeka w {outbox}.' },
 	'inbox.write_first': 'Najpierw coś napisz.',
 	'inbox.collected': 'Odłożono: wyjdzie z Wyślij wszystko w Nadawczych.',

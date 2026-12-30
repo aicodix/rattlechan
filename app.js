@@ -15,7 +15,7 @@ import { encodeCall, decodeText, fromCall, fromName, position as positionRecord,
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
 import { channel as lbtChannel, backoff } from './lbt.js';
-import { posts as treePosts, conversations, boards, chat, replyKey, repeatable, REPEAT_DAYS } from './tree.js';
+import { posts as treePosts, conversations, boards, chat, replyKey, replyKeys, repeatable, REPEAT_DAYS } from './tree.js';
 import { pictureInfo, heicInfo, huge, trimmed, photoWithin, FORMATS, PHOTO_TYPE } from './pictures.js';
 import * as view from './render.js';
 import { running } from './version.js';
@@ -221,8 +221,8 @@ const reading = { inbox: { conversation: null }, boards: { board: null, conversa
 // direct conversations whose posts by others the user opened
 const strangersShown = new Set();
 // the inbox conversation open, and the post the box below it answers
-// (null: the newest)
-const inboxReply = { c: null, target: null };
+// (null: the newest), and the key picked to answer with, by conversation
+const inboxReply = { c: null, target: null, keys: new Map() };
 // what was heard of the call signs watched, read once (see heardPing)
 let watchHeard = null;
 
@@ -3987,16 +3987,17 @@ async function collect(keepTo = false) {
 
 // Replying below an inbox conversation, for convenience: text only, into
 // the Outbox, never sent from here. It answers the newest post, or the
-// one whose Reply was tapped, signed by the station's key that the
-// conversation was written to, else the one that wrote in it last, else
-// the key Compose signs as. More in Compose takes it there.
+// one whose Reply was tapped, signed by the key picked there, at first the
+// one that the conversation was written to, else the one that wrote in it
+// last, else the key Compose signs as. More in Compose takes it there.
 // the key that answers and the post it answers, or why not
 function inboxAnswer(c) {
 	const usable = new Set([...$('signer').options].map((o) => o.value));
-	const key = replyKey(c, usable) ?? ($('signer').value || null);
+	const able = replyKeys(c, usable);
+	const key = [inboxReply.keys.get(c.root.id), replyKey(c, usable), $('signer').value].find((k) => able.includes(k)) ?? able[0] ?? null;
 	const shown = chat(c, strangersShown.has(c.root.id));
 	const target = shown.find((p) => p.id === inboxReply.target) ?? shown.at(-1);
-	return { key, target, label: key && [...$('signer').options].find((o) => o.value === key)?.textContent };
+	return { key, target, able };
 }
 
 function showInboxReply(c) {
@@ -4009,7 +4010,16 @@ function showInboxReply(c) {
 	inboxReply.c = c;
 	if (!c)
 		return;
-	const { key, target, label } = inboxAnswer(c);
+	const { key, target, able } = inboxAnswer(c);
+	// made anew only when the keys change, so a menu open stays open
+	const options = [...$('signer').options].filter((o) => able.includes(o.value));
+	const listed = (list) => list.map((o) => `${o.value} ${o.textContent}`).join('\n');
+	const sel = $('inbox-signer');
+	if (listed([...sel.options]) !== listed(options))
+		sel.replaceChildren(...options.map((o) => o.cloneNode(true)));
+	if (key)
+		sel.value = key;
+	$('inbox-signer-field').hidden = !key;
 	const said = [...view.gist(target)];
 	const to = tParts('inbox.replying_to', { who: view.el('strong', author(target).textContent), what: said.length > 80 ? `${said.slice(0, 79).join('')}…` : said.join('') });
 	if (inboxReply.target && target.id === inboxReply.target) {
@@ -4025,7 +4035,7 @@ function showInboxReply(c) {
 	if (!key)
 		$('inbox-status').textContent = t('inbox.no_key');
 	else if (notes.inbox === null || $('inbox-status').textContent !== notes.inbox)
-		$('inbox-status').textContent = t('inbox.signed_as', { label });
+		$('inbox-status').textContent = '';
 	inboxWaiting();
 }
 
@@ -4071,6 +4081,12 @@ $('inbox-collect').onclick = async () => {
 		$('inbox-status').textContent = t('boards.cant_collect', { why: err.message });
 	}
 	$('inbox-collect').disabled = false;
+};
+
+// the key picked stays for this conversation until the page is reloaded
+$('inbox-signer').onchange = () => {
+	if (inboxReply.c)
+		inboxReply.keys.set(inboxReply.c.root.id, $('inbox-signer').value);
 };
 
 $('inbox-text').oninput = () => {

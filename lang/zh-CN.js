@@ -448,7 +448,6 @@ export default {
 	'inbox.replying_to': '回复 {who}：{what}',
 	'inbox.newest_instead': '改为回复最新的',
 	'inbox.no_key': '没有用于签名的密钥：请在“电台”中添加。',
-	'inbox.signed_as': '签名身份：{label}。',
 	'inbox.waiting': { other: '{outbox}中有 {n} 条回复在等候。' },
 	'inbox.write_first': '请先写点内容。',
 	'inbox.collected': '已收集：会随发件箱中的“全部发送”发出。',

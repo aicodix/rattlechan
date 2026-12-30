@@ -449,7 +449,6 @@ export default {
 	'inbox.replying_to': '{who}에게 답글: {what}',
 	'inbox.newest_instead': '대신 최신 글에',
 	'inbox.no_key': '서명할 키가 없습니다. 무선국에서 추가하세요.',
-	'inbox.signed_as': '{label}(으)로 서명합니다.',
 	'inbox.waiting': { other: '{outbox}에서 답글 {n}개가 기다립니다.' },
 	'inbox.write_first': '먼저 무언가를 쓰세요.',
 	'inbox.collected': '모아두었습니다. 보낸함의 모두 보내기로 나갑니다.',

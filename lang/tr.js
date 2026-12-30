@@ -450,7 +450,6 @@ export default {
 	'inbox.replying_to': 'Yanıtlanan: {who}: {what}',
 	'inbox.newest_instead': 'bunun yerine en yenisi',
 	'inbox.no_key': 'İmzalamak için anahtar yok: İstasyon bölümünde bir tane ekleyin.',
-	'inbox.signed_as': 'İmzalayan: {label}.',
 	'inbox.waiting': { one: '{outbox} içinde bir yanıt bekliyor.', other: '{outbox} içinde {n} yanıt bekliyor.' },
 	'inbox.write_first': 'Önce bir şey yazın.',
 	'inbox.collected': 'Toplandı: Giden\'deki Hepsini gönder ile gider.',

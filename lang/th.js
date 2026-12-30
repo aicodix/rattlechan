@@ -449,7 +449,6 @@ export default {
 	'inbox.replying_to': 'ตอบ {who}: {what}',
 	'inbox.newest_instead': 'ตอบอันล่าสุดแทน',
 	'inbox.no_key': 'ไม่มีคีย์สำหรับลงนาม: เพิ่มที่แท็บสถานี',
-	'inbox.signed_as': 'ลงนามด้วย {label}',
 	'inbox.waiting': { other: '{n} คำตอบรออยู่ที่{outbox}' },
 	'inbox.write_first': 'เขียนอะไรสักอย่างก่อน',
 	'inbox.collected': 'เก็บไว้แล้ว: จะออกไปพร้อม ส่งทั้งหมด ในขาออก',

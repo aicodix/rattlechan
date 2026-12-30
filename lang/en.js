@@ -452,7 +452,6 @@ export default {
 	'inbox.replying_to': 'Replying to {who}: {what}',
 	'inbox.newest_instead': 'the newest instead',
 	'inbox.no_key': 'No key to sign with: add one in Station.',
-	'inbox.signed_as': 'Signed as {label}.',
 	'inbox.waiting': { one: 'One reply waits in the {outbox}.', other: '{n} replies wait in the {outbox}.' },
 	'inbox.write_first': 'Write something first.',
 	'inbox.collected': 'Collected: it goes out with Send all in the Outbox.',

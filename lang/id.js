@@ -450,7 +450,6 @@ export default {
 	'inbox.replying_to': 'Membalas {who}: {what}',
 	'inbox.newest_instead': 'yang terbaru saja',
 	'inbox.no_key': 'Tidak ada kunci untuk menandatangani: tambahkan di Stasiun.',
-	'inbox.signed_as': 'Ditandatangani sebagai {label}.',
 	'inbox.waiting': { other: '{n} balasan menunggu di {outbox}.' },
 	'inbox.write_first': 'Tulis sesuatu dulu.',
 	'inbox.collected': 'Disimpan: keluar bersama Kirim semua di Keluar.',

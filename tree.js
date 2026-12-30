@@ -171,6 +171,15 @@ export function replyKey(c, keys) {
 	return chat(c, true).findLast((p) => keys.has(p.key))?.key ?? null;
 }
 
+// Which of those keys may answer in a conversation: in a direct one with
+// both sides known only theirs, as posts by others are hidden there; all
+// of them elsewhere, or when none of them takes part
+export function replyKeys(c, keys) {
+	const all = [...keys];
+	const part = c.participants?.size > 1 ? all.filter((k) => c.participants.has(k)) : [];
+	return part.length ? part : all;
+}
+
 // Topics are repeated while their conversation saw activity within this
 // many days (SPEC.md, Client policy: repeating board Topics)
 export const REPEAT_DAYS = 7;
