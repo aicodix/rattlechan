@@ -175,8 +175,13 @@ export const stepOf = (bitrate) => Math.min(Math.max(Math.round(10 * Math.log2(b
 // of it when it has fewer, as VOICE's page peels them
 export const peel = (coded, bitrate, length, rate) => coded.subarray(0, Math.min(coded.length, Math.max(1, Math.floor(bitrate * length / rate / 8))));
 
-// samples at rate as a mono 16-bit WAV file, for an audio element to play
+// the largest magnitude of samples
+const peakOf = (samples) => samples.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0);
+
+// samples at rate as a mono 16-bit WAV file, for an audio element to play,
+// all of them made quieter when one is beyond -1 to 1, so none is clipped
 export function wav(samples, rate) {
+	const scale = 32767 / Math.max(1, peakOf(samples));
 	const out = new Uint8Array(44 + samples.length * 2);
 	const v = new DataView(out.buffer);
 	const ascii = (at, s) => [...s].forEach((c, i) => out[at + i] = c.charCodeAt(0));
@@ -193,29 +198,19 @@ export function wav(samples, rate) {
 	ascii(36, 'data');
 	v.setUint32(40, samples.length * 2, true);
 	for (let i = 0; i < samples.length; ++i)
-		v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), true);
+		v.setInt16(44 + i * 2, Math.round(samples[i] * scale), true);
 	return out;
 }
 
-// Recorded samples made as loud as they can be: scaled so the loudest,
-// all but the loudest thousandth (a click doesn't count), reach target,
-// at most by maxGain, never made quieter, and clipped to -1 to 1. The
-// receiver's microphone has no automatic gain, which the modem wants, so
-// a voice can come in quiet, as on an iPhone. Returns { samples, gain }.
+// Recorded samples made louder without clipping any: scaled so the loudest
+// one reaches target, at most by maxGain, and made quieter only when it is
+// beyond 1. A click holds the gain back. The receiver's microphone has no
+// automatic gain, which the modem wants, so a voice can come in quiet, as
+// on an iPhone. Returns { samples, gain }.
 export function louder(samples, target = 0.9, maxGain = 32) {
-	if (!samples.length)
+	const peak = peakOf(samples);
+	if (!peak)
 		return { samples, gain: 1 };
-	const N = 16384;
-	const bins = new Uint32Array(N);
-	for (const x of samples)
-		++bins[Math.min(N - 1, Math.floor(Math.abs(x) * N))];
-	let rest = Math.floor(samples.length / 1000), i = N - 1;
-	while (i > 0 && rest >= bins[i])
-		rest -= bins[i--];
-	const peak = (i + 1) / N;
-	const gain = Math.min(maxGain, Math.max(1, target / peak));
-	const out = new Float32Array(samples.length);
-	for (let j = 0; j < samples.length; ++j)
-		out[j] = Math.min(1, Math.max(-1, samples[j] * gain));
-	return { samples: out, gain };
+	const gain = peak > 1 ? target / peak : Math.min(maxGain, Math.max(1, target / peak));
+	return { samples: samples.map((x) => x * gain), gain };
 }

@@ -51,11 +51,14 @@ check('the slider starts at the least', bitrateAt(0), BITRATE_MIN);
 	check('by the gain it says', Math.abs(up[1234] - quiet[1234] * gain) < 1e-6, true);
 	const clicked = quiet.slice();
 	clicked[100] = 1;
-	check('a click doesn\'t hold it back', Math.abs(louder(clicked).gain - gain) < 0.01, true);
-	check('a clicked sample is clipped', louder(clicked).samples[100], 1);
+	check('a click isn\'t clipped', louder(clicked).samples[100], 1);
+	check('it holds the gain back', louder(clicked).gain, 1);
+	const beyond = louder(Float32Array.of(0.5, -2));
+	check('beyond 1 made quieter, not clipped', Math.abs(beyond.samples[1] + 0.9) < 1e-6 && Math.abs(beyond.samples[0] - 0.225) < 1e-6, true);
 	check('silence is raised at most by maxGain', louder(new Float32Array(100).fill(0.001)).gain, 32);
 	check('a loud voice is never made quieter', louder(Float32Array.of(1, -1, 0.99, 0.5)).gain, 1);
 	check('nothing stays nothing', louder(new Float32Array(0)).samples.length, 0);
+	check('digital silence stays', louder(new Float32Array(9)).gain, 1);
 }
 check('the slider ends at the most', bitrateAt(BITRATE_STEPS), BITRATE_MAX);
 check('the default bitrate is a step', bitrateAt(stepOf(BITRATE_DEFAULT)), BITRATE_DEFAULT);
@@ -161,7 +164,7 @@ check('the example again', again.every((x, i) => x === decoded[i]), true);
 	check('WAV: its length', v.getUint32(4, true), w.length - 8);
 	check('WAV: its rate', v.getUint32(24, true), 44100);
 	check('WAV: data', v.getUint32(40, true), 8);
-	check('WAV: samples', [1, 2, 3, 4].map((i) => v.getInt16(42 + i * 2, true)).join(), '0,16384,-32767,32767');
+	check('WAV: samples, made quieter instead of clipped', [1, 2, 3, 4].map((i) => v.getInt16(42 + i * 2, true)).join(), '0,8192,-16383,32767');
 }
 
 // as a post part: a Voice record, never told by its bytes
