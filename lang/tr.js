@@ -165,7 +165,7 @@ export default {
 	'log.only_newest': { one: 'Yalnızca en yeni {n} tanesi gösteriliyor.', other: 'Yalnızca en yeni {n} tanesi gösteriliyor.' },
 	'log.marked': { one: '{n} işaretli', other: '{n} işaretli' },
 	'log.unmark': 'İşaretleri kaldır',
-	'log.delete': 'İşaretlileri sil…',
+	'log.delete': 'Sil…',
 	'log.delete_now': { one: '{n} çerçeveyi sil', other: '{n} çerçeveyi sil' },
 	'log.delete_label': 'işaretli çerçeveleri silmek için DELETE yazın',
 	'log.delete_warning': 'İşaretli çerçeveleri yalnızca bu istasyondan siler: diğerleri kendilerininkini saklar ve yeniden alınan bir çerçeve yeniden saklanır. Silmek için DELETE yazın.',
@@ -434,6 +434,10 @@ export default {
 	'again.one_frame': '{size}, {seconds} sn süren tek çerçevede.',
 	'again.cant': 'Yeniden gönderilemiyor: {why}',
 	'again.waits_already': 'Zaten Giden\'de bekliyor.',
+	'again.marked_about': 'İşaretli çerçeveler, en eskisi önce, geldikleri gibi, imzalar ve gönderi kimlikleri değişmeden, ama bu istasyonun çağrı işaretiyle. Bir gönderinin işaretli parçaları yerine aynı sayıda yenisi gider; bunlar daha çok istasyona yardım eder.',
+	'again.marked_info': { one: '{n} çerçeve, {size}, {seconds} sn.', other: '{n} çerçeve, {size}, toplam {seconds} sn.' },
+	'again.marked_left': { one: '{n} işaretli çerçeve gönderilemiyor: atılmış, artık saklanmıyor, bir başkasıyla aynı, çok uzun ya da burada henüz tamamlanmamış bir gönderinin parçası.', other: '{n} işaretli çerçeve gönderilemiyor: atılmış, artık saklanmıyor, bir başkasıyla aynı, çok uzun ya da burada henüz tamamlanmamış bir gönderinin parçası.' },
+	'again.marked_none': 'işaretli çerçevelerin hiçbiri gönderilemiyor',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': 'test edilemiyor: {why}',

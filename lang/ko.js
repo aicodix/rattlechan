@@ -164,7 +164,7 @@ export default {
 	'log.only_newest': { other: '최신 {n}개만 보입니다.' },
 	'log.marked': { other: '{n}개 선택됨' },
 	'log.unmark': '모두 선택 해제',
-	'log.delete': '선택한 것 지우기…',
+	'log.delete': '지우기…',
 	'log.delete_now': { other: '프레임 {n}개 지우기' },
 	'log.delete_label': '선택한 프레임을 지우려면 DELETE 입력',
 	'log.delete_warning': '선택한 프레임을 이 무선국에서만 지웁니다. 다른 무선국에는 남아 있고, 다시 수신한 프레임은 다시 보관됩니다. 지우려면 DELETE를 입력하세요.',
@@ -433,6 +433,10 @@ export default {
 	'again.one_frame': '{size}, {seconds}초짜리 한 프레임.',
 	'again.cant': '다시 보낼 수 없습니다: {why}',
 	'again.waits_already': '이미 보낸함에서 기다립니다.',
+	'again.marked_about': '선택한 프레임을 오래된 것부터, 도착한 그대로, 서명과 게시물 ID를 바꾸지 않고 이 무선국의 호출 부호로 보냅니다. 선택한 게시물 조각 대신 같은 수의 새 조각을 보내 더 많은 무선국을 돕습니다.',
+	'again.marked_info': { other: '프레임 {n}개, {size}, 모두 {seconds}초.' },
+	'again.marked_left': { other: '선택한 프레임 {n}개는 보낼 수 없습니다: 버려졌거나, 더 이상 보관하지 않거나, 다른 것과 같거나, 너무 길거나, 여기서 아직 완성되지 않은 게시물의 조각입니다.' },
+	'again.marked_none': '선택한 프레임 중 보낼 수 있는 것이 없습니다',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': '테스트할 수 없습니다: {why}',

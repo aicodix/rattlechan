@@ -165,7 +165,7 @@ export default {
 	"log.only_newest": { one: "Seules les {n} plus récentes sont affichées.", other: "Seules les {n} plus récentes sont affichées." },
 	"log.marked": { one: "{n} marquée", other: "{n} marquées" },
 	"log.unmark": "Tout démarquer",
-	"log.delete": "Effacer les marquées…",
+	"log.delete": "Effacer…",
 	"log.delete_now": { one: "Effacer {n} trame", other: "Effacer {n} trames" },
 	"log.delete_label": "tapez DELETE pour effacer les trames marquées",
 	"log.delete_warning": "Efface les trames marquées de cette station seulement : les autres gardent les leurs, et une trame reçue à nouveau est gardée à nouveau. Tapez DELETE pour les effacer.",
@@ -434,6 +434,10 @@ export default {
 	"again.one_frame": "{size} en une trame de {seconds} s.",
 	"again.cant": "Impossible de le renvoyer : {why}",
 	"again.waits_already": "Il attend déjà dans les Envois.",
+	"again.marked_about": "Les trames marquées, les plus anciennes d'abord, telles qu'elles sont arrivées, signatures et ID inchangés, mais sous l'indicatif de cette station. À la place des fragments marqués d'un message partent autant de nouveaux, qui aident plus de stations.",
+	"again.marked_info": { one: "{n} trame, {size}, {seconds} s.", other: "{n} trames, {size}, {seconds} s en tout." },
+	"again.marked_left": { one: "{n} trame marquée ne peut pas partir : rejetée, plus gardée, identique à une autre, trop longue ou fragment d'un message encore incomplet ici.", other: "{n} trames marquées ne peuvent pas partir : rejetées, plus gardées, identiques à une autre, trop longues ou fragments d'un message encore incomplet ici." },
+	"again.marked_none": "aucune des trames marquées ne peut partir",
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	"tx.cant_test": "impossible de tester : {why}",

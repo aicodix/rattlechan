@@ -178,10 +178,14 @@ function post({ kind, subject, text, parent, callSign, name, to, timestamp, part
 }
 
 // The mode for a frame of length bytes: the most robust one that carries it
-// in at most seconds, if it decodes at snr dB, otherwise null
-export function pick(encoder, length, { seconds = SECONDS_DEFAULT, snr = SNR_DEFAULT } = {}) {
+// in at most seconds, if it decodes at snr dB, otherwise null; with longer,
+// one that seconds don't hold takes the fewest more that do
+export function pick(encoder, length, { seconds = SECONDS_DEFAULT, snr = SNR_DEFAULT, longer = false } = {}) {
 	const mode = encoder.pickMode(length, seconds);
-	return mode !== null && needs(mode) <= snr ? mode : null;
+	if (mode !== null && needs(mode) <= snr)
+		return mode;
+	const more = longer ? secondsFor(encoder, length, snr) : null;
+	return more !== null && more > seconds ? pick(encoder, length, { seconds: more, snr }) : null;
 }
 
 // the largest payload one frame carries in at most seconds at snr dB
@@ -320,9 +324,9 @@ export function chain(encoder, frames, opts = {}) {
 }
 
 // The modes chain() uses for frames, checking that each fits
-export function chainModes(encoder, frames, { seconds = SECONDS_DEFAULT, snr = SNR_DEFAULT } = {}) {
+export function chainModes(encoder, frames, { seconds = SECONDS_DEFAULT, snr = SNR_DEFAULT, longer = false } = {}) {
 	return frames.map((frame) => {
-		const mode = pick(encoder, frame.length, { seconds, snr });
+		const mode = pick(encoder, frame.length, { seconds, snr, longer });
 		if (mode === null)
 			throw new RangeError(`a frame of ${frame.length} bytes doesn't fit in ${seconds} seconds at ${snr} dB`);
 		return mode;
@@ -332,10 +336,10 @@ export function chainModes(encoder, frames, { seconds = SECONDS_DEFAULT, snr = S
 // The same audio as chain(), one frame at a time, each made only when it
 // is asked for: a long transmission is played as it is made, never held
 // whole (1 MiB in fragments is about an hour, 650 MB of samples)
-export function* chainParts(encoder, frames, { seconds = SECONDS_DEFAULT, snr = SNR_DEFAULT, callSign = 'ANONYMOUS', lead = 1 } = {}) {
+export function* chainParts(encoder, frames, { seconds = SECONDS_DEFAULT, snr = SNR_DEFAULT, longer = false, callSign = 'ANONYMOUS', lead = 1 } = {}) {
 	// a symbol and its guard interval: 41 / 300 seconds
 	const noise = encoder.rate / 300 * 41;
-	const modes = chainModes(encoder, frames, { seconds, snr });
+	const modes = chainModes(encoder, frames, { seconds, snr, longer });
 	for (const [i, frame] of frames.entries()) {
 		const audio = encoder.encode(frame, { mode: modes[i], callSign, lead: i ? 1 : lead });
 		yield i ? audio.subarray(noise) : audio;

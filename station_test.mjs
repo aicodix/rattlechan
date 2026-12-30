@@ -321,6 +321,45 @@ check('bad block dropped', typeof (await S.receive(bad)).error, 'string');
 	check('remove: the same after a restart', (await S2.replay()).length, S1.entries().length);
 }
 
+// -------------------------------------------------- sending frames again
+
+{
+	const st = await openStore(memoryBackend());
+	const S1 = await openStation({ store: st, crypto: C, hydra: H });
+	const k = C.newPrivateKey();
+	const said = (t, size) => R.payload([C.signRecords(k, R.topic(1763380000, t, R.textUTF8(t)))], size);
+	const two = await S1.receive(said('two', 300), { arrival: 1000 });
+	const one = await S1.receive(said('one'), { arrival: 2000 });
+	const twice = await S1.receive(said('two', 400), { arrival: 3000 });
+	const bad = await S1.receive(Uint8Array.of(0xFF, 1, 2, 3));
+	const gone = await S1.receive(said('gone'), { arrival: 4000 });
+	await st.removeFrame(gone.name);
+	const hexes = (list) => list.map(hex).join();
+	check('again: oldest first, unpadded, each once, only kept ones', hexes(await S1.again([bad, one, gone, twice, two])), hexes([said('two'), said('one')]));
+	check('again: nothing', (await S1.again([bad, gone])).length, 0);
+
+	// Fragments: new blocks once decoded, nothing before
+	const enc = H.encode(R.payload([C.signRecords(k, R.topic(1763380200, 'Long', R.textUTF8('y'.repeat(2000))))]), { budget: 300 });
+	const extra = said('beside');
+	const now = Date.now(), got = [];
+	for (let i = 0; i < enc.K; ++i) {
+		if (i === enc.K - 1) {
+			check('again: a set not decoded stays', (await S1.again(got.slice(1))).length, 0);
+			check('again: but not what is beside its Fragment', hexes(await S1.again(got)), hex(extra));
+		}
+		got.push(await S1.receive(R.payload(i ? [enc.fragment(i)] : [enc.fragment(i), extra], 1000), { arrival: now + i }));
+	}
+	const out = await S1.again(got.slice(0, 2));
+	check('again: as many as marked', out.length, 2);
+	const dry = await S1.again(got.slice(0, 2), { dry: true });
+	check('again: sized alike', out.map((f) => f.length).join(), dry.map((f) => f.length).join());
+	check('again: what is beside stays', hex(out[0].subarray(-extra.length)), hex(extra));
+	const nodes = out.map((f) => S1.analyze(f).nodes);
+	check('again: valid blocks', nodes.every((n) => n[0].verified === true), true);
+	check('again: new ones, all different', new Set(nodes.map((n) => n[0].index)).size === 2 && nodes.every((n) => n[0].index >= enc.K), true);
+	check('again: of the same root', nodes.every((n) => hex(n[0].root) === hex(got[0].nodes[0].root)), true);
+}
+
 // ---------------------------------------------------------- revocations
 
 {

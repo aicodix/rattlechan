@@ -165,7 +165,7 @@ export default {
 	'log.only_newest': { one: 'Widać tylko {n} najnowszą.', few: 'Widać tylko {n} najnowsze.', many: 'Widać tylko {n} najnowszych.', other: 'Widać tylko {n} najnowszych.' },
 	'log.marked': { one: '{n} zaznaczona', few: '{n} zaznaczone', many: '{n} zaznaczonych', other: '{n} zaznaczonej' },
 	'log.unmark': 'Odznacz wszystkie',
-	'log.delete': 'Usuń zaznaczone…',
+	'log.delete': 'Usuń…',
 	'log.delete_now': { one: 'Usuń {n} ramkę', few: 'Usuń {n} ramki', many: 'Usuń {n} ramek', other: 'Usuń {n} ramki' },
 	'log.delete_label': 'wpisz DELETE, aby usunąć zaznaczone ramki',
 	'log.delete_warning': 'Usuwa zaznaczone ramki tylko z tej stacji: inne zachowują swoje, a ramka odebrana ponownie zostanie znów zachowana. Wpisz DELETE, aby je usunąć.',
@@ -434,6 +434,10 @@ export default {
 	'again.one_frame': '{size} w jednej ramce trwającej {seconds} s.',
 	'again.cant': 'Nie można wysłać ponownie: {why}',
 	'again.waits_already': 'Już czeka w Nadawczych.',
+	'again.marked_about': 'Zaznaczone ramki, od najstarszych, tak jak przyszły, z niezmienionymi podpisami i ID wpisów, ale pod znakiem tej stacji. Zamiast zaznaczonych fragmentów wpisu wychodzi tyle samo nowych, które pomagają większej liczbie stacji.',
+	'again.marked_info': { one: '{n} ramka, {size}, {seconds} s.', few: '{n} ramki, {size}, razem {seconds} s.', many: '{n} ramek, {size}, razem {seconds} s.', other: '{n} ramki, {size}, razem {seconds} s.' },
+	'again.marked_left': { one: '{n} zaznaczonej ramki nie można wysłać: odrzucone, już nieprzechowywane, takie same jak inne, za długie lub fragmenty wpisu tu jeszcze niepełnego.', few: '{n} zaznaczonych ramek nie można wysłać: odrzucone, już nieprzechowywane, takie same jak inne, za długie lub fragmenty wpisu tu jeszcze niepełnego.', many: '{n} zaznaczonych ramek nie można wysłać: odrzucone, już nieprzechowywane, takie same jak inne, za długie lub fragmenty wpisu tu jeszcze niepełnego.', other: '{n} zaznaczonej ramki nie można wysłać: odrzucone, już nieprzechowywane, takie same jak inne, za długie lub fragmenty wpisu tu jeszcze niepełnego.' },
+	'again.marked_none': 'żadnej z zaznaczonych ramek nie można wysłać',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': 'nie można przetestować: {why}',

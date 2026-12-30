@@ -167,7 +167,7 @@ export default {
 	'log.only_newest': { one: 'Only the newest {n} are shown.', other: 'Only the newest {n} are shown.' },
 	'log.marked': { one: '{n} marked', other: '{n} marked' },
 	'log.unmark': 'Unmark all',
-	'log.delete': 'Delete marked…',
+	'log.delete': 'Delete…',
 	'log.delete_now': { one: 'Delete {n} frame', other: 'Delete {n} frames' },
 	'log.delete_label': 'type DELETE to delete the marked frames',
 	'log.delete_warning': 'Deletes the marked frames from this station only: others keep theirs, and a frame received again is kept again. Type DELETE to delete them.',
@@ -436,6 +436,10 @@ export default {
 	'again.one_frame': '{size} in one frame of {seconds} s.',
 	'again.cant': "Can't send it again: {why}",
 	'again.waits_already': 'It already waits in the Outbox.',
+	'again.marked_about': "The marked frames, oldest first, as they came, signatures and post IDs unchanged, but under this station's call sign. For marked fragments of a post, as many new ones go instead, which help more stations.",
+	'again.marked_info': { one: '{n} frame, {size}, {seconds} s.', other: '{n} frames, {size}, {seconds} s in all.' },
+	'again.marked_left': { one: "{n} marked frame can't go: dropped, no longer kept, the same as another, too long, or a fragment of a post not yet complete here.", other: "{n} marked frames can't go: dropped, no longer kept, the same as another, too long, or fragments of a post not yet complete here." },
+	'again.marked_none': 'none of the marked frames can go',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': "can't test: {why}",

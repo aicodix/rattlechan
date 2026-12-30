@@ -163,7 +163,7 @@ export default {
 	'log.only_newest': { other: '只显示最新的 {n} 条。' },
 	'log.marked': { other: '已标记 {n} 帧' },
 	'log.unmark': '取消所有标记',
-	'log.delete': '删除已标记…',
+	'log.delete': '删除…',
 	'log.delete_now': { other: '删除 {n} 帧' },
 	'log.delete_label': '输入 DELETE 以删除已标记的帧',
 	'log.delete_warning': '仅从本台删除已标记的帧：其他电台仍保留各自的副本，再次收到的帧会再次保存。输入 DELETE 以删除它们。',
@@ -432,6 +432,10 @@ export default {
 	'again.one_frame': '{size}，一帧 {seconds} 秒。',
 	'again.cant': '无法再次发送：{why}',
 	'again.waits_already': '它已在发件箱中等候。',
+	'again.marked_about': '已标记的帧，从最早的开始，按收到时的原样发送，签名和帖子 ID 不变，但使用本台的呼号。已标记的帖子分片会换成同样数量的新分片，能帮助更多电台。',
+	'again.marked_info': { other: '{n} 帧，{size}，共 {seconds} 秒。' },
+	'again.marked_left': { other: '{n} 个已标记的帧无法发送：已丢弃、不再保存、与另一帧相同、太长，或属于本台尚未收全的帖子的分片。' },
+	'again.marked_none': '已标记的帧都无法发送',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': '无法测试：{why}',

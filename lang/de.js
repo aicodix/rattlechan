@@ -165,7 +165,7 @@ export default {
 	'log.only_newest': { one: 'Nur die neuesten {n} werden angezeigt.', other: 'Nur die neuesten {n} werden angezeigt.' },
 	'log.marked': { one: '{n} markiert', other: '{n} markiert' },
 	'log.unmark': 'Keine markieren',
-	'log.delete': 'Markierte löschen…',
+	'log.delete': 'Löschen…',
 	'log.delete_now': { one: '{n} Frame löschen', other: '{n} Frames löschen' },
 	'log.delete_label': 'DELETE tippen, um die markierten Frames zu löschen',
 	'log.delete_warning': 'Löscht die markierten Frames nur auf dieser Station: Andere behalten ihre, und ein wieder empfangener Frame wird wieder aufbewahrt. Tippe DELETE, um sie zu löschen.',
@@ -434,6 +434,10 @@ export default {
 	'again.one_frame': '{size} in einem Frame mit {seconds} s.',
 	'again.cant': 'Erneut senden geht nicht: {why}',
 	'again.waits_already': 'Er wartet schon im Ausgang.',
+	'again.marked_about': 'Die markierten Frames, die ältesten zuerst, wie sie kamen, Signaturen und Post-IDs unverändert, aber unter dem Rufzeichen dieser Station. Statt markierter Fragmente eines Posts gehen ebenso viele neue hinaus, die mehr Stationen helfen.',
+	'again.marked_info': { one: '{n} Frame, {size}, {seconds} s.', other: '{n} Frames, {size}, zusammen {seconds} s.' },
+	'again.marked_left': { one: '{n} markierter Frame kann nicht gesendet werden: verworfen, nicht mehr aufbewahrt, gleich einem anderen, zu lang oder Fragment eines hier noch unvollständigen Posts.', other: '{n} markierte Frames können nicht gesendet werden: verworfen, nicht mehr aufbewahrt, gleich einem anderen, zu lang oder Fragmente eines hier noch unvollständigen Posts.' },
+	'again.marked_none': 'keiner der markierten Frames kann gesendet werden',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': 'Test geht nicht: {why}',

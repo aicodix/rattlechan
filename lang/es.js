@@ -165,7 +165,7 @@ export default {
 	'log.only_newest': { one: 'Solo se muestran las {n} más nuevas.', other: 'Solo se muestran las {n} más nuevas.' },
 	'log.marked': { one: '{n} marcada', other: '{n} marcadas' },
 	'log.unmark': 'Desmarcar todas',
-	'log.delete': 'Borrar marcadas…',
+	'log.delete': 'Borrar…',
 	'log.delete_now': { one: 'Borrar {n} trama', other: 'Borrar {n} tramas' },
 	'log.delete_label': 'escribe DELETE para borrar las tramas marcadas',
 	'log.delete_warning': 'Borra las tramas marcadas solo en esta estación: las demás conservan las suyas, y una trama recibida otra vez se guarda otra vez. Escribe DELETE para borrarlas.',
@@ -434,6 +434,10 @@ export default {
 	'again.one_frame': '{size} en una trama de {seconds} s.',
 	'again.cant': 'No se puede enviar de nuevo: {why}',
 	'again.waits_already': 'Ya espera en la Salida.',
+	'again.marked_about': 'Las tramas marcadas, las más antiguas primero, tal como llegaron, con firmas e ID sin cambios, pero con el indicativo de esta estación. En lugar de los fragmentos marcados de una publicación salen otros tantos nuevos, que ayudan a más estaciones.',
+	'again.marked_info': { one: '{n} trama, {size}, {seconds} s.', other: '{n} tramas, {size}, {seconds} s en total.' },
+	'again.marked_left': { one: '{n} trama marcada no puede salir: descartada, ya no guardada, igual a otra, demasiado larga o fragmento de una publicación aún incompleta aquí.', other: '{n} tramas marcadas no pueden salir: descartadas, ya no guardadas, iguales a otra, demasiado largas o fragmentos de una publicación aún incompleta aquí.' },
+	'again.marked_none': 'ninguna de las tramas marcadas puede salir',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': 'no se puede probar: {why}',

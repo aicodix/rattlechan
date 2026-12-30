@@ -179,7 +179,8 @@ function showMarked() {
 	$('marked').hidden = !items.some((draw) => draw.entry);
 	$('marked').classList.toggle('some', n > 0);
 	$('marked-count').textContent = t('log.marked', { n });
-	$('unmark').disabled = $('marked-delete').disabled = n === 0;
+	$('unmark').disabled = $('marked-again').disabled = $('marked-delete').disabled = n === 0;
+	$('marked-again').textContent = `${t('again.title')}…`;
 	if (!n) {
 		$('marked-area').hidden = true;
 		$('marked-delete').setAttribute('aria-expanded', 'false');
@@ -194,6 +195,7 @@ $('unmark').onclick = () => {
 	redraw();
 	showMarked();
 };
+$('marked-again').onclick = () => sendMarked([...marked]);
 $('marked-delete').onclick = () => {
 	const open = $('marked-area').hidden;
 	$('marked-area').hidden = !open;
@@ -3082,9 +3084,10 @@ async function transmit(ctx, d, how, say, stop, step = null, file = false) {
 	await new Promise((r) => setTimeout(r, 50));
 	// frames packed by the caller, or the draft's own
 	// K null: new blocks of a set sent before, whose receivers need any
-	// number of them
+	// number of them; longer: frames the seconds don't hold are made longer,
+	// each by itself; mixed: frames of all kinds, not one set's fragments
 	const s = d.frames ? { frames: d.frames, K: d.K === undefined ? d.frames.length : d.K, seconds: d.o.seconds, snr: d.o.snr } : plan(E, d, how);
-	const opts = { seconds: s.seconds, snr: s.snr, callSign, lead: leadSymbols() };
+	const opts = { seconds: s.seconds, snr: s.snr, longer: !!d.longer, callSign, lead: leadSymbols() };
 	const n = s.frames.length;
 	// kept revocations in the room the frames leave anyway, then board
 	// Topics, each the one sent longest ago first; a raw payload goes as
@@ -3192,7 +3195,7 @@ async function transmit(ctx, d, how, say, stop, step = null, file = false) {
 	};
 	if (!step || n === 1) {
 		try {
-			const complete = await air(s.frames, n === 1 ? t('tx.what_one_frame') : t('tx.what_fragments', { n }), !!d.pong);
+			const complete = await air(s.frames, n === 1 ? t('tx.what_one_frame') : d.mixed ? t('app.frames', { n }) : t('tx.what_fragments', { n }), !!d.pong);
 			say(complete ? t('tx.sent') : t('tx.stopped'));
 			return complete;
 		} finally {
@@ -3580,6 +3583,76 @@ async function sendPostAgain(id) {
 	};
 	document.body.append(dialog);
 	dialog.showModal();
+}
+
+// The marked frames of the log sent again in one transmission, oldest
+// first, as station.again() gives them, each made longer when the seconds
+// per frame don't hold it. They stay marked.
+async function sendMarked(list) {
+	const info = view.el('p.dim');
+	const left = view.el('p.warn');
+	const status = view.el('p.dim');
+	const send = view.el('button.primary', t('compose.send'));
+	const stop = view.el('button', t('app.stop'));
+	const close = view.el('button', t('app.close'));
+	send.disabled = stop.hidden = true;
+	const dialog = view.el('dialog.trust-dialog',
+		view.el('h3', t('again.title')),
+		view.el('p', t('again.marked_about')),
+		info, left,
+		view.el('div.row', send, stop, close),
+		status);
+	const say = (s) => {
+		status.textContent = s;
+	};
+	// the frames that go, with the size and airtime of all; one too long
+	// for any frame at the SNR threshold stays behind
+	const prepare = async (o, dry) => {
+		const E = await encoderFor(48000);
+		const opts = { seconds: o.seconds, snr: o.snr, longer: true, lead: leadSymbols() };
+		const frames = (await station.again(list, { dry })).filter((f) => pick(E, f.length, opts) !== null);
+		const n = frames.length, m = list.length - n;
+		info.textContent = n ? t('again.marked_info', { n, size: view.bytes(frames.reduce((k, f) => k + f.length, 0)), seconds: view.decimal(airtime(E, frames.map((f) => f.length), opts), 1) }) : '';
+		left.textContent = m ? t('again.marked_left', { n: m }) : '';
+		return frames;
+	};
+	let open = true;
+	send.onclick = async () => {
+		const ctx = audioOut();
+		send.disabled = true;
+		try {
+			if (!ctx || stepping)
+				throw new Error(t('tx.already_sending'));
+			say(t('tx.preparing'));
+			const o = await own();
+			// new blocks each time
+			const frames = await prepare(o, false);
+			if (!frames.length)
+				throw new Error(t('again.marked_none'));
+			// closed meanwhile
+			if (!open)
+				return;
+			await transmit(ctx, { frames, K: null, longer: true, mixed: true, o }, 'longer', say, stop);
+		} catch (err) {
+			say(t('tx.cant_send', { why: err.message }));
+		}
+		send.disabled = false;
+	};
+	close.onclick = () => dialog.close();
+	// closing ends what this dialog sends
+	dialog.onclose = () => {
+		open = false;
+		if (!stop.hidden)
+			stop.click();
+		dialog.remove();
+	};
+	document.body.append(dialog);
+	dialog.showModal();
+	try {
+		send.disabled = !(await prepare(await own(), true)).length;
+	} catch (err) {
+		say(t('tx.cant_send', { why: err.message }));
+	}
 }
 
 // ---------------------------------------------------------- output level

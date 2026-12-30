@@ -534,6 +534,57 @@ export async function openStation({ store, crypto = null, hydra = null }) {
 		return { frames: indices.map((i) => payload([enc.fragment(i)])), K: enc.K, N: enc.N, held: blocks.size };
 	};
 
+	// The frames of a list of entries to send again, oldest first, without
+	// their zero padding: as they came, but for their Fragments, each of
+	// which becomes a new block of its set, as resend() makes them. Left out
+	// are entries without a kept frame, a frame the same as one before, and
+	// Fragments of a set that can't be sent on, with their frame if nothing
+	// else is in it. With dry, only to size them, the Fragments stay the
+	// old ones, of the same length, and nothing is decoded.
+	const again = async (list, { dry = false } = {}) => {
+		const kept = [];
+		// fragment set -> how many new blocks it takes
+		const counts = new Map();
+		const seenBytes = new Set();
+		for (const e of all.filter((x) => list.includes(x))) {
+			const bytes = e.name && e.used ? await store.readFrame(e.name) : null;
+			if (!bytes)
+				continue;
+			const data = bytes.subarray(0, e.used);
+			const same = hex(blake2s(data));
+			if (seenBytes.has(same))
+				continue;
+			seenBytes.add(same);
+			const fragments = [...walk(e.nodes)].filter(([n]) => n.type === T.FRAGMENT)
+				.map(([n, path]) => ({ start: n.offset, end: n.end, key: n.verified === true ? setKey(n.block) : null, nested: path.length > 0 }));
+			for (const f of fragments)
+				if (sets.get(f.key)?.facts)
+					counts.set(f.key, (counts.get(f.key) ?? 0) + 1);
+			kept.push({ data, fragments });
+		}
+		const blocks = new Map();
+		if (!dry)
+			for (const [key, count] of counts)
+				blocks.set(key, (await resend(key, count))?.frames ?? []);
+		const out = [];
+		for (const { data, fragments } of kept) {
+			const parts = [];
+			let pos = 0, whole = true;
+			for (const f of fragments) {
+				const record = !counts.has(f.key) ? null : dry ? data.subarray(f.start, f.end) : blocks.get(f.key).shift();
+				// one inside a Bundle can't be cut out of it
+				if (!record && f.nested)
+					whole = false;
+				parts.push(data.subarray(pos, f.start), record ?? new Uint8Array(0));
+				pos = f.end;
+			}
+			const frame = payload([...parts, data.subarray(pos)]);
+			if (whole && frame.length)
+				out.push(frame);
+		}
+		return out;
+	};
+
 	// sets of Fragments still waiting for blocks
 	const waiting = () => reassembler ? reassembler.missing() : [];
 
@@ -548,5 +599,5 @@ export async function openStation({ store, crypto = null, hydra = null }) {
 		return out.map(keyInfo);
 	};
 
-	return { analyze, receive, sent, remove, replay, waiting, resend, entries: () => all, keyInfo, seen, setTrust, isTrusted: (k) => trusted.has(k), relayable, relayed, relayFill, setRelayFill, topicsSent, topicsRelayed, topicFill, setTopicFill };
+	return { analyze, receive, sent, remove, replay, waiting, resend, again, entries: () => all, keyInfo, seen, setTrust, isTrusted: (k) => trusted.has(k), relayable, relayed, relayFill, setRelayFill, topicsSent, topicsRelayed, topicFill, setTopicFill };
 }

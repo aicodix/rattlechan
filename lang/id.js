@@ -165,7 +165,7 @@ export default {
 	'log.only_newest': { other: 'Hanya {n} terbaru yang ditampilkan.' },
 	'log.marked': { other: '{n} ditandai' },
 	'log.unmark': 'Hapus semua tanda',
-	'log.delete': 'Hapus yang ditandai…',
+	'log.delete': 'Hapus…',
 	'log.delete_now': { other: 'Hapus {n} frame' },
 	'log.delete_label': 'ketik DELETE untuk menghapus frame yang ditandai',
 	'log.delete_warning': 'Menghapus frame yang ditandai hanya dari stasiun ini: stasiun lain tetap menyimpannya, dan frame yang diterima lagi disimpan lagi. Ketik DELETE untuk menghapusnya.',
@@ -434,6 +434,10 @@ export default {
 	'again.one_frame': '{size} dalam satu frame {seconds} d.',
 	'again.cant': 'Tidak bisa mengirim ulang: {why}',
 	'again.waits_already': 'Sudah menunggu di Keluar.',
+	'again.marked_about': 'Frame yang ditandai, yang terlama lebih dulu, seperti saat datang, tanda tangan dan ID kiriman tidak berubah, tetapi dengan tanda panggil stasiun ini. Sebagai ganti fragmen kiriman yang ditandai, dikirim fragmen baru sebanyak itu, yang membantu lebih banyak stasiun.',
+	'again.marked_info': { other: '{n} frame, {size}, total {seconds} d.' },
+	'again.marked_left': { other: '{n} frame yang ditandai tidak bisa dikirim: dibuang, tidak lagi disimpan, sama dengan yang lain, terlalu panjang, atau fragmen kiriman yang belum lengkap di sini.' },
+	'again.marked_none': 'tidak ada frame yang ditandai yang bisa dikirim',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': 'tidak bisa menguji: {why}',

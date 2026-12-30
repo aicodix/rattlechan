@@ -164,7 +164,7 @@ export default {
 	'log.only_newest': { other: 'แสดงเฉพาะ {n} รายการล่าสุด' },
 	'log.marked': { other: 'เลือกแล้ว {n}' },
 	'log.unmark': 'ยกเลิกที่เลือกทั้งหมด',
-	'log.delete': 'ลบที่เลือก…',
+	'log.delete': 'ลบ…',
 	'log.delete_now': { other: 'ลบ {n} เฟรม' },
 	'log.delete_label': 'พิมพ์ DELETE เพื่อลบเฟรมที่เลือก',
 	'log.delete_warning': 'ลบเฟรมที่เลือกจากสถานีนี้เท่านั้น: สถานีอื่นยังเก็บของตนไว้ และเฟรมที่รับได้อีกจะเก็บไว้อีก พิมพ์ DELETE เพื่อลบ',
@@ -433,6 +433,10 @@ export default {
 	'again.one_frame': '{size} ในหนึ่งเฟรม {seconds} วินาที',
 	'again.cant': 'ส่งอีกครั้งไม่ได้: {why}',
 	'again.waits_already': 'รออยู่ที่ขาออกแล้ว',
+	'again.marked_about': 'เฟรมที่เลือก เก่าสุดก่อน ตามที่ได้รับมา ลายเซ็นและ ID โพสต์ไม่เปลี่ยน แต่ใช้สัญญาณเรียกขานของสถานีนี้ แทนชิ้นส่วนของโพสต์ที่เลือก จะส่งชิ้นใหม่จำนวนเท่ากัน ซึ่งช่วยสถานีได้มากกว่า',
+	'again.marked_info': { other: '{n} เฟรม {size} รวม {seconds} วินาที' },
+	'again.marked_left': { other: 'เฟรมที่เลือก {n} เฟรมส่งไม่ได้: ถูกทิ้ง ไม่ได้เก็บไว้แล้ว ซ้ำกับเฟรมอื่น ยาวเกินไป หรือเป็นชิ้นส่วนของโพสต์ที่ยังไม่ครบที่นี่' },
+	'again.marked_none': 'ไม่มีเฟรมที่เลือกที่ส่งได้',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': 'ทดสอบไม่ได้: {why}',

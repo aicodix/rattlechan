@@ -3,7 +3,7 @@
 // ROBUSTO decoder and reassembled with HYDRA.
 
 import { readFile } from 'node:fs/promises';
-import { sizes, chainParts, compose, composeAvatar, bundled, attachment, fileName, mimeType, fill, pack, frameCapacity, split, chain, pick, secondsFor, airtime, needs, THRESHOLDS, SECONDS_DEFAULT, SNR_DEFAULT } from './sender.js';
+import { sizes, chainParts, compose, composeAvatar, bundled, attachment, fileName, mimeType, fill, pack, frameCapacity, split, chain, pick, secondsFor, airtime, chainModes, needs, THRESHOLDS, SECONDS_DEFAULT, SNR_DEFAULT } from './sender.js';
 import { loadEncoder, loadDecoder } from './robusto.js';
 import { loadHydra, Reassembler } from './hydra.js';
 import { loadCrypto } from './crypto.js';
@@ -235,6 +235,11 @@ for (const rate of [48000, 44100]) {
 	check(`${rate}: every picked mode decodes at the SNR`, [100, 500, 1000, 2000].every((n) => { const m = pick(E, n, { snr: 6 }); return m === null || needs(m) <= 6; }), true);
 	const more = secondsFor(E, cap + 1);
 	check(`${rate}: one byte more needs a longer frame`, more > SECONDS_DEFAULT && pick(E, cap + 1, { seconds: more }) !== null && pick(E, cap + 1, { seconds: more - 1 }) === null, true);
+	// longer: only the frame that needs it takes more seconds
+	const mixed = [new Uint8Array(cap), new Uint8Array(cap + 1)];
+	check(`${rate}: too long without longer`, pick(E, cap + 1), null);
+	check(`${rate}: longer by itself`, chainModes(E, mixed, { longer: true }).join(), [pick(E, cap), pick(E, cap + 1, { seconds: more })].join());
+	check(`${rate}: longer, but not beyond 60 seconds`, pick(E, 30000, { snr: 3, longer: true }), null);
 	check(`${rate}: too much for 60 seconds at 3 dB`, secondsFor(E, 30000, 3), null);
 
 	const receive = (audio) => {

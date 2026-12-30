@@ -164,7 +164,7 @@ export default {
 	'log.only_newest': { other: '新しい {n} 件だけを表示しています。' },
 	'log.marked': { other: '{n} 件選択' },
 	'log.unmark': 'すべて選択解除',
-	'log.delete': '選択分を削除…',
+	'log.delete': '削除…',
 	'log.delete_now': { other: '{n} フレームを削除' },
 	'log.delete_label': '選択したフレームを削除するには DELETE と入力',
 	'log.delete_warning': '選択したフレームをこの局からのみ削除します。他の局には残り、再び受信したフレームは再び保存されます。削除するには DELETE と入力してください。',
@@ -433,6 +433,10 @@ export default {
 	'again.one_frame': '{size}、{seconds} 秒の 1 フレーム。',
 	'again.cant': '再送信できません：{why}',
 	'again.waits_already': 'すでに送信箱で待っています。',
+	'again.marked_about': '選択したフレームを古い順に、届いたまま、署名と投稿 ID を変えずに、この局のコールサインで送信します。選択した投稿のフラグメントの代わりに、同じ数の新しいフラグメントを送信し、より多くの局の助けになります。',
+	'again.marked_info': { other: '{n} フレーム、{size}、合計 {seconds} 秒。' },
+	'again.marked_left': { other: '選択した {n} フレームは送信できません：破棄された、もう保存されていない、他と同じ、長すぎる、またはここでまだ揃っていない投稿のフラグメントです。' },
+	'again.marked_none': '選択したフレームはどれも送信できません',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': 'テストできません：{why}',

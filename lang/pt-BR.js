@@ -165,7 +165,7 @@ export default {
 	'log.only_newest': { one: 'Só os {n} mais novos aparecem.', other: 'Só os {n} mais novos aparecem.' },
 	'log.marked': { one: '{n} marcado', other: '{n} marcados' },
 	'log.unmark': 'Desmarcar todos',
-	'log.delete': 'Apagar marcados…',
+	'log.delete': 'Apagar…',
 	'log.delete_now': { one: 'Apagar {n} quadro', other: 'Apagar {n} quadros' },
 	'log.delete_label': 'digite DELETE para apagar os quadros marcados',
 	'log.delete_warning': 'Apaga os quadros marcados só desta estação: as outras guardam os delas, e um quadro recebido de novo é guardado de novo. Digite DELETE para apagá-los.',
@@ -434,6 +434,10 @@ export default {
 	'again.one_frame': '{size} num quadro de {seconds} s.',
 	'again.cant': 'Não dá para enviar de novo: {why}',
 	'again.waits_already': 'Já espera na Saída.',
+	'again.marked_about': 'Os quadros marcados, os mais antigos primeiro, como chegaram, com assinaturas e IDs inalterados, mas com o indicativo desta estação. No lugar dos fragmentos marcados de uma postagem vão outros tantos novos, que ajudam mais estações.',
+	'again.marked_info': { one: '{n} quadro, {size}, {seconds} s.', other: '{n} quadros, {size}, {seconds} s ao todo.' },
+	'again.marked_left': { one: '{n} quadro marcado não pode ir: descartado, não mais guardado, igual a outro, longo demais ou fragmento de uma postagem ainda incompleta aqui.', other: '{n} quadros marcados não podem ir: descartados, não mais guardados, iguais a outro, longos demais ou fragmentos de uma postagem ainda incompleta aqui.' },
+	'again.marked_none': 'nenhum dos quadros marcados pode ir',
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	'tx.cant_test': 'não dá para testar: {why}',

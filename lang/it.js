@@ -165,7 +165,7 @@ export default {
 	"log.only_newest": { one: "Si vedono solo i {n} più recenti.", other: "Si vedono solo i {n} più recenti." },
 	"log.marked": { one: "{n} selezionato", other: "{n} selezionati" },
 	"log.unmark": "Deseleziona tutti",
-	"log.delete": "Cancella selezionati…",
+	"log.delete": "Cancella…",
 	"log.delete_now": { one: "Cancella {n} frame", other: "Cancella {n} frame" },
 	"log.delete_label": "digita DELETE per cancellare i frame selezionati",
 	"log.delete_warning": "Cancella i frame selezionati solo da questa stazione: le altre conservano i loro, e un frame ricevuto di nuovo viene conservato di nuovo. Digita DELETE per cancellarli.",
@@ -434,6 +434,10 @@ export default {
 	"again.one_frame": "{size} in un frame di {seconds} s.",
 	"again.cant": "Impossibile inviarlo di nuovo: {why}",
 	"again.waits_already": "Aspetta già in In uscita.",
+	"again.marked_about": "I frame selezionati, prima i più vecchi, così come sono arrivati, firme e ID invariati, ma con il nominativo di questa stazione. Al posto dei frammenti selezionati di un messaggio ne partono altrettanti nuovi, che aiutano più stazioni.",
+	"again.marked_info": { one: "{n} frame, {size}, {seconds} s.", other: "{n} frame, {size}, {seconds} s in tutto." },
+	"again.marked_left": { one: "{n} frame selezionato non può partire: scartato, non più conservato, uguale a un altro, troppo lungo o frammento di un messaggio qui ancora incompleto.", other: "{n} frame selezionati non possono partire: scartati, non più conservati, uguali a un altro, troppo lunghi o frammenti di un messaggio qui ancora incompleto." },
+	"again.marked_none": "nessuno dei frame selezionati può partire",
 
 	// app.js: test, Compose sending, Outbox, inbox replies, Photo
 	"tx.cant_test": "impossibile provare: {why}",
