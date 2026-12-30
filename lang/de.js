@@ -426,6 +426,8 @@ export default {
 	'tx.stopped_at': 'Gestoppt bei Fragment {i} von {n}.',
 	'tx.sent_all': { one: '{n} Fragment gesendet.', other: 'Alle {n} Fragmente gesendet.' },
 	'again.title': 'Erneut senden',
+	'again.thread': 'Thread erneut senden',
+	'again.thread_about': { one: 'Der Beitrag dieses Threads, wie er kam, Signatur und Beitrags-ID unverändert: in einer Übertragung oder gesammelt für den Ausgang.', other: 'Alle {n} Beiträge dieses Threads, wie sie kamen, Signaturen und Beitrags-IDs unverändert: in einer Übertragung oder gesammelt für den Ausgang.' },
 	'again.blocks_about': 'Neue Blöcke dieses Beitrags, beliebige {k} davon dekodieren ihn: Eine Station, der noch Blöcke fehlen, vervollständigt ihn mit jedem davon; eine, die keinen gehört hat, braucht {k}.',
 	'again.new_blocks': 'Neue Blöcke',
 	'again.one_at_a_time': 'einzeln, jeder mit Senden',

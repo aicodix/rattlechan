@@ -428,6 +428,8 @@ export default {
 	'tx.stopped_at': 'Stopped at fragment {i} of {n}.',
 	'tx.sent_all': { one: 'Sent all {n} fragments.', other: 'Sent all {n} fragments.' },
 	'again.title': 'Send again',
+	'again.thread': 'Send thread again',
+	'again.thread_about': { one: 'The post of this thread as it came, signature and post ID unchanged: in one transmission, or collected to go out with the Outbox.', other: 'All {n} posts of this thread as they came, signatures and post IDs unchanged: in one transmission, or collected to go out with the Outbox.' },
 	'again.blocks_about': 'New blocks of this post, any {k} of which decode it: a station still short of blocks completes it with any of them, one that heard none needs {k}.',
 	'again.new_blocks': 'New blocks',
 	'again.one_at_a_time': 'one at a time, pressing Send for each',

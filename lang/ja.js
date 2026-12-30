@@ -425,6 +425,8 @@ export default {
 	'tx.stopped_at': 'フラグメント {i}/{n} で停止しました。',
 	'tx.sent_all': { other: '{n} 個のフラグメントをすべて送信しました。' },
 	'again.title': '再送信',
+	'again.thread': 'スレッドを再送信',
+	'again.thread_about': { other: 'このスレッドの投稿 {n} 件を届いたまま、署名と投稿 ID を変えずに、1 回の送信で送るか、保留して送信箱から送ります。' },
 	'again.blocks_about': 'この投稿の新しいブロックです。どれか {k} 個でデコードできます。まだブロックが足りない局は、このどれでも補えます。1 つも聞いていない局には {k} 個必要です。',
 	'again.new_blocks': '新しいブロック',
 	'again.one_at_a_time': '1 つずつ、そのたびに「送信」を押す',

@@ -426,6 +426,8 @@ export default {
 	"tx.stopped_at": "Arrêté au fragment {i} sur {n}.",
 	"tx.sent_all": { one: "{n} fragment envoyé.", other: "Les {n} fragments envoyés." },
 	"again.title": "Renvoyer",
+	"again.thread": "Renvoyer le fil",
+	"again.thread_about": { one: "Le message de ce fil tel qu'il est arrivé, signature et ID inchangés : en une transmission, ou mis de côté pour partir avec les Envois.", other: "Les {n} messages de ce fil tels qu'ils sont arrivés, signatures et ID inchangés : en une transmission, ou mis de côté pour partir avec les Envois." },
 	"again.blocks_about": "De nouveaux blocs de ce message, {k} quelconques le décodent : une station à qui il manque encore des blocs le complète avec n'importe lesquels ; une qui n'en a entendu aucun en a besoin de {k}.",
 	"again.new_blocks": "Nouveaux blocs",
 	"again.one_at_a_time": "un à la fois, en appuyant sur Envoyer pour chacun",

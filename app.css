@@ -434,7 +434,7 @@ a { color: var(--accent); }
 #parked-spots .key-card { margin: 0; }
 #parked-spots p.status:empty { display: none; }
 #parked .parked-posts .outbox-post:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
-.thread-bar { margin: 4px 0 8px; }
+.thread-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
 .thread-subject { overflow-wrap: anywhere; }
 .tree-node { margin: 0; }
 .tree-node .tree-node { margin-left: 12px; padding-left: 8px; border-left: 2px solid var(--line); }

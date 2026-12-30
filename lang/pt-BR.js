@@ -426,6 +426,8 @@ export default {
 	'tx.stopped_at': 'Parado no fragmento {i} de {n}.',
 	'tx.sent_all': { one: '{n} fragmento enviado.', other: 'Todos os {n} fragmentos enviados.' },
 	'again.title': 'Enviar de novo',
+	'again.thread': 'Enviar conversa de novo',
+	'again.thread_about': { one: 'A postagem desta conversa como chegou, assinatura e ID inalterados: numa transmissão, ou guardada para sair com a Saída.', other: 'As {n} postagens desta conversa como chegaram, assinaturas e IDs inalterados: numa transmissão, ou guardadas para sair com a Saída.' },
 	'again.blocks_about': 'Blocos novos desta postagem, {k} quaisquer a decodificam: uma estação que ainda não tem todos os blocos a completa com qualquer um deles; uma que não ouviu nenhum precisa de {k}.',
 	'again.new_blocks': 'Blocos novos',
 	'again.one_at_a_time': 'um por vez, apertando Enviar para cada um',

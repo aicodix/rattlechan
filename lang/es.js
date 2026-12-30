@@ -426,6 +426,8 @@ export default {
 	'tx.stopped_at': 'Detenido en el fragmento {i} de {n}.',
 	'tx.sent_all': { one: '{n} fragmento enviado.', other: 'Enviados los {n} fragmentos.' },
 	'again.title': 'Enviar de nuevo',
+	'again.thread': 'Enviar hilo de nuevo',
+	'again.thread_about': { one: 'La publicación de este hilo tal como llegó, con firma e ID sin cambios: en una transmisión, o juntada para salir con la Salida.', other: 'Las {n} publicaciones de este hilo tal como llegaron, con firmas e ID sin cambios: en una transmisión, o juntadas para salir con la Salida.' },
 	'again.blocks_about': 'Bloques nuevos de esta publicación, {k} cualesquiera la decodifican: una estación a la que aún le faltan bloques la completa con cualquiera de ellos; una que no oyó ninguno necesita {k}.',
 	'again.new_blocks': 'Bloques nuevos',
 	'again.one_at_a_time': 'uno a la vez, pulsando Enviar para cada uno',

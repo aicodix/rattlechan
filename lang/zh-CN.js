@@ -424,6 +424,8 @@ export default {
 	'tx.stopped_at': '停在第 {i} 个分片，共 {n} 个。',
 	'tx.sent_all': { other: '全部 {n} 个分片已发送。' },
 	'again.title': '再次发送',
+	'again.thread': '再次发送整个话题',
+	'again.thread_about': { other: '此话题的 {n} 条帖子按收到时的原样发送，签名和帖子 ID 不变：一次发出，或收集后随发件箱发出。' },
 	'again.blocks_about': '此帖子的新块，任意 {k} 个即可解码：仍缺块的电台用其中任意几个就能补全；一个都没收到的电台需要 {k} 个。',
 	'again.new_blocks': '新块',
 	'again.one_at_a_time': '一次一个，每个都按“发送”',

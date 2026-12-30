@@ -325,12 +325,16 @@ function thread(c, back, backLabel, asChat = false) {
 	};
 	const top = view.el('button.small', `← ${backLabel}`);
 	top.onclick = back;
-	const out = [view.el('div.thread-bar', top), view.el('h2.thread-subject', subject(c))];
+	const posts = chat(c, showAll);
+	const again = view.el('button.small', t('again.thread'));
+	again.onclick = () => sendThreadAgain(posts);
+	// a post alone has its own button
+	const out = [view.el('div.thread-bar', top, posts.length > 1 ? again : ''), view.el('h2.thread-subject', subject(c))];
 	if (c.place.kind === 'direct')
 		out.push(view.el('p.dim', t('reading.direct')));
 	if (c.place.kind === 'elsewhere')
 		out.push(view.el('p.dim', t('reading.elsewhere')));
-	out.push(asChat ? view.el('div.chat', ...chat(c, showAll).map((p) => chatPost(c, p))) : branch(c.root, 0));
+	out.push(asChat ? view.el('div.chat', ...posts.map((p) => chatPost(c, p))) : branch(c.root, 0));
 	if (c.hidden.size) {
 		const b = view.el('button.small', showAll ? t('reading.hide_others', { n: c.hidden.size }) : t('reading.more_others', { n: c.hidden.size }));
 		b.onclick = () => {
@@ -3598,34 +3602,69 @@ function signedOfPost(id) {
 // made longer when the seconds per frame don't hold it, or collected in
 // the Outbox to go out with the rest. Other records of its frame stay
 // behind.
-async function sendPostAgain(id) {
+const sendPostAgain = (id) => recordsAgain(t('again.title'), t('again.post_about'), async () => {
 	const at = signedOfPost(id);
+	const bytes = at && await store.readFrame(at.name);
+	if (!bytes)
+		throw new Error(t('again.frame_gone'));
+	return [{ ids: [id], bytes: bytes.slice(at.offset, at.end) }];
+}, 'longer');
+
+// A whole thread sent again: the outermost Signed record of each post
+// shown, oldest first, each once, however it came, in one frame or in
+// Fragments all signed records share. One record that came as a set, such
+// as a thread written in one Outbox, goes as new blocks of that set
+// instead, which join those that stations have.
+function sendThreadAgain(posts) {
+	const records = [];
+	const byRaw = new Map();
+	const wanted = new Set(posts.map((p) => p.id));
+	for (const e of station.entries())
+		for (const { nodes, key = null } of [e, ...e.fragments])
+			for (const [n, path] of nodes ? walk(nodes) : []) {
+				const id = (n.type === T.TOPIC || n.type === T.REPLY) && n.id && view.hex(n.id);
+				const signed = path.find((p) => p.type === T.SIGNED);
+				if (!id || !wanted.has(id) || n.dropped || !signed || path.some((p) => p.dropped || p.type === T.KEYED || (p.type === T.SIGNED && p.verified !== true)))
+					continue;
+				wanted.delete(id);
+				if (!byRaw.has(signed)) {
+					byRaw.set(signed, { ids: [], bytes: signed.raw.slice(), set: key });
+					records.push(byRaw.get(signed));
+				}
+				byRaw.get(signed).ids.push(id);
+			}
+	if (records.length === 1 && records[0].set)
+		return sendAgain(records[0].set);
+	return recordsAgain(t('again.thread'), t('again.thread_about', { n: posts.length }), async () => records, 'fragments');
+}
+
+// The dialog sending Signed records again as they are, [{ ids (of their
+// posts, hex), bytes }] as load() gives them, or collecting them in the
+// Outbox, which closes it
+async function recordsAgain(title, about, load, how) {
 	const info = view.el('p.dim');
-	const status = view.el('p.dim');
+	const said = view.el('p.dim');
 	const send = view.el('button.primary', t('compose.send'));
 	const collectIt = view.el('button', t('compose.collect'));
 	const stop = view.el('button', t('app.stop'));
 	const close = view.el('button', t('app.close'));
 	stop.hidden = true;
 	const dialog = view.el('dialog.trust-dialog',
-		view.el('h3', t('again.title')),
-		view.el('p', t('again.post_about')),
+		view.el('h3', title),
+		view.el('p', about),
 		info,
 		view.el('div.row', send, collectIt, stop, close),
-		status);
+		said);
 	const say = (s) => {
-		status.textContent = s;
+		said.textContent = s;
 	};
-	let record = null;
+	let records = [], payload = null;
 	try {
-		if (!at)
-			throw new Error(t('again.frame_gone'));
-		const bytes = await store.readFrame(at.name);
-		if (!bytes)
-			throw new Error(t('again.frame_gone'));
-		record = bytes.slice(at.offset, at.end);
-		const p = plan(await encoderFor(48000), { payload: record, raw: true, o: await own() }, 'longer', true);
-		info.textContent = t('again.one_frame', { size: view.bytes(record.length), seconds: view.decimal(p.airtime, 1) });
+		records = await load();
+		payload = framePayload(records.map((r) => r.bytes));
+		const p = plan(await encoderFor(48000), { payload, raw: true, o: await own() }, how, true);
+		const what = { n: p.count, size: view.bytes(payload.length), seconds: view.decimal(p.airtime, 1) };
+		info.textContent = p.count === 1 ? t('again.one_frame', what) : t('again.marked_info', what);
 	} catch (err) {
 		info.textContent = t('again.cant', { why: err.message });
 		send.disabled = collectIt.disabled = true;
@@ -3634,13 +3673,20 @@ async function sendPostAgain(id) {
 		collectIt.disabled = true;
 		try {
 			const posts = await collected();
-			if (posts.some((p) => p.again && p.id === id)) {
+			const waits = new Set(posts.filter((p) => p.again).map((p) => p.again));
+			const fresh = records.map((r) => ({ again: toBase64(r.bytes), id: r.ids[0], collected: Date.now() })).filter((x) => !waits.has(x.again));
+			if (!fresh.length) {
 				say(t('again.waits_already'));
 				return;
 			}
-			await setCollected([...posts, { again: toBase64(record), id, collected: Date.now() }]);
-			say(waiting(posts.length + 1));
+			// Remove tells them apart by when they were collected
+			fresh.forEach((x, i) => {
+				x.collected += i;
+			});
+			await setCollected([...posts, ...fresh]);
 			showOutbox();
+			dialog.close();
+			status(waiting(posts.length + fresh.length), 'ok');
 		} catch (err) {
 			say(t('boards.cant_collect', { why: err.message }));
 		} finally {
@@ -3651,7 +3697,7 @@ async function sendPostAgain(id) {
 		const ctx = audioOut();
 		send.disabled = true;
 		try {
-			await transmit(ctx, { payload: record, raw: true, o: await own() }, 'longer', say, stop);
+			await transmit(ctx, { payload, raw: true, o: await own() }, how, say, stop);
 		} catch (err) {
 			say(t('tx.cant_send', { why: err.message }));
 		}

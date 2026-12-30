@@ -426,6 +426,8 @@ export default {
 	'tx.stopped_at': 'Parça {i} / {n} sırasında durduruldu.',
 	'tx.sent_all': { one: '{n} parçanın hepsi gönderildi.', other: '{n} parçanın hepsi gönderildi.' },
 	'again.title': 'Yeniden gönder',
+	'again.thread': 'Yazışmayı yeniden gönder',
+	'again.thread_about': { one: 'Bu yazışmanın gönderisi geldiği gibi, imzası ve kimliği değişmeden: tek yayında ya da Giden ile gitmek üzere toplanarak.', other: 'Bu yazışmanın {n} gönderisi geldikleri gibi, imzaları ve kimlikleri değişmeden: tek yayında ya da Giden ile gitmek üzere toplanarak.' },
 	'again.blocks_about': 'Bu gönderinin yeni blokları, herhangi {k} tanesi onu çözer: hâlâ blok eksiği olan bir istasyon onu bunların herhangi biriyle tamamlar; hiçbirini duymamış olanın {k} tanesine ihtiyacı vardır.',
 	'again.new_blocks': 'Yeni bloklar',
 	'again.one_at_a_time': 'tek tek, her biri için Gönder\'e basarak',

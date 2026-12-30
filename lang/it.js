@@ -426,6 +426,8 @@ export default {
 	"tx.stopped_at": "Fermato al frammento {i} di {n}.",
 	"tx.sent_all": { one: "{n} frammento inviato.", other: "Inviati tutti i {n} frammenti." },
 	"again.title": "Invia di nuovo",
+	"again.thread": "Invia di nuovo la discussione",
+	"again.thread_about": { one: "Il messaggio di questa discussione così com'è arrivato, firma e ID invariati: in una trasmissione, o messo da parte per partire con In uscita.", other: "Tutti i {n} messaggi di questa discussione così come sono arrivati, firme e ID invariati: in una trasmissione, o messi da parte per partire con In uscita." },
 	"again.blocks_about": "Nuovi blocchi di questo messaggio, {k} qualsiasi lo decodificano: una stazione a cui mancano ancora blocchi lo completa con uno qualsiasi di questi; una che non ne ha sentito nessuno ne ha bisogno di {k}.",
 	"again.new_blocks": "Nuovi blocchi",
 	"again.one_at_a_time": "uno alla volta, premendo Invia per ciascuno",

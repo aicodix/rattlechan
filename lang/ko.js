@@ -425,6 +425,8 @@ export default {
 	'tx.stopped_at': '조각 {i}/{n}에서 중지했습니다.',
 	'tx.sent_all': { other: '조각 {n}개를 모두 보냈습니다.' },
 	'again.title': '다시 보내기',
+	'again.thread': '스레드 다시 보내기',
+	'again.thread_about': { other: '이 스레드의 게시물 {n}개를 도착한 그대로, 서명과 게시물 ID를 바꾸지 않고 한 번에 보내거나, 모아두었다가 보낸함에서 보냅니다.' },
 	'again.blocks_about': '이 게시물의 새 블록입니다. 아무 {k}개로 디코딩됩니다. 아직 블록이 모자란 무선국은 이 중 어느 것으로든 채우고, 하나도 듣지 못한 무선국은 {k}개가 필요합니다.',
 	'again.new_blocks': '새 블록',
 	'again.one_at_a_time': '하나씩, 매번 보내기를 눌러서',

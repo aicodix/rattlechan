@@ -426,6 +426,8 @@ export default {
 	'tx.stopped_at': 'Dihentikan pada fragmen {i} dari {n}.',
 	'tx.sent_all': { other: 'Semua {n} fragmen terkirim.' },
 	'again.title': 'Kirim ulang',
+	'again.thread': 'Kirim ulang utas',
+	'again.thread_about': { other: 'Semua {n} kiriman utas ini seperti saat datang, tanda tangan dan ID tidak berubah: dalam satu transmisi, atau disimpan untuk dikirim lewat Keluar.' },
 	'again.blocks_about': 'Blok baru dari kiriman ini, {k} mana saja dapat mendekodenya: stasiun yang masih kekurangan blok melengkapinya dengan yang mana pun; stasiun yang tidak mendengar satu pun memerlukan {k}.',
 	'again.new_blocks': 'Blok baru',
 	'again.one_at_a_time': 'satu per kali, tekan Kirim untuk masing-masing',

@@ -426,6 +426,8 @@ export default {
 	'tx.stopped_at': 'Zatrzymano na fragmencie {i} z {n}.',
 	'tx.sent_all': { one: 'Wysłano {n} fragment.', few: 'Wysłano wszystkie {n} fragmenty.', many: 'Wysłano wszystkie {n} fragmentów.', other: 'Wysłano wszystkie {n} fragmentu.' },
 	'again.title': 'Wyślij ponownie',
+	'again.thread': 'Wyślij wątek ponownie',
+	'again.thread_about': { one: '{n} wpis tego wątku tak, jak przyszły, z niezmienionymi podpisami i ID: w jednej transmisji albo odłożone, by wyszły z Nadawczych.', few: '{n} wpisy tego wątku tak, jak przyszły, z niezmienionymi podpisami i ID: w jednej transmisji albo odłożone, by wyszły z Nadawczych.', many: '{n} wpisów tego wątku tak, jak przyszły, z niezmienionymi podpisami i ID: w jednej transmisji albo odłożone, by wyszły z Nadawczych.', other: '{n} wpisu tego wątku tak, jak przyszły, z niezmienionymi podpisami i ID: w jednej transmisji albo odłożone, by wyszły z Nadawczych.' },
 	'again.blocks_about': 'Nowe bloki tego wpisu, dowolne {k} z nich go dekodują: stacja, której wciąż brakuje bloków, uzupełni go dowolnymi z nich; taka, która nie usłyszała żadnego, potrzebuje {k}.',
 	'again.new_blocks': 'Nowe bloki',
 	'again.one_at_a_time': 'po jednym, naciskając Wyślij dla każdego',
