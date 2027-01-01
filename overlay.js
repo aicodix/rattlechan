@@ -326,6 +326,8 @@ const FILLED = {
 const GLOWS = new Set(['sparkles', 'fire', 'bulb']);
 // these are of their own color all over, but for a gleam
 const OWN = new Set(['nose', 'shades', 'flare', 'broken']);
+// light has no edge: this one has no halo
+const BARE = new Set(['flare']);
 // the bubbles, whose tails point, and what else is written on
 export const isBubble = (t) => ['speech', 'thought', 'shout'].includes(t.shape);
 const isUnder = (t) => isBubble(t) || t.shape === 'burst';
@@ -337,10 +339,10 @@ const WOBBLE = 0.025, CALM = 0.01;
 
 // A sticker on a picture: { x, y (its point), box: { left, top, width,
 // height } around its strokes, line (the pen's width), path (as SVG and
-// Path2D take it), fill, halo, inside (the path of what is filled, if
-// anything), filling (its color), shine (the path of a gleam on it, in the
-// color of the halo) }. Its size is measured by the picture's
-// shorter side, and it may reach beyond an edge. The points stray by a
+// Path2D take it), edge (the path its halo goes along, if it has one), fill,
+// halo, inside (the path of what is filled, if anything), filling (its
+// color), shine (the path of a gleam on it, in the color of the halo) }. Its
+// size is measured by the picture's shorter side, and it may reach beyond an edge. The points stray by a
 // number made of the sticker itself, so it looks the same at every station
 // and two stickers hardly ever alike.
 export function sticker({ width: W, height: H }, m) {
@@ -377,7 +379,7 @@ export function sticker({ width: W, height: H }, m) {
 	const xs = strokes.flat().map((p) => p[0]), ys = strokes.flat().map((p) => p[1]);
 	const left = Math.min(...xs) - line, top = Math.min(...ys) - line;
 	const { fill, halo } = COLORS[m.color] ?? COLORS[0];
-	return { x, y, box: { left, top, width: Math.max(...xs) + line - left, height: Math.max(...ys) + line - top }, line, path, fill, halo, inside: paths.slice(0, closed.length).join(''), filling: OWN.has(m.shape) ? fill : m.color === 0 && !GLOWS.has(m.shape) ? '#000000' : '#ffffff',
+	return { x, y, box: { left, top, width: Math.max(...xs) + line - left, height: Math.max(...ys) + line - top }, line, path, edge: BARE.has(m.shape) ? '' : path, fill, halo, inside: paths.slice(0, closed.length).join(''), filling: OWN.has(m.shape) ? fill : m.color === 0 && !GLOWS.has(m.shape) ? '#000000' : '#ffffff',
 		shine: gleam.map((s) => `M${n(s[0][0])} ${n(s[0][1])}${curves(s)}`).join('') };
 }
 
@@ -398,7 +400,7 @@ export function overlay(size, texts) {
 		if (t.shape) {
 			const m = sticker(size, t);
 			// the halo, the inside over its inner half, then the pen
-			for (const [stroke, width, d, fill = 'none'] of [[m.halo, 1.8 * m.line, m.path], ['none', 0, m.inside, m.filling], [m.fill, m.line, m.path], [m.halo, m.line, m.shine]])
+			for (const [stroke, width, d, fill = 'none'] of [[m.halo, 1.8 * m.line, m.edge], ['none', 0, m.inside, m.filling], [m.fill, m.line, m.path], [m.halo, m.line, m.shine]])
 				d && root.append(svg('path', { d, fill, stroke, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 			continue;
 		}
@@ -427,7 +429,7 @@ export function draw(ctx, size, texts) {
 		if (t.shape) {
 			const m = sticker(size, t);
 			ctx.lineCap = 'round';
-			for (const [stroke, width, d, fill] of [[m.halo, 1.8 * m.line, m.path], ['', 0, m.inside, m.filling], [m.fill, m.line, m.path], [m.halo, m.line, m.shine]]) {
+			for (const [stroke, width, d, fill] of [[m.halo, 1.8 * m.line, m.edge], ['', 0, m.inside, m.filling], [m.fill, m.line, m.path], [m.halo, m.line, m.shine]]) {
 				if (fill) {
 					ctx.fillStyle = fill;
 					ctx.fill(new Path2D(d));

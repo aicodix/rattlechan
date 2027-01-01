@@ -152,6 +152,7 @@ for (const direction of ['down', 'up'])
 	check('sticker: an arrow has no inside', a.inside, '');
 	check('sticker: a red nose is red all over but its gleam', [m({ shape: 'nose' }).filling, m({ shape: 'nose' }).shine.startsWith('M')].join(), '#e01020,true');
 	check('sticker: a flare is filled with its own color, white too', [2, 0].map((color) => m({ shape: 'flare', color }).filling).join(), [2, 0].map((color) => m({ shape: 'flare', color }).fill).join());
+	check('sticker: only a flare has no halo', STICKER_SHAPES.filter((shape) => !m({ shape }).edge).join(), 'flare');
 	check('sticker: a broken heart is red all over', m({ shape: 'broken' }).filling, m({ shape: 'broken' }).fill);
 	check('sticker: black shades are black all over', m({ shape: 'shades', color: 1 }).filling, '#000000');
 	check('sticker: a thumb down is one up, upside down', middle(m({ shape: 'up' }).box)[0] > 0 && Math.abs(m({ shape: 'up' }).box.height - m({ shape: 'down' }).box.height) < 6, true);
