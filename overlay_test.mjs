@@ -151,6 +151,7 @@ for (const direction of ['down', 'up'])
 	check('sticker: a skull is filled, its eyes drawn on it', m({ shape: 'skull' }).inside.endsWith('Z') && m({ shape: 'skull' }).path.length > m({ shape: 'skull' }).inside.length, true);
 	check('sticker: an arrow has no inside', a.inside, '');
 	check('sticker: a red nose is red all over but its gleam', [m({ shape: 'nose' }).filling, m({ shape: 'nose' }).shine.startsWith('M')].join(), '#e01020,true');
+	check('sticker: a flare is filled with its own color, white too', [2, 0].map((color) => m({ shape: 'flare', color }).filling).join(), [2, 0].map((color) => m({ shape: 'flare', color }).fill).join());
 	check('sticker: black shades are black all over', m({ shape: 'shades', color: 1 }).filling, '#000000');
 	check('sticker: a thumb down is one up, upside down', middle(m({ shape: 'up' }).box)[0] > 0 && Math.abs(m({ shape: 'up' }).box.height - m({ shape: 'down' }).box.height) < 6, true);
 	check('sticker: white inside, black in a white one unless it glows', [['skull', 2], ['skull', 0], ['fire', 0]].map(([shape, color]) => m({ shape, color }).filling).join(), '#ffffff,#000000,#ffffff');

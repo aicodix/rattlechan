@@ -322,9 +322,9 @@ const FILLED = {
 	},
 };
 // what glows is white inside, whatever its color
-const GLOWS = new Set(['flare', 'sparkles', 'fire', 'bulb']);
+const GLOWS = new Set(['sparkles', 'fire', 'bulb']);
 // these are of their own color all over, but for a gleam
-const OWN = new Set(['nose', 'shades']);
+const OWN = new Set(['nose', 'shades', 'flare']);
 // the bubbles, whose tails point, and what else is written on
 export const isBubble = (t) => ['speech', 'thought', 'shout'].includes(t.shape);
 const isUnder = (t) => isBubble(t) || t.shape === 'burst';
