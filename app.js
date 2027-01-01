@@ -2941,7 +2941,7 @@ async function editTexts(a) {
 	const align = choice([['start', t('texts.at_start')], ['center', t('texts.at_center')], ['end', t('texts.at_end')]]);
 	// each shape as it is drawn, in the color picked
 	const sample = (name, color) => overlay({ width: 40, height: 40 }, [{ color, shape: name, turn: 0, mirrored: false,
-		...isBubble({ shape: name }) ? { x: 60, y: 210, size: 9 } : ARROWS.includes(name) ? { x: 128, y: 30, size: 11 } : { x: 128, y: 128, size: 12 } }]);
+		...isBubble({ shape: name }) ? { x: 60, y: 210, size: 9 } : ARROWS.includes(name) ? { x: 128, y: 30, size: 11 } : { x: 128, y: 128, size: name === 'flare' ? 4 : 12 } }]);
 	let sampled = null;
 	const shapes = STICKER_SHAPES.map((name) => {
 		const b = view.el('button.shape');

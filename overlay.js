@@ -288,7 +288,8 @@ const FILLED = {
 		open: [[[-0.12, -0.35], [-0.1, -0.48], [0.1, -0.49], [0.12, -0.36]], [[-0.14, -0.1], [-0.11, 0.37]], [[0.01, -0.1], [0, 0.38]], [[0.15, -0.11], [0.12, 0.37]]],
 	},
 	flare: {
-		closed: [twinkle(0, 0, 0.5, 0.3)],
+		// far longer than any other
+		closed: [twinkle(0, 0, 1.5, 0.3)],
 		open: [[[0.15, -0.13], [0.25, -0.24]], [[0.16, 0.12], [0.24, 0.22]], [[-0.15, 0.13], [-0.26, 0.23]], [[-0.16, -0.12], [-0.24, -0.23]]],
 	},
 	sparkles: { closed: [twinkle(-0.13, 0.08, 0.34, 0.42), twinkle(0.32, -0.28, 0.17, 0.22), twinkle(0.35, 0.3, 0.12, 0.15)] },
@@ -324,7 +325,7 @@ const FILLED = {
 // what glows is white inside, whatever its color
 const GLOWS = new Set(['sparkles', 'fire', 'bulb']);
 // these are of their own color all over, but for a gleam
-const OWN = new Set(['nose', 'shades', 'flare']);
+const OWN = new Set(['nose', 'shades', 'flare', 'broken']);
 // the bubbles, whose tails point, and what else is written on
 export const isBubble = (t) => ['speech', 'thought', 'shout'].includes(t.shape);
 const isUnder = (t) => isBubble(t) || t.shape === 'burst';
