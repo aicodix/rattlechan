@@ -607,6 +607,7 @@ export default {
 	'texts.place': 'lugar del texto: arrástralo o usa las flechas',
 	'texts.text': 'Texto',
 	'texts.add': 'Agregar texto',
+	'texts.duplicate': 'Duplicar',
 	'texts.done': 'Listo',
 	'texts.too_long': 'Un texto tiene como máximo {max} bytes: acórtalo o divídelo en dos.',
 	'save.with_text': 'Guardar con texto',

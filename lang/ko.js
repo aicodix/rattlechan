@@ -606,6 +606,7 @@ export default {
 	'texts.place': '글자 위치: 끌거나 화살표 키를 쓰세요',
 	'texts.text': '글자',
 	'texts.add': '글자 추가',
+	'texts.duplicate': '복제',
 	'texts.done': '완료',
 	'texts.too_long': '글자는 최대 {max}바이트입니다: 줄이거나 둘로 나누세요.',
 	'save.with_text': '글자와 함께 저장',

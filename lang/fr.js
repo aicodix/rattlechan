@@ -607,6 +607,7 @@ export default {
 	"texts.place": "place du texte : faites-le glisser ou utilisez les flèches",
 	"texts.text": "Texte",
 	"texts.add": "Ajouter un texte",
+	"texts.duplicate": "Dupliquer",
 	"texts.done": "Terminé",
 	"texts.too_long": "Un texte fait au plus {max} octets : raccourcissez-le ou coupez-le en deux.",
 	"save.with_text": "Enregistrer avec le texte",

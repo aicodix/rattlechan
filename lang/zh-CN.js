@@ -605,6 +605,7 @@ export default {
 	'texts.place': '文字的位置：拖动，或使用方向键',
 	'texts.text': '文字',
 	'texts.add': '添加文字',
+	'texts.duplicate': '复制一份',
 	'texts.done': '完成',
 	'texts.too_long': '一段文字最多 {max} 字节：请缩短或分成两段。',
 	'save.with_text': '连同文字保存',

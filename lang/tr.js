@@ -607,6 +607,7 @@ export default {
 	'texts.place': 'yazının yeri: sürükleyin ya da ok tuşlarını kullanın',
 	'texts.text': 'Yazı',
 	'texts.add': 'Yazı ekle',
+	'texts.duplicate': 'Çoğalt',
 	'texts.done': 'Tamam',
 	'texts.too_long': 'Bir yazı en çok {max} bayttır: kısaltın ya da ikiye bölün.',
 	'save.with_text': 'Yazıyla kaydet',

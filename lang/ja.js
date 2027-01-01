@@ -606,6 +606,7 @@ export default {
 	'texts.place': '文字の位置：ドラッグするか矢印キーで動かします',
 	'texts.text': '文字',
 	'texts.add': '文字を追加',
+	'texts.duplicate': '複製',
 	'texts.done': '完了',
 	'texts.too_long': '1 つの文字列は最大 {max} バイトです：短くするか 2 つに分けてください。',
 	'save.with_text': '文字入りで保存',

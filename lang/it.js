@@ -607,6 +607,7 @@ export default {
 	"texts.place": "posto del testo: trascinalo o usa i tasti freccia",
 	"texts.text": "Testo",
 	"texts.add": "Aggiungi testo",
+	"texts.duplicate": "Duplica",
 	"texts.done": "Fatto",
 	"texts.too_long": "Un testo ha al massimo {max} byte: accorcialo o dividilo in due.",
 	"save.with_text": "Salva con il testo",

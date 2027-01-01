@@ -607,6 +607,7 @@ export default {
 	'texts.place': 'tempat teks: seret, atau pakai tombol panah',
 	'texts.text': 'Teks',
 	'texts.add': 'Tambah teks',
+	'texts.duplicate': 'Duplikat',
 	'texts.done': 'Selesai',
 	'texts.too_long': 'Satu teks paling banyak {max} byte: persingkat atau bagi dua.',
 	'save.with_text': 'Simpan dengan teks',

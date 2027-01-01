@@ -609,6 +609,7 @@ export default {
 	'texts.place': 'place of the text: drag it, or use the arrow keys',
 	'texts.text': 'Text',
 	'texts.add': 'Add text',
+	'texts.duplicate': 'Duplicate',
 	'texts.done': 'Done',
 	'texts.too_long': 'A text is at most {max} bytes: shorten it, or split it in two.',
 	'save.with_text': 'Save with text',

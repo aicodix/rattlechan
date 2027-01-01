@@ -2979,6 +2979,7 @@ async function editTexts(a) {
 	const note = view.el('p.warn');
 	const add = view.el('button.small', t('texts.add'));
 	const addSticker = view.el('button.small', t('sticker.add'));
+	const duplicate = view.el('button.small', t('texts.duplicate'));
 	const remove = view.el('button.small', t('app.remove'));
 	const cancel = view.el('button', t('app.cancel'));
 	const done = view.el('button.primary', t('texts.done'));
@@ -3079,6 +3080,7 @@ async function editTexts(a) {
 		done.disabled = !!long;
 		add.disabled = texts.length >= TEXTS_MAX || texts.some(blank);
 		addSticker.disabled = texts.length >= TEXTS_MAX && !blank(now);
+		duplicate.disabled = texts.length >= TEXTS_MAX || blank(now);
 		remove.disabled = texts.length === 1 && blank(now);
 	};
 	// a text within a few pixels of the middle is in the middle
@@ -3148,6 +3150,27 @@ async function editTexts(a) {
 		show();
 		input.focus();
 	};
+	// a sticker's copy stands beside it at the same height, a text's below
+	// it: where there is room and no other yet, else on the roomier side;
+	// a caption's comes after the others
+	duplicate.onclick = () => {
+		const at = boxOf(now), copy = { ...now };
+		if (at) {
+			const marking = isSticker(now);
+			const across = Math.min(at.width, size.width / 4), down = marking ? Math.min(at.height, size.height / 4) : at.height;
+			const spots = (marking ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 1], [0, -1]]).map(([u, v]) => ({ x: at.x + u * across, y: at.y + v * down }));
+			const fits = ({ x, y }) => marking ? x >= 0 && x <= size.width && y >= 0 && y <= size.height : y >= at.height / 2 && y <= size.height - at.height / 2;
+			const taken = ({ x, y }) => texts.map(boxOf).some((o) => o && Math.hypot(o.x - x, o.y - y) < Math.min(across, down) / 4);
+			const to = spots.find((s) => fits(s) && !taken(s)) ?? spots[Number(marking ? at.x > size.width / 2 : at.y > size.height / 2)];
+			if (marking)
+				Object.assign(copy, { x: Math.round(to.x / size.width * 255), y: Math.round(to.y / size.height * 255) });
+			else
+				copy.y = nearest(to.y, at.height, size.height);
+		}
+		texts.push(copy);
+		pick(copy);
+		stage.focus();
+	};
 	remove.onclick = () => {
 		texts.splice(texts.indexOf(now), 1);
 		if (!texts.length)
@@ -3200,7 +3223,7 @@ async function editTexts(a) {
 		view.el('p.dim', t('texts.about')),
 		textField, textHow, shapeList, turnField, mirroredField, lengthField, radiusField, colors,
 		note,
-		view.el('div.row', add, addSticker, remove),
+		view.el('div.row', add, addSticker, duplicate, remove),
 		view.el('div.row', cancel, done));
 	document.body.append(dialog);
 	show();

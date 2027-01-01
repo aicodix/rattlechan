@@ -607,6 +607,7 @@ export default {
 	'texts.place': 'miejsce tekstu: przeciągnij lub użyj strzałek',
 	'texts.text': 'Tekst',
 	'texts.add': 'Dodaj tekst',
+	'texts.duplicate': 'Duplikuj',
 	'texts.done': 'Gotowe',
 	'texts.too_long': 'Tekst ma najwyżej {max} bajtów: skróć go lub podziel na dwa.',
 	'save.with_text': 'Zapisz z tekstem',
