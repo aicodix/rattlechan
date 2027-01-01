@@ -37,6 +37,7 @@ export const T = Object.freeze({
 	PRESSURE: 0x90,
 	WIND: 0x91,
 	ALTITUDE: 0x92,
+	PICTURE_STICKER: 0x98,
 	POSITION: 0xA8,
 	MENTION: 0xB8,
 	TEXT_UTF8: 0x40,
@@ -48,6 +49,8 @@ export const T = Object.freeze({
 	AVATAR: 0x52,
 	VOICE_V1: 0x53,
 	VOICE: 0x54,
+	PICTURE_TEXT: 0x55,
+	PICTURE_CAPTION: 0x56,
 	MIME: 0xEF,
 });
 
@@ -413,6 +416,31 @@ function checkValue(node, opts) {
 		break;
 	case T.MIME:
 		checkMime(node);
+		break;
+	case T.PICTURE_TEXT:
+	case T.PICTURE_CAPTION: {
+		// a few bytes, then a text record to the end
+		const over = node.type === T.PICTURE_TEXT;
+		const start = over ? 5 : 1, what = over ? 'Picture-Text' : 'Picture-Caption';
+		if (n < start + 2 || !isText(b[start]))
+			bad(`${what} without a text record`);
+		let text;
+		try {
+			text = readRecord(b, start, n);
+			checkTextRecord(text, opts);
+		} catch {
+			bad(`${what} with a malformed text`);
+		}
+		if (text.end !== n)
+			bad(`${what} with more than a text record`);
+		if (over && text.body.length > SHORT_TEXT_MAX)
+			bad(`Picture-Text longer than ${SHORT_TEXT_MAX} bytes`);
+		Object.assign(node, over ? { x: Math.min(254, b[0]), y: Math.min(254, b[1]), length: b[2], color: b[3] & 15, direction: TEXT_DIRECTIONS[b[3] >> 4 & 3] ?? 'horizontal', turn: b[4], text }
+			: { place: CAPTION_PLACES[b[0] & 3], direction: TEXT_DIRECTIONS[b[0] >> 2 & 3] ?? 'horizontal', align: CAPTION_ALIGNS[b[0] >> 4 & 3] ?? 'start', text });
+		break;
+	}
+	case T.PICTURE_STICKER:
+		Object.assign(node, { x: b[0], y: b[1], shape: STICKER_SHAPES[b[2]] ?? 'circle', size: b[3] & 15, color: b[4] & 15, mirrored: !!(b[4] & 16), turn: b[5] });
 		break;
 	case T.AVATAR:
 		// outside the limits it is ignored, never malformed
@@ -956,6 +984,63 @@ export const wind = ({ direction, speed }) => fixed(T.WIND, intBytes(direction, 
 
 export const audio = (bytes) => record(T.AUDIO, bytesOf(bytes, undefined, 'audio'));
 export const picture = (bytes) => record(T.PICTURE, bytesOf(bytes, undefined, 'picture'));
+// how the lines of a Picture-Text or Picture-Caption run, by its bits
+// (SPEC.md): across, downwards or upwards
+export const TEXT_DIRECTIONS = Object.freeze(['horizontal', 'down', 'up']);
+function directionBits(direction) {
+	const d = TEXT_DIRECTIONS.indexOf(direction);
+	if (d < 0)
+		throw new RangeError(`a direction is ${TEXT_DIRECTIONS.join(', ')}`);
+	return d;
+}
+
+// where a Picture-Caption goes, by its bits (SPEC.md)
+export const CAPTION_PLACES = Object.freeze(['below', 'above', 'left', 'right']);
+// where its lines are, in the direction they are read
+export const CAPTION_ALIGNS = Object.freeze(['start', 'center', 'end']);
+// the shapes of a Picture-Sticker by their number (SPEC.md); others are
+// shown as a circle
+export const STICKER_SHAPES = Object.freeze(['circle', 'arrow', 'bent', 'loop', 'box', 'cross', 'tick', 'crosshair', 'underline', 'question', 'exclamation', 'star', 'heart', 'speech', 'thought', 'shout', 'burst', 'skull', 'drop', 'vein', 'flare', 'sparkles', 'fire', 'shake',
+	'up', 'down', 'bulb', 'broken', 'nose', 'crown', 'tomb', 'loading', 'trash', 'sleep', 'shades']);
+
+// text over the picture before it: its place, 0..254 from the left
+// and the top with 127 centred, the length of its longest line in 1/255 of the picture, a
+// color 0..15, turn 0..255 in 1/256 of a turn clockwise (SPEC.md,
+// Picture-Text); text a
+// string (UTF-8) or a text record
+export function pictureText({ x, y, length, color = 0, direction = 'horizontal', turn = 0, text }) {
+	const rec = typeof text === 'string' ? textUTF8(text) : bytesOf(text, undefined, 'text');
+	if (!isText(rec[0]))
+		throw new RangeError('a Picture-Text needs a text record');
+	if (!shortText(rec))
+		throw new RangeError(`a Picture-Text is at most ${SHORT_TEXT_MAX} bytes`);
+	return record(T.PICTURE_TEXT, intBytes(x, 1, 0, 254, 'x'), intBytes(y, 1, 0, 254, 'y'), intBytes(length, 1, 0, 255, 'length'), [intBytes(color, 1, 0, 15, 'color')[0] | directionBits(direction) << 4], intBytes(turn, 1, 0, 255, 'turn'), rec);
+}
+
+// text beside the picture before it, text a string or a text record
+export function pictureCaption({ place = 'below', direction = 'horizontal', align = 'start', text }) {
+	const rec = typeof text === 'string' ? textUTF8(text) : bytesOf(text, undefined, 'text');
+	if (!isText(rec[0]))
+		throw new RangeError('a Picture-Caption needs a text record');
+	const at = CAPTION_PLACES.indexOf(place);
+	if (at < 0)
+		throw new RangeError(`a caption goes ${CAPTION_PLACES.join(', ')}`);
+	const line = CAPTION_ALIGNS.indexOf(align);
+	if (line < 0)
+		throw new RangeError(`a caption is aligned ${CAPTION_ALIGNS.join(', ')}`);
+	return record(T.PICTURE_CAPTION, [at | directionBits(direction) << 2 | line << 4], rec);
+}
+
+// a point of the picture before it: x and y in 1/255 of its width and
+// height, size 0..15, turn 0..255 in 1/256 of a turn clockwise (SPEC.md,
+// Picture-Sticker)
+export function pictureSticker({ x, y, size = 5, color = 0, shape = 'circle', turn = 0, mirrored = false }) {
+	const s = STICKER_SHAPES.indexOf(shape);
+	if (s < 0)
+		throw new RangeError(`a sticker is ${STICKER_SHAPES.join(', ')}`);
+	return fixed(T.PICTURE_STICKER, intBytes(x, 1, 0, 255, 'x'), intBytes(y, 1, 0, 255, 'y'), [s], intBytes(size, 1, 0, 15, 'size'),
+		[intBytes(color, 1, 0, 15, 'color')[0] | (mirrored ? 16 : 0)], intBytes(turn, 1, 0, 255, 'turn'));
+}
 export const avatar = (bytes) => record(T.AVATAR, bytesOf(bytes, undefined, 'avatar'));
 // a coded voice of VOICE v2 as its encoder wrote it, or of v1, whose type is
 // only there for the voices coded before v2 (SPEC.md, Voice)

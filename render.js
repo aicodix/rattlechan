@@ -1,6 +1,7 @@
 // Turning parsed records (records.js nodes) and station entries into DOM.
 // Received content only ever goes in as text, never as markup.
 
+import { overlay, draw as drawTexts, columnsFromLeft } from './overlay.js';
 import { T, decodeText, isText, TEXT_TABLE, audioInfo, avatarCheck, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO } from './records.js';
 import { blake2s } from './blake2s.js';
 import { pictureInfo, small, huge, decodedBytes, FORMATS, warnMax, PHOTO_TYPE, SHOWN_PIXELS, withPhoto } from './pictures.js';
@@ -261,18 +262,18 @@ export function whoOf(key) {
 // what a post (as tree.js has it) says, in one line: its subject or text
 export function gist(p) {
 	const n = p.node;
-	const tx = n.type === T.TOPIC ? n.subject : n.parts.find((x) => isText(x.type));
+	const tx = n.type === T.TOPIC ? n.subject : n.parts.find((x) => isText(x.type)) ?? n.parts.find((x) => isPictured(x.type) && x.text)?.text;
 	const s = tx ? decodeText(tx) : null;
 	return s === null ? t('post.without_text') : s.replace(/\s+/g, ' ').trim();
 }
 
-// all it says, for hovering: a Topic's subject over its text, line
-// breaks kept
+// all it says, for hovering: a Topic's subject over its text and what is
+// written on and beside its pictures, line breaks kept
 export function said(p) {
 	const n = p.node;
 	const tx = n.parts.find((x) => isText(x.type));
 	const text = tx ? decodeText(tx) : null;
-	const lines = [n.type === T.TOPIC ? decodeText(n.subject) : null, text].filter((x) => x !== null && x.trim());
+	const lines = [n.type === T.TOPIC ? decodeText(n.subject) : null, text, ...n.parts.filter((x) => isPictured(x.type) && x.text).map((x) => decodeText(x.text))].filter((x) => x !== null && x.trim());
 	return lines.length ? lines.join('\n') : gist(p);
 }
 
@@ -508,15 +509,17 @@ function voicePart(n, key) {
 // away, scaled to fit; any other only when asked for. An avatar under a
 // trusted key's signature is drawn right away anywhere. A drawn picture
 // opens at full size when tapped. null if data is no picture.
-function picture(n, data, label, key) {
+// texts are those over it, captions those beside it (SPEC.md,
+// Picture-Text and Picture-Caption)
+function picture(n, data, label, key, { texts = [], captions = [] } = {}) {
 	const info = pictureInfo(data);
 	if (!info)
 		return null;
 	// beyond 4096 on a side, or a PHOTO beyond four megapixels, only after a
 	// warning, never right away
 	const warn = huge(info);
-	const shown = label === 'avatar' ? t('chip.avatar') : t('post.picture');
-	const what = { what: shown, format: formatName(info), size: `${info.width}x${info.height}`, bytes: bytes(data.length) };
+	const shown = label === 'avatar' ? t('chip.avatar') : [t('post.picture'), ...texts.map((x) => x.text).filter(Boolean)].join('\n');
+	const what = { what: label === 'avatar' ? shown : t('post.picture'), format: formatName(info), size: `${info.width}x${info.height}`, bytes: bytes(data.length) };
 	const b = el(warn ? 'button.small.warn' : 'button.small', warn ? t('post.show_large', what) : t('post.show', what));
 	const draw = async () => {
 		const memory = { size: `${info.width}x${info.height}`, bytes: bytes(data.length), memory: bytes(decodedBytes(info, data)) };
@@ -526,15 +529,17 @@ function picture(n, data, label, key) {
 		], t('post.show_it')))
 			return;
 		try {
-			b.replaceWith(await drawn(data, info, shown, 'picture', true));
+			b.replaceWith(await drawn(data, info, shown, 'picture', true, false, { texts, captions }));
 		} catch {
-			b.replaceWith(el('span.bad', t('post.cant_show', { what: shown })));
+			b.replaceWith(el('span.bad', t('post.cant_show', { what: what.what })));
 		}
 	};
 	b.onclick = draw;
 	if (trusted(key) && (label === 'avatar' || (inThread && small(info))))
 		queueMicrotask(draw);
-	return el('div.part', b, label === 'avatar' && key ? el('span.dim', ` ${t('post.avatar_for', { key: key.slice(0, 8) })}`) : '', ' ', saveButton(n, key));
+	return el('div.part', captioned(b, captions), label === 'avatar' && key ? el('span.dim', ` ${t('post.avatar_for', { key: key.slice(0, 8) })}`) : '', ' ', saveButton(n, key),
+		// an animation would lose its movement
+		...texts.length && !info.animated && !warn ? [' ', saving(`${t('save.with_text')}${trusted(key) ? '' : '…'}`, key, () => withText(data, info, texts))] : []);
 }
 
 // A picture in a post is drawn at least PICTURE_SHOWN pixels on its
@@ -546,7 +551,7 @@ const PICTURE_SHOWN = 240;
 // a picture as an element of class cls, an animated one still until
 // played, or playing with plays; with opens, tapping it opens it at full
 // size
-async function drawn(data, info, label, cls, opens, plays = false) {
+export async function drawn(data, info, label, cls, opens, plays = false, { texts = [], captions = [] } = {}) {
 	const blob = await drawable(data, info);
 	let e;
 	if (info.animated && !plays) {
@@ -562,9 +567,79 @@ async function drawn(data, info, label, cls, opens, plays = false) {
 		e.style.width = `${Math.round(width * PICTURE_SHOWN / Math.max(width, height))}px`;
 	if (opens) {
 		e.classList.add('opens');
-		e.onclick = () => fullSize(data, info, label);
+		e.onclick = () => fullSize(data, info, label, { texts, captions });
 	}
+	return texts.length ? el('div.overlaid', e, overlay(info, texts)) : e;
+}
+
+export const isPictured = (type) => type === T.PICTURE_TEXT || type === T.PICTURE_CAPTION || type === T.PICTURE_STICKER;
+
+// a text running down, its columns as its script has them, or up, which is
+// one running down with every letter lying, turned upside down (SPEC.md,
+// Picture-Text)
+const vertically = (e, { direction, text }) => {
+	e.classList.add('vertical', direction);
+	e.style.writingMode = direction === 'down' && columnsFromLeft(text) ? 'vertical-lr' : 'vertical-rl';
 	return e;
+};
+
+// a picture, or the button that shows it, with its captions, { place,
+// direction, align, text }, around it
+export function captioned(e, captions) {
+	if (!captions.length)
+		return e;
+	const at = (place) => captions.filter((c) => c.place === place).map((c) => {
+		const f = el('figcaption', c.text);
+		f.dir = 'auto';
+		f.dataset.place = place;
+		f.classList.add(`at-${c.align ?? 'start'}`);
+		return c.direction === 'down' || c.direction === 'up' ? vertically(f, c) : f;
+	});
+	return el('figure.captioned', ...at('above'), el('div.beside', ...at('left'), e, ...at('right')), ...at('below'));
+}
+
+// A post's parts with what belongs to each Picture: the Picture-Texts,
+// Picture-Stickers (among the texts) and Picture-Captions after it with
+// nothing else between, as [part, { texts, captions }]; one without a Picture stays a part
+function withTexts(list) {
+	const out = [];
+	let over = null;
+	for (const p of list) {
+		if (p.type === T.PICTURE_STICKER && over) {
+			over.texts.push({ x: p.x, y: p.y, size: p.size, color: p.color, shape: p.shape, turn: p.turn, mirrored: p.mirrored });
+			continue;
+		}
+		if (isPictured(p.type) && over) {
+			const text = decodeText(p.text) ?? `#${short(blake2s(p.text.body))}`;
+			if (p.type === T.PICTURE_TEXT)
+				over.texts.push({ x: p.x, y: p.y, length: p.length, color: p.color, direction: p.direction, turn: p.turn, text });
+			else
+				over.captions.push({ place: p.place, direction: p.direction, align: p.align, text });
+			continue;
+		}
+		const belongs = { texts: [], captions: [] };
+		out.push([p, belongs]);
+		over = p.type === T.PICTURE && pictureInfo(p.body) ? belongs : null;
+	}
+	return out;
+}
+
+// A picture with its texts drawn in, as a PNG, for where no Picture-Text
+// is understood: a small one is enlarged by a whole number, so the letters
+// stay readable
+const WITH_TEXT_SIDE = 1024;
+async function withText(data, info, texts) {
+	const image = await createImageBitmap(await drawable(data, info));
+	const k = Math.max(1, Math.ceil(WITH_TEXT_SIDE / Math.max(image.width, image.height)));
+	const canvas = el('canvas');
+	const size = { width: image.width * k, height: image.height * k };
+	Object.assign(canvas, size);
+	const ctx = canvas.getContext('2d');
+	ctx.imageSmoothingQuality = 'high';
+	ctx.drawImage(image, 0, 0, size.width, size.height);
+	drawTexts(ctx, size, texts);
+	const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+	return { name: `${hex(blake2s(data))}-text.png`, data: new Uint8Array(await blob.arrayBuffer()) };
 }
 
 // The picture in a dialog, with a magnifier: Fit, as large as the screen
@@ -575,12 +650,15 @@ async function drawn(data, info, label, cls, opens, plays = false) {
 const ZOOMS = [1, 2, 4, 8];
 const ZOOM_MAX = 8;
 
-async function fullSize(data, info, label) {
+async function fullSize(data, info, label, { texts = [], captions = [] } = {}) {
 	const close = el('button.small', t('app.close'));
 	const image = await drawn(data, info, label, 'picture-natural', false, true);
 	const width = image.naturalWidth || image.width || info.width, height = image.naturalHeight || image.height || info.height;
-	const frame = el('div.picture-full', image);
-	const fit = () => Math.min(ZOOM_MAX, (innerWidth - 34) / width, (innerHeight - 130) / height);
+	const frame = el('div.picture-full', texts.length ? el('div.overlaid', image, overlay(info, texts)) : image);
+	const around = captioned(frame, captions);
+	// the room the captions leave, once they are laid out
+	const taken = (side, places) => [...around.querySelectorAll('figcaption')].filter((c) => places.includes(c.dataset.place)).reduce((n, c) => n + c[side] + 8, 0);
+	const fit = () => Math.min(ZOOM_MAX, (innerWidth - 34 - taken('offsetWidth', ['left', 'right'])) / width, Math.max(80, innerHeight - 130 - taken('offsetHeight', ['above', 'below'])) / height);
 	let zoom = fit() > 1 ? 'fit' : 1;
 	const buttons = [['fit', t('picture.fit')], ...ZOOMS.map((z) => [z, t('picture.zoom', { n: z })])].map(([z, text]) => {
 		const b = el('button.small', text);
@@ -598,7 +676,7 @@ async function fullSize(data, info, label) {
 			b.setAttribute('aria-pressed', String(b.zoom === z));
 	};
 	const dialog = el('dialog.picture-dialog', el('div.row', el('span.dim', `${formatName(info)}, ${info.width}x${info.height}, ${bytes(data.length)}`), close),
-		el('div.row.zooms', ...buttons), frame);
+		el('div.row.zooms', ...buttons), around);
 	document.body.append(dialog);
 	const resized = () => zoom === 'fit' && show('fit');
 	const done = () => {
@@ -615,6 +693,8 @@ async function fullSize(data, info, label) {
 	};
 	show(zoom);
 	dialog.showModal();
+	if (captions.length)
+		show(zoom);
 	close.focus();
 }
 
@@ -804,7 +884,7 @@ function revocationNote(n, key) {
 	return '';
 }
 
-function leaf(n, key = null) {
+function leaf(n, key = null, around = {}) {
 	switch (n.type) {
 	case T.TEXT_UTF8:
 	case T.TEXT_GB18030:
@@ -831,7 +911,13 @@ function leaf(n, key = null) {
 	case T.MENTION:
 		return el('div.part', postRef(n.id, '↗ '));
 	case T.PICTURE:
-		return picture(n, n.body, 'picture', key) ?? el('div.part.dim', t('post.picture_unreadable', { size: bytes(n.body.length) }), ' ', saveButton(n, key));
+		return picture(n, n.body, 'picture', key, around) ?? el('div.part.dim', t('post.picture_unreadable', { size: bytes(n.body.length) }), ' ', saveButton(n, key));
+	case T.PICTURE_STICKER:
+		// one without its picture marks nothing
+		return '';
+	case T.PICTURE_TEXT:
+	case T.PICTURE_CAPTION:
+		return el('div.part', text(n.text));
 	case T.AVATAR:
 		if (n.ignored)
 			return el('div.part.dim', t('post.avatar_ignored', { why: avatarWhy(n.body) ?? n.ignored }));
@@ -865,7 +951,7 @@ function post(n, key) {
 		head.append(postRef(n.parent, '↩ '));
 	const e = el('div.post', head,
 		el('div.dim', when(n.timestamp * 1000), n.id ? ` · ${short(n.id)}` : ''),
-		...n.parts.map((p) => leaf(p, key)));
+		...withTexts(n.parts).map(([p, around]) => leaf(p, key, around)));
 	// where postRef() finds it
 	if (n.id) {
 		e.dataset.post = hex(n.id);

@@ -46,6 +46,7 @@ const FILES = [
 	'lang/uk.js',
 	'lang/zh-CN.js',
 	'lbt.js',
+	'overlay.js',
 	'photo.js',
 	'photo_worker.js',
 	'pictures.js',

@@ -11,7 +11,8 @@ import { listen, inputs, decodeRecording } from './receiver.js';
 import { sizes, chainParts, chainModes, compose, composeAvatar, bundled, unsent, attachment, fileName, FILES_MAX, FILES_MAX_BYTES, fill, pack, split, pick, secondsFor, airtime, needs, SECONDS_DEFAULT, SNR_DEFAULT, REDUNDANCY_DEFAULT } from './sender.js';
 import { wake, quiet, encoderFor, play, playParts, LEVEL_DEFAULT, LEVEL_MIN, TONE_DEFAULT, TONE_MIN } from './transmitter.js';
 import { PING } from './robusto.js';
-import { encodeCall, decodeText, fromCall, fromName, position as positionRecord, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, SHORT_TEXT_MAX, T } from './records.js';
+import { encodeCall, decodeText, fromCall, fromName, position as positionRecord, textUTF8, audioInfo, avatarProblem, AVATAR_MAX_BYTES, AVATAR_MIN_PIXELS, AVATAR_MAX_PIXELS, AVATAR_MAX_RATIO, STICKER_SHAPES, signed as signedRecord, payload as framePayload, encodeLength, walk, shortText, isText, pictureText, pictureCaption, pictureSticker, SHORT_TEXT_MAX, T } from './records.js';
+import { COLORS, TEXTS_MAX, PLACES_MAX, layout, sticker, nearest, overlay, isBubble, layered } from './overlay.js';
 import { smallestText } from './encodings.js';
 import { openKeys } from './keys.js';
 import { channel as lbtChannel, backoff } from './lbt.js';
@@ -2013,7 +2014,9 @@ async function draft(dry = false) {
 	const where = kind === 'topic' ? address() : { to: null };
 	if (where.why)
 		return { why: where.why };
-	const parts = attachments.map((a) => attachment(a.bytes, { type: a.type, name: a.name, voice: a.voice }));
+	// a picture's texts and captions right after it (SPEC.md, Picture-Text)
+	const parts = attachments.flatMap((a) => [attachment(a.bytes, { type: a.type, name: a.name, voice: a.voice }),
+		...(a.texts ?? []).map((x) => x.place === 'sticker' ? pictureSticker(x) : (x.place === 'over' ? pictureText : pictureCaption)({ ...x, text: smallestText(x.text) }))]);
 	const post = { kind, subject: kind === 'topic' ? $('subject').value.trim() : '', text, parent: kind === 'reply' ? replyTo : null, to: where.to, timestamp: Math.floor(Date.now() / 1000), parts, position: position && { lat: position.lat, lon: position.lon, time: position.time } };
 	const payload = compose({
 		...post,
@@ -2872,6 +2875,355 @@ async function resize(a, budget) {
 	Object.assign(a, { bytes: bytes.slice(0, budget), type: PHOTO_TYPE, name: a.original.name && photoName(a.original.name), budget });
 }
 
+const COLOR_NAMES = { white: () => t('color.white'), black: () => t('color.black'), yellow: () => t('color.yellow'), orange: () => t('color.orange'), red: () => t('color.red'), pink: () => t('color.pink'), green: () => t('color.green'), blue: () => t('color.blue'),
+	gray: () => t('color.gray'), brown: () => t('color.brown'), purple: () => t('color.purple'), cyan: () => t('color.cyan'), lime: () => t('color.lime'), maroon: () => t('color.maroon'), navy: () => t('color.navy'), peach: () => t('color.peach') };
+
+const SHAPE_NAMES = {
+	circle: () => t('sticker.circle'), arrow: () => t('sticker.arrow'), bent: () => t('sticker.bent'), loop: () => t('sticker.loop'), box: () => t('sticker.box'), cross: () => t('sticker.cross'), tick: () => t('sticker.tick'),
+	crosshair: () => t('sticker.crosshair'), underline: () => t('sticker.underline'), question: () => t('sticker.question'), exclamation: () => t('sticker.exclamation'), star: () => t('sticker.star'), heart: () => t('sticker.heart'),
+	speech: () => t('sticker.speech'), thought: () => t('sticker.thought'), shout: () => t('sticker.shout'), burst: () => t('sticker.burst'), skull: () => t('sticker.skull'), drop: () => t('sticker.drop'), vein: () => t('sticker.vein'),
+	flare: () => t('sticker.flare'), sparkles: () => t('sticker.sparkles'), fire: () => t('sticker.fire'), shake: () => t('sticker.shake'),
+	up: () => t('sticker.up'), down: () => t('sticker.down'), bulb: () => t('sticker.bulb'), broken: () => t('sticker.broken'), nose: () => t('sticker.nose'), crown: () => t('sticker.crown'), tomb: () => t('sticker.tomb'), loading: () => t('sticker.loading'), trash: () => t('sticker.trash'), sleep: () => t('sticker.sleep'), shades: () => t('sticker.shades'),
+};
+const ARROWS = ['arrow', 'bent', 'loop'];
+// red, what a new sticker has
+const STICKER_COLOR = 4;
+const TEXT_PLACES = { over: () => t('texts.over'), above: () => t('texts.above'), below: () => t('texts.below'), left: () => t('texts.left'), right: () => t('texts.right') };
+
+// What is on and around an attached picture, in a dialog: texts over it,
+// each colored and as long as its slider says, dragged to its place, which
+// catches at the middle (or moved by the arrow keys), captions beside it, both running
+// across, down or up, and stickers, shapes drawn by hand at any point, all drawn
+// as every station draws them (overlay.js, render.js). Resolves to them in
+// order, or null when cancelled: { place: 'over', x, y, length, color,
+// direction, turn, text }, { place: 'above' and so on, direction, align, text } or
+// { place: 'sticker', x, y, size, color, shape, turn, mirrored }.
+async function editTexts(a) {
+	const info = pictureInfo(a.bytes);
+	const size = { width: info.width, height: info.height };
+	// its size on the page, smaller while captions stand at its sides
+	const most = Math.min((Math.min(window.innerWidth, 560) - 50) / info.width, window.innerHeight * 0.4 / info.height);
+	let k = most;
+	const picture = await view.drawn(a.bytes, info, t('post.picture'), 'picture-natural', false);
+	const stage = view.el('div.texts-stage', picture);
+	const scale = (by) => {
+		k = by;
+		Object.assign(stage.style, { width: `${Math.max(1, Math.round(info.width * k))}px`, height: `${Math.max(1, Math.round(info.height * k))}px` });
+	};
+	scale(most);
+	stage.tabIndex = 0;
+	stage.setAttribute('aria-label', t('texts.place'));
+	const mark = view.el('div.texts-mark');
+	stage.append(mark);
+	// where new ones go: top, bottom, then the middle
+	const fresh = () => ({ place: 'over', direction: 'horizontal', turn: 0, align: 'start', x: PLACES_MAX / 2, y: [0, PLACES_MAX][texts.filter((x) => x.place === 'over').length] ?? PLACES_MAX / 2, length: 200, color: 0, text: '' });
+	const isSticker = (x) => x.place === 'sticker';
+	const blank = (x) => !isSticker(x) && !x.text.trim();
+	const texts = [];
+	// a caption has no place over the picture until it is moved there
+	texts.push(...(a.texts ?? []).map((x) => isSticker(x) ? { ...x } : { ...fresh(), ...x }));
+	if (!texts.length)
+		texts.push(fresh());
+	let now = texts[0];
+
+	const input = view.el('textarea');
+	Object.assign(input, { rows: 2, dir: 'auto' });
+	const length = view.el('input');
+	Object.assign(length, { type: 'range', min: 10, max: 255, step: 1 });
+	const choice = (options) => {
+		const s = view.el('select');
+		for (const [value, name] of options)
+			s.append(Object.assign(view.el('option', name), { value }));
+		return s;
+	};
+	const where = choice(Object.entries(TEXT_PLACES).map(([p, name]) => [p, name()]));
+	const direction = choice([['horizontal', t('texts.horizontal')], ['down', t('texts.down')], ['up', t('texts.up')]]);
+	const align = choice([['start', t('texts.at_start')], ['center', t('texts.at_center')], ['end', t('texts.at_end')]]);
+	// each shape as it is drawn, in the color picked
+	const sample = (name, color) => overlay({ width: 40, height: 40 }, [{ color, shape: name, turn: 0, mirrored: false,
+		...isBubble({ shape: name }) ? { x: 60, y: 210, size: 9 } : ARROWS.includes(name) ? { x: 128, y: 30, size: 11 } : { x: 128, y: 128, size: 12 } }]);
+	let sampled = null;
+	const shapes = STICKER_SHAPES.map((name) => {
+		const b = view.el('button.shape');
+		b.title = SHAPE_NAMES[name]();
+		b.setAttribute('aria-label', b.title);
+		b.onclick = () => {
+			now.shape = name;
+			// a bubble is black on white and sunglasses are black until told
+			// otherwise
+			if ((isBubble(now) || name === 'shades') && now.color === STICKER_COLOR)
+				now.color = 1;
+			show();
+		};
+		return b;
+	});
+	// upright in the middle, half a turn to either side
+	const turn = view.el('input');
+	Object.assign(turn, { type: 'range', min: -128, max: 128, step: 1 });
+	const turnValue = view.el('span.photo-bytes');
+	const mirrored = view.el('input');
+	mirrored.type = 'checkbox';
+	const radius = view.el('input');
+	Object.assign(radius, { type: 'range', min: 0, max: 15, step: 1 });
+	const swatches = COLORS.map((c, i) => {
+		const b = view.el('button.swatch');
+		b.style.background = c.fill;
+		b.setAttribute('aria-label', COLOR_NAMES[c.name]());
+		b.title = COLOR_NAMES[c.name]();
+		b.onclick = () => {
+			now.color = i;
+			show();
+		};
+		return b;
+	});
+	const note = view.el('p.warn');
+	const add = view.el('button.small', t('texts.add'));
+	const addSticker = view.el('button.small', t('sticker.add'));
+	const remove = view.el('button.small', t('app.remove'));
+	const cancel = view.el('button', t('app.cancel'));
+	const done = view.el('button.primary', t('texts.done'));
+
+	const field = (name, e) => view.el('label.field', `${name} `, e);
+	const textField = field(t('texts.text'), input);
+	const lengthField = field(t('size.label'), length), radiusField = field(t('size.label'), radius);
+	const alignField = field(t('texts.align'), align);
+	const textHow = view.el('div.texts-how', field(t('texts.where'), where), field(t('texts.direction'), direction), alignField);
+	const shapeList = view.el('div.swatches.shapes', ...shapes);
+	const turnField = view.el('div.texts-turn', view.el('div.row.photo-row', view.el('label.field.inline', `${t('texts.turn')} `, turn), turnValue));
+	const mirroredField = view.el('label.check', mirrored, ` ${t('sticker.mirrored')}`);
+	const colors = view.el('div.swatches', ...swatches);
+	// the picture with its captions around it
+	const around = view.el('div.texts-around');
+	let arranged = null;
+	const arrange = () => {
+		const captions = texts.filter((x) => x.place in TEXT_PLACES && x.place !== 'over' && !blank(x));
+		const as = JSON.stringify(captions.map((x) => [x.place, x.direction, x.align, x.text]));
+		if (as === arranged)
+			return;
+		arranged = as;
+		around.replaceChildren(view.captioned(stage, captions));
+		scale(most);
+		const beside = [...around.querySelectorAll('.beside > figcaption')].reduce((n, f) => n + f.offsetWidth + 8, 0);
+		if (beside)
+			scale(Math.min(most, Math.max(80, around.clientWidth - beside) / info.width));
+		// tapping a caption picks it
+		for (const place of Object.keys(TEXT_PLACES))
+			[...around.querySelectorAll(`figcaption[data-place=${place}]`)].forEach((f, i) => {
+				f.onclick = () => pick(captions.filter((x) => x.place === place)[i]);
+			});
+	};
+	// an empty one left behind could never be reached again
+	const pick = (x) => {
+		if (x === now)
+			return;
+		if (blank(now))
+			texts.splice(texts.indexOf(now), 1);
+		now = x;
+		show();
+	};
+	// the box of one on the picture, or null
+	const boxOf = (x) => {
+		if (isSticker(x)) {
+			const m = sticker(size, x);
+			return { ...m.box, x: m.x, y: m.y };
+		}
+		const at = x.place === 'over' && layout(size, x);
+		return at ? { left: at.x - at.width / 2, top: at.y - at.height / 2, width: at.width, height: at.height, x: at.x, y: at.y } : null;
+	};
+
+	let drawnNow = null;
+	const show = () => {
+		const over = now.place === 'over', marking = isSticker(now);
+		arrange();
+		const e = overlay(size, texts.filter((x) => x.place === 'over' || isSticker(x)));
+		drawnNow ? drawnNow.replaceWith(e) : picture.after(e);
+		drawnNow = e;
+		const at = boxOf(now);
+		mark.hidden = !at;
+		if (at)
+			Object.assign(mark.style, { left: `${at.left * k}px`, top: `${at.top * k}px`, width: `${at.width * k}px`, height: `${at.height * k}px` });
+		if (marking) {
+			radius.value = now.size;
+			mirrored.checked = now.mirrored;
+			shapes.forEach((b, i) => {
+				b.setAttribute('aria-pressed', String(STICKER_SHAPES[i] === now.shape));
+				if (sampled !== now.color)
+					b.replaceChildren(sample(STICKER_SHAPES[i], now.color));
+			});
+			sampled = now.color;
+		} else {
+			if (input.value !== now.text)
+				input.value = now.text;
+			length.value = now.length;
+			where.value = now.place;
+			direction.value = now.direction;
+			align.value = now.align;
+		}
+		textField.hidden = textHow.hidden = marking;
+		if (over || marking) {
+			// both ends are half a turn: it stays at the one it is at
+			if ((Number(turn.value) + 256 & 255) !== now.turn)
+				turn.value = now.turn > 127 ? now.turn - 256 : now.turn;
+			turnValue.textContent = `${Math.round(Number(turn.value) * 360 / 256)}°`;
+			turn.setAttribute('aria-valuetext', turnValue.textContent);
+		}
+		turnField.hidden = !over && !marking;
+		mirroredField.hidden = shapeList.hidden = !marking;
+		lengthField.hidden = !over;
+		colors.hidden = !over && !marking;
+		alignField.hidden = over;
+		radiusField.hidden = !marking;
+		swatches.forEach((b, i) => b.setAttribute('aria-pressed', String(i === now.color)));
+		const long = texts.filter((x) => x.place === 'over').map((x) => smallestText(x.text)).find((r) => !shortText(r));
+		note.textContent = long ? t('texts.too_long', { max: SHORT_TEXT_MAX }) : '';
+		done.disabled = !!long;
+		add.disabled = texts.length >= TEXTS_MAX || texts.some(blank);
+		addSticker.disabled = texts.length >= TEXTS_MAX && !blank(now);
+		remove.disabled = texts.length === 1 && blank(now);
+	};
+	// a text within a few pixels of the middle is in the middle
+	const caught = (v, own, all) => Math.abs(v - all / 2) * k < 6 ? PLACES_MAX / 2 : nearest(v, own, all);
+	// its centre to a point of the picture
+	const place = (x, y) => {
+		const at = boxOf(now);
+		if (!at)
+			return;
+		const fine = (v, all) => Math.min(255, Math.max(0, Math.round(v / all * 255)));
+		Object.assign(now, isSticker(now) ? { x: fine(x, size.width), y: fine(y, size.height) }
+			: { x: caught(x, at.width, size.width), y: caught(y, at.height, size.height) });
+		show();
+	};
+	input.oninput = () => {
+		now.text = input.value;
+		show();
+	};
+	length.oninput = () => {
+		now.length = Number(length.value);
+		show();
+	};
+	where.onchange = () => {
+		now.place = where.value;
+		show();
+	};
+	direction.onchange = () => {
+		now.direction = direction.value;
+		show();
+	};
+	align.onchange = () => {
+		now.align = align.value;
+		show();
+	};
+	// dragged, it catches at every eighth; the arrow keys take every step
+	let turning = false;
+	turn.onpointerdown = () => {
+		turning = true;
+	};
+	turn.onpointerup = turn.onpointercancel = () => {
+		turning = false;
+	};
+	turn.oninput = () => {
+		const v = Number(turn.value), eighth = Math.round(v / 32) * 32;
+		if (turning && Math.abs(v - eighth) <= 3)
+			turn.value = eighth;
+		now.turn = Number(turn.value) + 256 & 255;
+		show();
+	};
+	mirrored.onchange = () => {
+		now.mirrored = mirrored.checked;
+		show();
+	};
+	radius.oninput = () => {
+		now.size = Number(radius.value);
+		show();
+	};
+	addSticker.onclick = () => {
+		const m = { place: 'sticker', x: 128, y: 128, size: 6, color: STICKER_COLOR, shape: 'arrow', turn: 0, mirrored: false };
+		texts.push(m);
+		pick(m);
+		stage.focus();
+	};
+	add.onclick = () => {
+		now = fresh();
+		texts.push(now);
+		show();
+		input.focus();
+	};
+	remove.onclick = () => {
+		texts.splice(texts.indexOf(now), 1);
+		if (!texts.length)
+			texts.push(fresh());
+		now = texts.at(-1);
+		show();
+	};
+	let grabbed = null;
+	stage.onpointerdown = (e) => {
+		const r = stage.getBoundingClientRect();
+		const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
+		// the topmost one under the finger, otherwise the one picked before
+		const hit = layered(texts).findLast((o) => {
+			const at = boxOf(o);
+			// a small one is still to be caught by a finger
+			const more = at ? Math.max(0, 16 / k - Math.min(at.width, at.height) / 2) : 0;
+			return at && x >= at.left - more && x <= at.left + at.width + more && y >= at.top - more && y <= at.top + at.height + more;
+		});
+		if (hit)
+			pick(hit);
+		const at = boxOf(now);
+		if (!at)
+			return;
+		grabbed = { px: e.clientX, py: e.clientY, x: at.x, y: at.y };
+		stage.setPointerCapture(e.pointerId);
+	};
+	stage.onpointermove = (e) => {
+		if (grabbed)
+			place(grabbed.x + (e.clientX - grabbed.px) / k, grabbed.y + (e.clientY - grabbed.py) / k);
+	};
+	stage.onpointerup = stage.onpointercancel = () => {
+		grabbed = null;
+	};
+	stage.onkeydown = (e) => {
+		const step = boxOf(now) && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+		if (!step)
+			return;
+		e.preventDefault();
+		const most = isSticker(now) ? 255 : PLACES_MAX;
+		// by two, never past the middle without stopping there
+		const moved = (v, by) => {
+			const to = Math.min(most, Math.max(0, v + 2 * by)), middle = PLACES_MAX / 2;
+			return !isSticker(now) && (v - middle) * (to - middle) < 0 ? middle : to;
+		};
+		now.x = moved(now.x, step[0]);
+		now.y = moved(now.y, step[1]);
+		show();
+	};
+	const dialog = view.el('dialog.picture-dialog.texts-dialog', around,
+		view.el('p.dim', t('texts.about')),
+		textField, textHow, shapeList, turnField, mirroredField, lengthField, radiusField, colors,
+		note,
+		view.el('div.row', add, addSticker, remove),
+		view.el('div.row', cancel, done));
+	document.body.append(dialog);
+	show();
+	return new Promise((resolve) => {
+		let result = null;
+		cancel.onclick = () => dialog.close();
+		done.onclick = () => {
+			result = texts.filter((x) => !blank(x)).map(({ align, x, y, length, color, turn, ...rest }) => rest.place === 'over' ? { ...rest, x, y, length, color, turn }
+				: rest.place === 'sticker' ? { ...rest, x, y, color, turn } : { ...rest, align });
+			dialog.close();
+		};
+		dialog.onclose = () => {
+			dialog.remove();
+			resolve(result);
+		};
+		dialog.showModal();
+		// captions have a width only now
+		arranged = null;
+		show();
+		input.focus();
+	});
+}
+
 function showAttachments() {
 	const total = attachments.reduce((n, a) => n + a.bytes.length, 0);
 	$('attachments').replaceChildren(...attachments.map((a) => {
@@ -2883,6 +3235,26 @@ function showAttachments() {
 		const what = view.el('span.what', describeFile(a));
 		const listen = a.voice ? voiceListen(a) : null;
 		const box = view.el('div.attachment', what, photoPicker(a, what) ?? '', bitratePicker(a, what, listen) ?? '');
+		const buttons = [];
+		if (!a.voice && pictureInfo(a.bytes)) {
+			if (a.texts?.length)
+				box.append(typedText('div.picture-texts', a.texts.map((x) => x.place === 'sticker' ? '◎' : x.text).join('\n')));
+			const write = view.el('button.small', t('texts.open'));
+			write.onclick = async () => {
+				write.disabled = true;
+				try {
+					const texts = await editTexts(a);
+					if (texts) {
+						a.texts = texts;
+						showAttachments();
+					}
+				} catch (err) {
+					$('attach-info').textContent = t('post.cant_show', { what: t('post.picture') });
+				}
+				write.disabled = false;
+			};
+			buttons.push(write);
+		}
 		// only a MIME escape carries a name, which costs its bytes
 		if (!a.voice && !pictureInfo(a.bytes) && !audioInfo(a.bytes)) {
 			const input = view.el('input');
@@ -2897,7 +3269,7 @@ function showAttachments() {
 			};
 			box.append(view.el('label.field', `${t('file.name')} `, input));
 		}
-		box.append(view.el('div.row', ...(listen ? [listen.element] : []), remove));
+		box.append(view.el('div.row', ...(listen ? [listen.element] : []), ...buttons, remove));
 		return box;
 	}));
 	$('attach-info').textContent = attachments.length ? t('file.count', { count: attachments.length, n: FILES_MAX, size: view.bytes(total), most: view.bytes(FILES_MAX_BYTES) }) : '';
@@ -4275,7 +4647,7 @@ async function showOutbox() {
 				p.kind === 'topic' ? typedText('strong', p.subject) : view.postRef(p.parent, `↩ ${t('outbox.reply_to')} `),
 				view.el('span.dim', ...where, t('outbox.collected_at', { when: view.when(p.collected) })),
 				p.text ? typedText('p.outbox-text', p.text.length > 300 ? `${p.text.slice(0, 300)} …` : p.text) : '',
-				p.parts?.length ? view.el('span.dim', t('outbox.files', { n: p.parts.length, size: view.bytes(p.parts.reduce((n, x) => n + fromBase64(x).length, 0)) })) : '',
+				p.parts?.length ? view.el('span.dim', t('outbox.files', { n: p.parts.filter((x) => !view.isPictured(fromBase64(x.slice(0, 4))[0])).length, size: view.bytes(p.parts.reduce((n, x) => n + fromBase64(x).length, 0)) })) : '',
 				p.position ? view.el('span.dim', `📍 ${degrees(p.position.lat)}, ${degrees(p.position.lon)}`) : '',
 				hasReplies ? view.el('span.dim', t('outbox.has_replies')) : '',
 				view.el('div.row', answer, remove));
@@ -4603,7 +4975,7 @@ const setDrafts = (list) => store.putData('drafts', { drafts: list });
 
 // the form as a draft, without when it was saved
 function formDraft() {
-	const file = (a) => ({ bytes: toBase64(a.bytes), type: a.type, name: a.name, budget: a.budget, voice: a.voice, seconds: a.seconds,
+	const file = (a) => ({ bytes: toBase64(a.bytes), type: a.type, name: a.name, budget: a.budget, voice: a.voice, seconds: a.seconds, texts: a.texts,
 		original: a.budget ? { bytes: toBase64(a.original.bytes), type: a.original.type, name: a.original.name } : null });
 	return {
 		kind, signer: $('signer').value,
@@ -4650,7 +5022,7 @@ async function openDraft(d) {
 	const file = (x) => {
 		const now = { bytes: fromBase64(x.bytes), type: x.type, name: x.name };
 		const original = x.original ? { bytes: fromBase64(x.original.bytes), type: x.original.type, name: x.original.name } : now;
-		return { ...now, original, budget: x.budget, voice: x.voice === true ? 1 : x.voice, seconds: x.seconds };
+		return { ...now, original, budget: x.budget, voice: x.voice === true ? 1 : x.voice, seconds: x.seconds, texts: x.texts };
 	};
 	clearForm();
 	if ([...$('signer').options].some((o) => o.value === d.signer))

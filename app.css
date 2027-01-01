@@ -341,6 +341,64 @@ button.trust { flex: none; }
 .picture-natural { display: block; max-width: none; max-height: none; }
 .picture-dialog .zooms { justify-content: flex-start; gap: 4px; }
 .picture-dialog .zooms button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+/* text over a picture (overlay.js), at any size the picture is drawn */
+.overlaid { position: relative; width: fit-content; max-width: 100%; margin-bottom: 4px; }
+.overlaid > :not(svg) { display: block; }
+.overlaid > svg, .texts-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.picture-full .overlaid { max-width: none; margin: 0; }
+/* captions beside a picture, or beside the button that shows it */
+.captioned { margin: 0 0 4px; width: fit-content; min-width: min(100%, 12em); max-width: 100%; }
+.captioned .at-center { text-align: center; }
+.captioned .at-end { text-align: end; }
+.captioned .beside { display: flex; align-items: center; gap: 8px; }
+.captioned .beside > :not(figcaption) { flex: 0 1 auto; min-width: 0; }
+/* as wide as the picture, never making it wider, so it aligns to it */
+.captioned figcaption { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; width: 0; min-width: 100%; }
+.captioned .beside > figcaption { flex: 0 1 auto; width: auto; min-width: 5em; max-width: 45%; margin: 0; }
+.captioned figcaption.vertical { flex: none; width: auto; min-width: 0; max-width: 100%; max-height: 320px; text-orientation: mixed; }
+.captioned figcaption.up { transform: rotate(180deg); text-orientation: sideways; }
+.captioned > figcaption.vertical { width: fit-content; }
+.captioned > figcaption.vertical { margin: 4px 0; }
+.captioned > figcaption.vertical.at-center { margin-left: auto; margin-right: auto; }
+.captioned > figcaption.vertical.at-end { margin-left: auto; }
+/* one beside the picture starts, is centred or ends with it; what runs up
+   starts below */
+.captioned .beside > figcaption.vertical.at-center { align-self: center; }
+.captioned .beside > figcaption.down.at-start, .captioned .beside > figcaption.up.at-end { align-self: flex-start; }
+.captioned .beside > figcaption.down.at-end, .captioned .beside > figcaption.up.at-start { align-self: flex-end; }
+.captioned .overlaid { margin: 0; }
+/* its editor: dragging moves the text, never the page */
+.texts-stage { position: relative; overflow: hidden; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: move; }
+.texts-stage > :first-child { display: block; width: 100%; height: 100%; pointer-events: none; }
+.texts-mark { position: absolute; box-sizing: border-box; border: 1px dashed var(--card); outline: 1px dashed var(--fg); pointer-events: none; }
+.texts-mark[hidden] { display: none; }
+.texts-dialog { width: min(560px, calc(100vw - 16px)); box-sizing: border-box; overflow-x: hidden; }
+.texts-around .captioned { margin: 0 auto; }
+.texts-around .beside { justify-content: center; }
+.texts-around .beside > .texts-stage { flex: none; margin: 0; }
+.texts-around .beside > figcaption:not(.vertical) { flex: none; width: max-content; min-width: 0; max-width: 30%; }
+.texts-around figcaption { cursor: pointer; }
+.texts-how { display: flex; gap: 8px; }
+.texts-how .field { flex: 1; min-width: 0; }
+.texts-how select { width: 100%; }
+.texts-dialog .field[hidden], .texts-dialog .check[hidden], .texts-how[hidden], .texts-turn[hidden], .swatches[hidden] { display: none; }
+.texts-dialog textarea { min-height: 64px; }
+.texts-dialog p { margin: 8px 0; }
+.texts-dialog p:empty { display: none; }
+.texts-dialog input[type=range] { accent-color: var(--accent); width: 100%; min-height: 32px; }
+.texts-dialog .row { justify-content: flex-end; margin: 8px 0 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.swatch { width: 36px; height: 36px; min-height: 0; padding: 0; border: 1px solid var(--dim); border-radius: 50%; }
+.swatch[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* three rows and a half, so it shows that there are more */
+.shapes { gap: 4px; max-height: 158px; overflow-y: auto; padding: 3px; margin: 5px -3px; }
+.shape { position: relative; width: 40px; height: 40px; min-height: 0; padding: 0; }
+.shape > svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.shape[aria-pressed=true] { border-color: var(--accent); outline: 2px solid var(--accent); }
+.texts-turn .row { margin: 0; }
+.texts-turn .photo-bytes { padding-bottom: 6px; }
+.texts-how .check { flex: 1; align-self: flex-end; align-items: center; min-height: 44px; margin: 0; }
+.picture-texts { white-space: pre-line; overflow-wrap: anywhere; font-weight: 600; }
 /* the avatar cropper: dragging moves the square, never the page */
 .crop-area { position: relative; overflow: hidden; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: move; }
 .crop-area canvas { display: block; }

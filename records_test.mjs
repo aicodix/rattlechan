@@ -276,7 +276,7 @@ check('Request-Root is 19 or 35 bytes', R.requestRoot(1, fill(16, 0)).length + '
 	check('weather post size: no lengths', p[0].parts.reduce((n, x) => n + x.raw.length, 0), 3 + 3 + 5 + 5 + 3 + 5);
 	malformed('two altitudes', R.payload([R.reply(ts, parentId, R.altitude(1), R.altitude(2))]));
 	// unknown fixed-size types are skipped by the size of their block
-	for (const [type, size] of [[0x80, 1], [0x8F, 2], [0x97, 4], [0x98, 6], [0xA7, 8], [0xAF, 12], [0xB0, 16], [0xBF, 32]]) {
+	for (const [type, size] of [[0x80, 1], [0x8F, 2], [0x97, 4], [0x99, 6], [0xA7, 8], [0xAF, 12], [0xB0, 16], [0xBF, 32]]) {
 		p = parses(`unknown fixed type 0x${type.toString(16)}`, R.payload([Uint8Array.of(type, ...fill(size, 7)), R.textUTF8('after')]));
 		check(`unknown fixed type 0x${type.toString(16)}: ${size} bytes, then the text`, p.length === 2 && p[0].unknown && p[1].type, T.TEXT_UTF8);
 	}
@@ -662,6 +662,54 @@ check('Request-Root is 19 or 35 bytes', R.requestRoot(1, fill(16, 0)).length + '
 	check('parse: small avatar kept as a record', small[0].type, R.T.AVATAR);
 	check('parse: small avatar ignored', small[0].ignored, '64x64, 4096 pixels, not from 16384 to 262144');
 	check('parse: good avatar not ignored', R.parse(R.payload([R.avatar(vp8(200, 200))]))[0].ignored, null);
+}
+
+// ------------------------------------------------------- Picture-Text
+{
+	const pic = R.picture(Uint8Array.of(0x89, 0x50));
+	const inPost = (...parts) => R.parse(R.topic(1, 's', ...parts))[0];
+	const n = inPost(pic, R.pictureText({ x: 127, y: 254, length: 200, color: 2, turn: 240, text: 'Hallo\n你好' }), R.textUTF8('the text')).parts;
+	check('Picture-Text: its type', n[1].type, 0x55);
+	check('Picture-Text: place, length, color and direction', [n[1].x, n[1].y, n[1].length, n[1].color, n[1].direction, n[1].turn].join(), '127,254,200,2,horizontal,240');
+	check('Picture-Text: its text', R.decodeText(n[1].text), 'Hallo\n你好');
+	check('Picture-Text: beside the post\'s own text', n[2].type, R.T.TEXT_UTF8);
+	const raw = (...b) => Uint8Array.of(0x55, b.length, ...b);
+	const fails = (bytes) => {
+		try {
+			inPost(pic, bytes);
+			return false;
+		} catch (e) {
+			return e instanceof R.MalformedError;
+		}
+	};
+	check('Picture-Text: reserved bits and direction', inPost(raw(1, 2, 3, 0xFB, 9, 0x40, 1, 65)).parts.map((x) => `${x.color} ${x.direction}`).join(), '11 horizontal');
+	for (const direction of R.TEXT_DIRECTIONS)
+		check(`Picture-Text: ${direction}`, inPost(pic, R.pictureText({ x: 1, y: 2, length: 3, color: 15, direction, text: 'a' })).parts.slice(1).map((x) => `${x.direction} ${x.color}`).join(), `${direction} 15`);
+	for (const place of ['below', 'above', 'left', 'right'])
+		for (const direction of R.TEXT_DIRECTIONS) {
+			const c = inPost(pic, R.pictureCaption({ place, direction, text: 'a caption' })).parts[1];
+			check(`Picture-Caption: ${place}, ${direction}`, `${c.type === 0x56} ${c.place} ${c.direction} ${R.decodeText(c.text)}`, `true ${place} ${direction} a caption`);
+		}
+	for (const align of ['start', 'center', 'end'])
+		check(`Picture-Caption: ${align}`, inPost(pic, R.pictureCaption({ align, text: 'a' })).parts[1].align, align);
+	check('Picture-Text: a place of 255 is 254', inPost(raw(0xFF, 0xFF, 3, 0, 9, 0x40, 1, 65)).parts.map((x) => `${x.x} ${x.y}`).join(), '254 254');
+	const m = inPost(pic, R.pictureSticker({ x: 10, y: 250, size: 15, color: 14, shape: 'bent', turn: 200, mirrored: true }), R.pictureSticker({ x: 0, y: 0 })).parts;
+	check('Picture-Sticker: seven bytes with its type', m[1].raw.length, 7);
+	check('Picture-Sticker: all of it', [m[1].type, m[1].x, m[1].y, m[1].size, m[1].color, m[1].shape, m[1].turn, m[1].mirrored].join(), '152,10,250,15,14,bent,200,true');
+	check('Picture-Sticker: a circle by default', m[2].shape, 'circle');
+	check('Picture-Sticker: every shape comes back', R.STICKER_SHAPES.every((shape) => inPost(pic, R.pictureSticker({ x: 1, y: 1, shape })).parts[1].shape === shape), true);
+	check('Picture-Sticker: reserved shape and bits', inPost(Uint8Array.of(0x98, 1, 2, 0xFF, 0xF3, 0x01, 0xFF)).parts.map((x) => `${x.size} ${x.shape} ${x.color}`).join(), '3 circle 1');
+	check('Picture-Caption: may be long', inPost(pic, R.pictureCaption({ text: 'a'.repeat(1000) })).parts[1].text.body.length, 1000);
+	check('Picture-Caption: reserved bits ignored', inPost(Uint8Array.of(0x56, 4, 0xFA, 0x40, 1, 65)).parts.map((x) => `${x.place} ${x.align}`).join(), 'left start');
+	check('Picture-Caption: no text', fails(Uint8Array.of(0x56, 1, 0)), true);
+	check('Picture-Caption: more after the text', fails(Uint8Array.of(0x56, 5, 0, 0x40, 1, 65, 0)), true);
+	check('Picture-Text: no text', fails(raw(1, 2, 3, 0, 9)), true);
+	check('Picture-Text: not a text record', fails(raw(1, 2, 3, 0, 9, 0x50, 1, 65)), true);
+	check('Picture-Text: text past its end', fails(raw(1, 2, 3, 0, 9, 0x40, 2, 65)), true);
+	check('Picture-Text: more after the text', fails(raw(1, 2, 3, 0, 9, 0x40, 1, 65, 0)), true);
+	check('Picture-Text: bad UTF-8', fails(raw(1, 2, 3, 0, 9, 0x40, 1, 0xFF)), true);
+	const long = R.textUTF8('a'.repeat(255));
+	check('Picture-Text: too long', fails(R.record ? R.record(0x55, [1, 2, 3, 0, 9], long) : Uint8Array.of(0x55, 255, 263 - 255, 0, 0, 1, 2, 3, 0, 9, ...long)), true);
 }
 
 console.log(failed ? `${failed} of ${checks} checks failed` : `all ${checks} checks passed`);
