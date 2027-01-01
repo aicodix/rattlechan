@@ -2799,7 +2799,9 @@ function photoPicker(a, what) {
 	canvas.hidden = true;
 	canvas.setAttribute('role', 'img');
 	canvas.setAttribute('aria-label', t('size.preview'));
-	const box = view.el('div.photo-picker', view.el('div.row.photo-row', view.el('label.field.inline', `${t('size.label')} `, slider), value), canvas, quality);
+	// with its texts, stickers and captions, as stations will see it
+	const dressed = a.texts?.length ? dress(canvas, a) : null;
+	const box = view.el('div.photo-picker', view.el('div.row.photo-row', view.el('label.field.inline', `${t('size.label')} `, slider), value), dressed?.element ?? canvas, quality);
 	let original = null;
 	if (!a.heic) {
 		original = view.el('input');
@@ -2818,7 +2820,10 @@ function photoPicker(a, what) {
 		slider.setAttribute('aria-valuetext', value.textContent);
 	};
 	const shown = photoPreview(canvas, quality);
-	const preview = () => asPhoto() ? shown.show(c, budget()) : shown.hide();
+	const preview = () => {
+		asPhoto() ? shown.show(c, budget()) : shown.hide();
+		dressed?.original(!asPhoto());
+	};
 	const change = async (b) => {
 		if (b)
 			remember('photo-budget', b);
@@ -2856,6 +2861,43 @@ function photoPicker(a, what) {
 		quality.textContent = t('size.cant', { why: err.message });
 	});
 	return box;
+}
+
+// what is read on and around an attached picture, for its label
+const textsRead = (a) => a.texts.filter((x) => x.place !== 'sticker').map((x) => x.text).join(', ');
+
+// The preview canvas of an attached picture with what is on and around it,
+// drawn as every station draws it: { element, original(on) }, which shows
+// the picture as it is in the canvas's place, drawn when first asked.
+function dress(canvas, a) {
+	const info = pictureInfo(a.bytes);
+	const over = a.texts.filter((x) => x.place === 'over' || x.place === 'sticker');
+	const captions = a.texts.filter((x) => x.place !== 'over' && x.place !== 'sticker');
+	const frame = view.el('div.overlaid', canvas, overlay(info, over));
+	const element = view.captioned(frame, captions);
+	// no wider than the picture, its captions beside it aside
+	const most = `${photoSize(info.width, info.height)[0]}px`;
+	frame.style.maxWidth = most;
+	if (!captions.some((x) => x.place === 'left' || x.place === 'right'))
+		element.style.maxWidth = most;
+	const read = textsRead(a);
+	if (read)
+		canvas.setAttribute('aria-label', `${t('size.preview')}: ${read}`);
+	let image = null, wanted = false;
+	return {
+		element,
+		original(on) {
+			wanted = on;
+			if (on && !image)
+				image = view.drawn(a.original.bytes, pictureInfo(a.original.bytes), canvas.getAttribute('aria-label'), 'photo-preview', false).then((e) => {
+					canvas.after(e);
+					e.hidden = !wanted;
+					return e;
+				}, () => null);
+			else
+				image?.then((e) => e && (e.hidden = !wanted));
+		},
+	};
 }
 
 // whether a picture has no more pixels than a photo is made of
@@ -3257,11 +3299,19 @@ function showAttachments() {
 		};
 		const what = view.el('span.what', describeFile(a));
 		const listen = a.voice ? voiceListen(a) : null;
-		const box = view.el('div.attachment', what, photoPicker(a, what) ?? '', bitratePicker(a, what, listen) ?? '');
+		const picker = photoPicker(a, what);
+		const box = view.el('div.attachment', what, picker ?? '', bitratePicker(a, what, listen) ?? '');
 		const buttons = [];
 		if (!a.voice && pictureInfo(a.bytes)) {
-			if (a.texts?.length)
-				box.append(typedText('div.picture-texts', a.texts.map((x) => x.place === 'sticker' ? '◎' : x.text).join('\n')));
+			// one that moves has no size to pick, so no preview of its own
+			if (a.texts?.length && !picker) {
+				const shown = view.el('div.part');
+				box.append(shown);
+				const texts = a.texts.filter((x) => x.place === 'over' || x.place === 'sticker'), captions = a.texts.filter((x) => !texts.includes(x));
+				const read = textsRead(a);
+				view.drawn(a.bytes, pictureInfo(a.bytes), read ? `${t('size.preview')}: ${read}` : t('size.preview'), 'picture', false, false, { texts })
+					.then((e) => shown.append(view.captioned(e, captions)), () => shown.append(typedText('div.picture-texts', textsRead(a))));
+			}
 			const write = view.el('button.small', t('texts.open'));
 			write.onclick = async () => {
 				write.disabled = true;

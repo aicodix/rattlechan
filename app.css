@@ -459,6 +459,11 @@ a { color: var(--accent); }
 .photo-bytes.voice-bits { width: 9.5em; }
 .photo-preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
 .photo-preview[hidden] { display: none; }
+/* with text and stickers over it and captions around it */
+.photo-picker .overlaid { width: 100%; }
+.photo-picker .captioned { width: 100%; }
+.photo-picker .overlaid > .photo-preview { box-sizing: border-box; }
+.overlaid > .photo-preview[hidden] { display: none; }
 #attach-info:empty { display: none; }
 #outbox-groups { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
 #outbox-groups .key-card { margin: 0; }
