@@ -135,7 +135,7 @@ for (const direction of ['down', 'up'])
 	check('sticker: by hand, so another place looks different', m({ shape: 'circle' }).box.width !== m({ shape: 'circle', x: 52 }).box.width, true);
 	for (const shape of STICKER_SHAPES) {
 		const s = m({ shape });
-		check(`sticker: ${shape} is a path`, /^M[-\dMCZ. ]+$/.test(s.path), true);
+		check(`sticker: ${shape} is ${shape === 'flare' ? 'light' : 'a path'}`, shape === 'flare' ? s.light.length > 0 : /^M[-\dMCZ. ]+$/.test(s.path), true);
 		const [x, y] = middle(s.box);
 		if (['speech', 'thought', 'shout'].includes(shape)) {
 			check(`sticker: ${shape} is filled and closed`, s.inside === s.path && s.path.endsWith('Z'), true);
@@ -151,8 +151,12 @@ for (const direction of ['down', 'up'])
 	check('sticker: a skull is filled, its eyes drawn on it', m({ shape: 'skull' }).inside.endsWith('Z') && m({ shape: 'skull' }).path.length > m({ shape: 'skull' }).inside.length, true);
 	check('sticker: an arrow has no inside', a.inside, '');
 	check('sticker: a red nose is red all over but its gleam', [m({ shape: 'nose' }).filling, m({ shape: 'nose' }).shine.startsWith('M')].join(), '#e01020,true');
-	check('sticker: a flare is filled with its own color, white too', [2, 0].map((color) => m({ shape: 'flare', color }).filling).join(), [2, 0].map((color) => m({ shape: 'flare', color }).fill).join());
-	check('sticker: only a flare has no halo', STICKER_SHAPES.filter((shape) => !m({ shape }).edge).join(), 'flare');
+	const light = (o) => m({ shape: 'flare', ...o });
+	check('flare: white in the middle, its own color around it', [light({ color: 4 }).light.at(-1).stops[0].join(), light({ color: 4 }).light[0].stops[0][1]].join(), '0,#ffffff,1,#e01020');
+	check('flare: every part fades to nothing', light({}).light.every((e) => e.stops[0][2] > 0 && e.stops.at(-1)[2] === 0 && e.stops.every((s, i, all) => !i || s[2] <= all[i - 1][2])), true);
+	const lying = light({ turn: 0 }).box, standing = light({ turn: 64 }).box;
+	check('flare: turned, its box stands', near(lying.width, standing.height) && near(lying.height, standing.width) && lying.width > lying.height, true);
+	check('flare: three sizes long', near(light({ size: 15, turn: 0 }).box.width, 3 * 255), true);
 	check('sticker: a broken heart is red all over', m({ shape: 'broken' }).filling, m({ shape: 'broken' }).fill);
 	check('sticker: black shades are black all over', m({ shape: 'shades', color: 1 }).filling, '#000000');
 	check('sticker: a thumb down is one up, upside down', middle(m({ shape: 'up' }).box)[0] > 0 && Math.abs(m({ shape: 'up' }).box.height - m({ shape: 'down' }).box.height) < 6, true);

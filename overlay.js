@@ -287,11 +287,6 @@ const FILLED = {
 		closed: [corners([[-0.3, -0.22], [0.3, -0.23], [0.24, 0.49], [-0.23, 0.5], [-0.3, -0.22]]), corners([[-0.38, -0.34], [0.38, -0.36], [0.39, -0.24], [-0.38, -0.23], [-0.38, -0.34]])],
 		open: [[[-0.12, -0.35], [-0.1, -0.48], [0.1, -0.49], [0.12, -0.36]], [[-0.14, -0.1], [-0.11, 0.37]], [[0.01, -0.1], [0, 0.38]], [[0.15, -0.11], [0.12, 0.37]]],
 	},
-	flare: {
-		// far longer than any other
-		closed: [twinkle(0, 0, 1.5, 0.3)],
-		open: [[[0.15, -0.13], [0.25, -0.24]], [[0.16, 0.12], [0.24, 0.22]], [[-0.15, 0.13], [-0.26, 0.23]], [[-0.16, -0.12], [-0.24, -0.23]]],
-	},
 	sparkles: { closed: [twinkle(-0.13, 0.08, 0.34, 0.42), twinkle(0.32, -0.28, 0.17, 0.22), twinkle(0.35, 0.3, 0.12, 0.15)] },
 	fire: {
 		closed: [[[[-0.02, -0.5], [0.02, -0.3], [0.17, -0.13], [0.23, -0.02]], [[0.23, -0.02], [0.27, -0.1], [0.27, -0.2]], [[0.27, -0.2], [0.38, 0.02], [0.37, 0.25], [0.22, 0.45], [0, 0.5], [-0.23, 0.44], [-0.37, 0.23], [-0.34, 0], [-0.24, -0.16]],
@@ -325,27 +320,78 @@ const FILLED = {
 // what glows is white inside, whatever its color
 const GLOWS = new Set(['sparkles', 'fire', 'bulb']);
 // these are of their own color all over, but for a gleam
-const OWN = new Set(['nose', 'shades', 'flare', 'broken']);
-// light has no edge: this one has no halo
-const BARE = new Set(['flare']);
+const OWN = new Set(['nose', 'shades', 'broken']);
 // the bubbles, whose tails point, and what else is written on
 export const isBubble = (t) => ['speech', 'thought', 'shout'].includes(t.shape);
 const isUnder = (t) => isBubble(t) || t.shape === 'burst';
 // those go under everything else, whatever comes first
 export const layered = (texts) => [...texts.filter(isUnder), ...texts.filter((t) => !isUnder(t))];
 
+// A flare isn't drawn by a pen, it is light: ellipses that fade out from
+// their middle, the widest and faintest first, white where it is hottest.
+// Each is [how long and how high, half of it in sizes, turned by degrees,
+// how opaque in the middle, how fast it fades, how white from 0 to 1].
+// Nothing in it moves.
+const LIGHT = [
+	// the glow around it and along the beam
+	[1.05, 0.66, 0, 0.65, 2.2, 0],
+	[1.5, 0.2, 0, 0.75, 1.6, 0],
+	// rays, uneven as through a lens
+	[0.62, 0.022, 90, 0.9, 1.1, 0.25],
+	[0.5, 0.016, 38, 0.75, 1.2, 0.2],
+	[0.42, 0.016, 142, 0.75, 1.2, 0.2],
+	[0.34, 0.012, 66, 0.6, 1.2, 0.2],
+	[0.3, 0.012, 117, 0.6, 1.2, 0.2],
+	// the beam, colored, then hot
+	[1.5, 0.06, 0, 1, 0.8, 0.1],
+	[1.3, 0.03, 0, 1, 1.2, 1],
+	// the source
+	[0.36, 0.3, 0, 1, 1.8, 0.15],
+	[0.26, 0.22, 0, 1, 1.9, 1],
+	[0.14, 0.12, 0, 1, 1.5, 1],
+];
+const FADE_STEPS = 10;
+export const isLight = (t) => t.shape === 'flare';
+// a flare as the ellipses it is made of: { x, y, box, light: [{ rx, ry,
+// turned (degrees), stops: [[how far out from 0 to 1, color, opacity]] }] }
+function flare({ width: W, height: H }, m) {
+	const side = Math.min(W, H), size = (m.size + 1) / 16 * side;
+	const x = m.x / 255 * W, y = m.y / 255 * H, tilt = m.turn * 360 / 256;
+	const { fill } = COLORS[m.color] ?? COLORS[0];
+	const parts = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
+	const color = (white) => `#${parts.map((c) => Math.round(c + (255 - c) * white).toString(16).padStart(2, '0')).join('')}`;
+	const light = LIGHT.map(([rx, ry, turned, opacity, fade, white]) => ({
+		// a thread of light is still to be seen on a small picture
+		rx: rx * size, ry: Math.max(ry * size, side / 300), turned: tilt + (m.mirrored ? -turned : turned),
+		stops: Array.from({ length: FADE_STEPS + 1 }, (_, i) => [i / FADE_STEPS, color(white), Math.round(opacity * (1 - i / FADE_STEPS) ** fade * 1000) / 1000]),
+	}));
+	// the box is around what is bright of it
+	const a = tilt * Math.PI / 180, w = Math.hypot(1.5 * Math.cos(a), 0.3 * Math.sin(a)) * size, h = Math.hypot(1.5 * Math.sin(a), 0.3 * Math.cos(a)) * size;
+	return { x, y, box: { left: x - w, top: y - h, width: 2 * w, height: 2 * h }, light };
+}
+// flares that follow each other shine together: the glow of all comes
+// before the cores, so none dims the one beside it
+function lights(size, items, from) {
+	const all = [];
+	for (let i = from; i < items.length && isLight(items[i]); ++i)
+		all.push(flare(size, items[i]));
+	return { count: all.length, layers: LIGHT.flatMap((_, l) => all.map((f) => ({ x: f.x, y: f.y, ...f.light[l] }))) };
+}
+
 // how far a point strays, in sizes; less where there are small parts
 const WOBBLE = 0.025, CALM = 0.01;
 
 // A sticker on a picture: { x, y (its point), box: { left, top, width,
 // height } around its strokes, line (the pen's width), path (as SVG and
-// Path2D take it), edge (the path its halo goes along, if it has one), fill,
+// Path2D take it), fill,
 // halo, inside (the path of what is filled, if anything), filling (its
 // color), shine (the path of a gleam on it, in the color of the halo) }. Its
 // size is measured by the picture's shorter side, and it may reach beyond an edge. The points stray by a
 // number made of the sticker itself, so it looks the same at every station
-// and two stickers hardly ever alike.
+// and two stickers hardly ever alike. A flare is made of light instead.
 export function sticker({ width: W, height: H }, m) {
+	if (isLight(m))
+		return flare({ width: W, height: H }, m);
 	const filled = m.shape in FILLED;
 	const side = Math.min(W, H), size = (m.size + 1) / 16 * side;
 	const x = m.x / 255 * W, y = m.y / 255 * H, line = Math.min(Math.max((filled ? 0.04 : 0.09) * size, side / 64), side / 16);
@@ -379,7 +425,7 @@ export function sticker({ width: W, height: H }, m) {
 	const xs = strokes.flat().map((p) => p[0]), ys = strokes.flat().map((p) => p[1]);
 	const left = Math.min(...xs) - line, top = Math.min(...ys) - line;
 	const { fill, halo } = COLORS[m.color] ?? COLORS[0];
-	return { x, y, box: { left, top, width: Math.max(...xs) + line - left, height: Math.max(...ys) + line - top }, line, path, edge: BARE.has(m.shape) ? '' : path, fill, halo, inside: paths.slice(0, closed.length).join(''), filling: OWN.has(m.shape) ? fill : m.color === 0 && !GLOWS.has(m.shape) ? '#000000' : '#ffffff',
+	return { x, y, box: { left, top, width: Math.max(...xs) + line - left, height: Math.max(...ys) + line - top }, line, path, fill, halo, inside: paths.slice(0, closed.length).join(''), filling: OWN.has(m.shape) ? fill : m.color === 0 && !GLOWS.has(m.shape) ? '#000000' : '#ffffff',
 		shine: gleam.map((s) => `M${n(s[0][0])} ${n(s[0][1])}${curves(s)}`).join('') };
 }
 
@@ -391,16 +437,32 @@ const svg = (name, attrs) => {
 	return e;
 };
 
+// gradients are found by a name no other on the page may have
+let lit = 0;
+
 // the texts as an SVG element to lie over the picture, at any size sharp;
 // the picture's own label says what they read. The halos of a text come
 // before its letters, so none covers the letter beside it.
 export function overlay(size, texts) {
 	const root = svg('svg', { viewBox: `0 0 ${size.width} ${size.height}`, 'aria-hidden': 'true' });
-	for (const t of layered(texts.slice(0, TEXTS_MAX))) {
+	const items = layered(texts.slice(0, TEXTS_MAX));
+	for (let i = 0; i < items.length; ++i) {
+		const t = items[i];
+		if (isLight(t)) {
+			const { count, layers } = lights(size, items, i);
+			i += count - 1;
+			for (const e of layers) {
+				const id = `light-${++lit}`;
+				const gradient = svg('radialGradient', { id });
+				gradient.append(...e.stops.map(([offset, color, opacity]) => svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity })));
+				root.append(gradient, svg('ellipse', { rx: e.rx, ry: e.ry, fill: `url(#${id})`, transform: `translate(${e.x} ${e.y}) rotate(${e.turned})` }));
+			}
+			continue;
+		}
 		if (t.shape) {
 			const m = sticker(size, t);
 			// the halo, the inside over its inner half, then the pen
-			for (const [stroke, width, d, fill = 'none'] of [[m.halo, 1.8 * m.line, m.edge], ['none', 0, m.inside, m.filling], [m.fill, m.line, m.path], [m.halo, m.line, m.shine]])
+			for (const [stroke, width, d, fill = 'none'] of [[m.halo, 1.8 * m.line, m.path], ['none', 0, m.inside, m.filling], [m.fill, m.line, m.path], [m.halo, m.line, m.shine]])
 				d && root.append(svg('path', { d, fill, stroke, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 			continue;
 		}
@@ -425,11 +487,32 @@ export function overlay(size, texts) {
 export function draw(ctx, size, texts) {
 	ctx.textAlign = 'center';
 	ctx.lineJoin = 'round';
-	for (const t of layered(texts.slice(0, TEXTS_MAX))) {
+	const items = layered(texts.slice(0, TEXTS_MAX));
+	for (let i = 0; i < items.length; ++i) {
+		const t = items[i];
+		if (isLight(t)) {
+			const { count, layers } = lights(size, items, i);
+			i += count - 1;
+			for (const e of layers) {
+				ctx.save();
+				ctx.translate(e.x, e.y);
+				ctx.rotate(e.turned * Math.PI / 180);
+				ctx.scale(e.rx, e.ry);
+				const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+				for (const [offset, color, opacity] of e.stops)
+					gradient.addColorStop(offset, `${color}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`);
+				ctx.fillStyle = gradient;
+				ctx.beginPath();
+				ctx.arc(0, 0, 1, 0, 2 * Math.PI);
+				ctx.fill();
+				ctx.restore();
+			}
+			continue;
+		}
 		if (t.shape) {
 			const m = sticker(size, t);
 			ctx.lineCap = 'round';
-			for (const [stroke, width, d, fill] of [[m.halo, 1.8 * m.line, m.edge], ['', 0, m.inside, m.filling], [m.fill, m.line, m.path], [m.halo, m.line, m.shine]]) {
+			for (const [stroke, width, d, fill] of [[m.halo, 1.8 * m.line, m.path], ['', 0, m.inside, m.filling], [m.fill, m.line, m.path], [m.halo, m.line, m.shine]]) {
 				if (fill) {
 					ctx.fillStyle = fill;
 					ctx.fill(new Path2D(d));
